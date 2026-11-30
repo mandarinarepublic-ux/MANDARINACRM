@@ -13,7 +13,8 @@ import {
 import { firmarSesion, secretoSesion, COOKIE_SESION } from '@/lib/sesion'
 import { getSupabase } from '@/lib/supabase'
 import { registrarEvento } from '@/lib/eventos'
-import { tieneEtiquetaTransferencia } from '@/lib/transferenciaTienda'
+import { tieneEtiquetaTransferencia, crmYaLoTiene, atributoDe } from '@/lib/transferenciaTienda'
+import { avisarCompraWeb } from '@/lib/avisarCompraWeb'
 
 // A Shopify SIEMPRE 200 cuando ya se hizo lo que había que hacer: si se le
 // devuelve error, reintenta 19 veces y termina borrando la suscripción sola.
@@ -46,8 +47,25 @@ export async function POST(req) {
   // el CRM al CONFIRMAR una transferencia, y el pedido del CRM YA existe desde
   // que el cliente subió el comprobante. Crearlo acá lo metería DOS veces a
   // fábrica; tratarlo como "sin pagar" dispararía un aviso falso.
-  if (tieneEtiquetaTransferencia(order)) {
-    return ok({ ignorado: true, motivo: 'transferencia de la tienda: el CRM ya tiene el pedido' })
+  // 💳 Lo mismo con la TARJETA de la tienda desde el 30-nov (etiqueta pedido-en-crm).
+  // Y como las apps no tienen `read_orders`, la pasarela no puede leer el número
+  // del pedido que crea: lo trae ESTE webhook, y se anota acá en los dos lados.
+  if (crmYaLoTiene(order)) {
+    const pedidoCRM = atributoDe(order, 'Pedido CRM')
+    const checkout = atributoDe(order, 'Checkout')
+    try {
+      const sb = getSupabase()
+      if (pedidoCRM) {
+        await sb.from('pedidos').update({ shopify_order_id: orderId }).eq('pedido_id', pedidoCRM).is('shopify_order_id', null)
+      }
+      if (checkout) {
+        await sb.from('checkouts_tienda').update({ shopify_order_id: orderId, shopify_order_name: order.name || null })
+          .eq('id', checkout).is('shopify_order_id', null)
+      }
+    } catch (e) {
+      console.error('[shopify/pedidos] anotar número', e.message)
+    }
+    return ok({ ignorado: true, motivo: `${tieneEtiquetaTransferencia(order) ? 'transferencia' : 'tarjeta'} de la tienda: el CRM ya tiene el pedido`, pedidoCRM })
   }
 
   // ☠️ Red de seguridad: todo lo de acá para abajo puede reventar por algo que
@@ -247,7 +265,26 @@ export async function POST(req) {
       prendas: payload.items.reduce((s, i) => s + (i.cantidad || 1), 0),
     })
 
-    return ok({ creado: true, pedidoId, marcado: !errorMarcado })
+    // Confirmación al cliente + nota en su chat (30-nov-2026). Nunca lanza.
+    const aviso = await avisarCompraWeb({
+      tiendaId: tienda.id,
+      cliente: payload.cliente,
+      pedidoId,
+      monto: Number(order.total_price || payload.pagos?.[0]?.monto || 0),
+      prendas: payload.items.map((i) => ({ titulo: i.productoNombre, variante: [i.talla, i.color].filter(Boolean).join(' / '), cantidad: i.cantidad, precio: i.precioUnit * i.cantidad })),
+      via: `Shopify ${order.name || ''}`.trim(),
+      idAviso: `compra_web_shopify_${orderId}`,
+    })
+
+    // Si el pedido vino de la pasarela (el CRM no pudo crearlo desde la compra),
+    // se anota en la compra para que la conciliación no lo cuente como perdido.
+    const checkout = atributoDe(order, 'Checkout')
+    if (checkout) {
+      await sb.from('checkouts_tienda').update({ crm_pedido_id: pedidoId, shopify_order_id: orderId, shopify_order_name: order.name || null })
+        .eq('id', checkout).is('crm_pedido_id', null)
+    }
+
+    return ok({ creado: true, pedidoId, marcado: !errorMarcado, whatsapp: aviso.confirmacion?.enviado || false })
   } catch (e) {
     const motivo = String(e?.message || e).slice(0, 200)
     await notificarPedidoWebFallido({ tiendaId: tienda.id, orderName: order.name, motivo })

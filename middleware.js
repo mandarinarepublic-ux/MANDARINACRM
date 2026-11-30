@@ -56,6 +56,8 @@ const RUTAS_PUBLICAS = [
   '/api/cron/carritos',
   // '/api/cron/pagos' — sincroniza el reporte de pagos con dLocal/Payphone 2 veces al día. Valida CRON_SECRET.
   '/api/cron/pagos',
+  // '/api/cron/conciliar-web' — cruza lo cobrado en la tienda web con el CRM cada mañana. Valida CRON_SECRET.
+  '/api/cron/conciliar-web',
   // '/api/fidelidad/canje' — los canjes del club de premios (14-oct-2026). Lo
   //   llama el SERVIDOR de la app del club, que no tiene sesión de persona. Se
   //   defiende SOLA: exige `Authorization: Bearer $FIDELIDAD_TOKEN` (comparación

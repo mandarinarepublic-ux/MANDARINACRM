@@ -319,7 +319,12 @@ export async function POST(req) {
         comprobanteUrl,
         vendedorId,
         notas: pago.notas || '',
-        ...(retener ? { estado: 'PENDIENTE' } : {}),
+        // 💳 Tarjeta cobrada en la tienda web (30-nov-2026): LINK_PAGO nace
+        // PENDIENTE por defecto, pero este ya lo confirmó Payphone. Solo la
+        // TIENDA WEB puede pedirlo: un vendedor no puede dar un link por cobrado.
+        ...(retener
+          ? { estado: 'PENDIENTE' }
+          : (esTiendaWeb && pago.estado === 'PAGADO' ? { estado: 'PAGADO' } : {})),
       })
     }
 

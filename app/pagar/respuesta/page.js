@@ -3,6 +3,8 @@
 // Corre DENTRO del recuadro de la tienda. Confirma el pago, crea el pedido y le
 // avisa a la tienda (postMessage) para que vacíe el carrito.
 export const dynamic = 'force-dynamic'
+// Crea el pedido en el CRM y en Shopify y confirma por WhatsApp: más de 10 s.
+export const maxDuration = 60
 
 import { procesarRespuestaPago } from '@/lib/procesarPagoTienda'
 import ResultadoPago from '@/components/pago/ResultadoPago'
