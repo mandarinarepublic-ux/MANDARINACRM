@@ -135,3 +135,25 @@ test('la ciudad va aparte: la dirección no lleva la ciudad pegada', () => {
   assert.strictEqual(p.direccionTexto, 'Calle A y B\nCasa verde')
   assert.strictEqual(p.cliente.direccion, 'Calle A y B\nCasa verde')
 })
+
+// ── 3x2 Black/Cyber (30-nov-2026): el descuento viene aparte, en discount_allocations ──
+test('☠️ la prenda gratis del 3x2 entra en $0 y el pedido suma lo COBRADO', () => {
+  const linea = (precio, desc) => ({
+    title: 'Ugly Sweater', quantity: 1, price: String(precio), variant_title: 'M', variant_id: 1,
+    discount_allocations: desc ? [{ amount: String(desc) }] : [],
+  })
+  const p = mapearPedido({ id: 1, name: '#1193', line_items: [linea(30, 30), linea(30), linea(30)] }, 'MANDARINA')
+  assert.deepStrictEqual(p.items.map(i => i.precioUnit), [0, 30, 30])
+  assert.strictEqual(p.pagos[0].monto, 60)
+})
+
+test('descuento repartido en una línea de varias unidades', () => {
+  const p = mapearPedido({ id: 2, line_items: [{ title: 'X', quantity: 3, price: '25.00', discount_allocations: [{ amount: '15.00' }] }] }, 'INDSTORE')
+  assert.strictEqual(p.items[0].precioUnit, 20)
+  assert.strictEqual(p.pagos[0].monto, 60)
+})
+
+test('sin discount_allocations sigue usando el precio de lista', () => {
+  const p = mapearPedido({ id: 3, line_items: [{ title: 'X', quantity: 2, price: '35.00' }] }, 'MANDARINA')
+  assert.strictEqual(p.pagos[0].monto, 70)
+})
