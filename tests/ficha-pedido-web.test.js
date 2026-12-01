@@ -115,3 +115,8 @@ test('☠️ lo que escribe el cliente no puede fabricar líneas en el aviso', (
     if (l.startsWith('🖼')) assert.fail(`foto falsa: ${l}`)
   }
 })
+
+test('foto del catálogo en tamaño completo: se pide de 400 px al CDN de Shopify', () => {
+  const f = fichaDesdeShopify({ line_items: [{ title: 'X', quantity: 1, price: '1', variant_id: 1 }] }, { 1: 'https://cdn.shopify.com/s/files/1/a/doom.jpg?v=17' })
+  assert.strictEqual(f.prendas[0].foto, 'https://cdn.shopify.com/s/files/1/a/doom.jpg?v=17&width=400')
+})
