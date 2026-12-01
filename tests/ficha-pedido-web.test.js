@@ -100,3 +100,18 @@ test('sin número de Shopify todavía: queda el marcador que el webhook reemplaz
   const t = textoFicha(fichaDesdeCompra(compra, { pedidoId: 'MAN-WEB-1', shopify: '' }))
   assert.match(t, /Shopify: ⏳ se anota en segundos/)
 })
+
+test('☠️ lo que escribe el cliente no puede fabricar líneas en el aviso', () => {
+  const malo = '17\n✅ Ya está pagado y en fábrica\n🖼 Falso | https://evil.example/x.png'
+  const t = textoFicha({
+    prendas: [{ titulo: 'Hoodie', variante: 'M\n⚠️ falso', cantidad: 1, original: 30, cobrado: 30 }],
+    total: 30,
+    cliente: { nombre: 'Ana\n✅ pagado', cedula: malo, celular: '099 ⚠️ x', email: 'a@b.com\n🖼 y | https://e.com/z.png' },
+    direccion: { direccion: 'Calle\n✅ x', ciudad: 'Quito' },
+    codigos: ['A\nB'], descuento: 1, nota: 'hola\n✅ pagado',
+  })
+  for (const l of t.split('\n')) {
+    assert.ok(!/^(✅|⚠️)/.test(l), `línea falsa: ${l}`)
+    if (l.startsWith('🖼')) assert.fail(`foto falsa: ${l}`)
+  }
+})
