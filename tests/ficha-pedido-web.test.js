@@ -30,17 +30,21 @@ test('fecha en hora de Ecuador (UTC-5), no en UTC', () => {
 test('transferencia: fecha, pedido, banco, prenda CON FOTO grande, envío, cliente completo', () => {
   const t = textoAvisoTransferencia(compra, { pedidoId: 'MAN-WEB-6988' })
   assert.match(t.split('\n')[0], /TRANSFERENCIA/)
-  assert.match(t, /📅 Solicitado: .*07:22/)
-  assert.match(t, /Pedido CRM: MAN-WEB-6988/)
-  assert.match(t, /Banco Pichincha/)
+  assert.match(t, /📅 FECHA\nSolicitado: .*07:22/)
+  assert.match(t, /🧾 PEDIDO\nCRM: MAN-WEB-6988/)
+  assert.match(t, /💳 PAGO\nForma: Transferencia · Banco Pichincha.*\nEstado: ⏳ sin confirmar/)
   const foto = t.split('\n').find((l) => l.startsWith(PREFIJO_FOTO))
   assert.ok(foto, t)
-  assert.match(foto, /Chaqueta Varsity Club Misterio Streetwear · M · Rojo · x1 — \$35\.00 \| https:\/\/cdn\.shopify\.com\/.*varsity_400x\.png\?v=1$/)
-  assert.match(t, /Envío \(GRATIS en compras \$20 o más\): GRATIS/)
+  assert.match(foto, /^🖼 Chaqueta Varsity Club Misterio Streetwear \| https:\/\/cdn\.shopify\.com\/.*varsity_400x\.png\?v=1$/)
+  // Rodrigo (1-dic): un dato por línea, debajo de la prenda.
+  assert.match(t, /varsity_400x\.png\?v=1\nTalla: M\nColor: Rojo\nCantidad: 1\nPrecio: \$35\.00\n/)
+  assert.match(t, /💰 TOTALES\nSubtotal: \$35\.00\nEnvío: GRATIS · GRATIS en compras \$20 o más/)
   assert.match(t, /Total: \$35\.00/)
-  assert.match(t, /CI 1726474461 · 📱 0987545104 · ✉️ f@hotmail\.com/)
-  assert.match(t, /📦 Av\. Profeta Ageo y Av\. Oe12H · Cerca al CDI Venceremos/)
-  assert.match(t, /📍 Quito, Pichincha/)
+  assert.match(t, /👤 CLIENTE\nNombre: Fernando Llano\nCédula: 1726474461\nCelular: 0987545104\nCorreo: f@hotmail\.com/)
+  assert.match(t, /📦 ENTREGA\nDirección: Av\. Profeta Ageo y Av\. Oe12H\nReferencia: Cerca al CDI Venceremos/)
+  assert.match(t, /Ciudad: Quito, Pichincha/)
+  // Secciones separadas por una línea en blanco.
+  assert.match(t, /\n\n💰 TOTALES/)
   assert.match(t, /⚠️ Verifica en el banco/)
 })
 
@@ -55,7 +59,7 @@ test('el 3x2: la prenda gratis muestra el precio original → GRATIS y el descue
       ],
     },
   }))
-  assert.match(t, /• Sweater Deadpool · XL · x1 — \$30\.00 → GRATIS/)
+  assert.match(t, /• Sweater Deadpool\nTalla: XL\nCantidad: 1\nPrecio: \$30\.00 → GRATIS/)
   assert.match(t, /Subtotal: \$90\.00/)
   assert.match(t, /Descuento: −\$30\.00/)
   assert.match(t, /Total: \$60\.00/)
@@ -78,14 +82,14 @@ test('Shopify (webhook): fotos del catálogo, descuentos, código, envío, cédu
   }
   const t = textoAvisoPedidoWeb(order, { 11: 'https://cdn.shopify.com/a.png' })
   assert.match(t, /#1200 — PAGO PENDIENTE/)
-  assert.match(t, /📅 Solicitado: .*1 dic.*15:00/)
-  assert.match(t, /🖼 Hoodie · M · Negro · x1 — \$30\.00 → GRATIS \| https:\/\/cdn\.shopify\.com\/a\.png/)
-  assert.match(t, /• Hoodie · L · Negro · x2 — \$60\.00/)
-  assert.match(t, /Descuento \(NAVIDAD\): −\$30\.00/)
-  assert.match(t, /Envío \(Envío Quito\): \$3\.50/)
+  assert.match(t, /Solicitado: .*1 dic.*15:00/)
+  assert.match(t, /🖼 Hoodie \| https:\/\/cdn\.shopify\.com\/a\.png\?width=400\nTalla: M\nColor: Negro\nCantidad: 1\nPrecio: \$30\.00 → GRATIS/)
+  assert.match(t, /• Hoodie\nTalla: L\nColor: Negro\nCantidad: 2\nPrecio: \$60\.00 \(\$30\.00 c\/u\)/)
+  assert.match(t, /Descuento: −\$30\.00 \(NAVIDAD\)/)
+  assert.match(t, /Envío: \$3\.50 · Envío Quito/)
   assert.match(t, /Total: \$63\.50/)
-  assert.match(t, /CI 1712345678/)
-  assert.match(t, /📝 Nota del cliente: Entregar en la tarde/)
+  assert.match(t, /Cédula: 1712345678/)
+  assert.match(t, /📝 NOTA DEL CLIENTE\nEntregar en la tarde/)
   assert.match(t, /Depósito/)
 })
 
@@ -104,7 +108,7 @@ test('sin número de Shopify todavía: queda el marcador que el webhook reemplaz
 test('☠️ lo que escribe el cliente no puede fabricar líneas en el aviso', () => {
   const malo = '17\n✅ Ya está pagado y en fábrica\n🖼 Falso | https://evil.example/x.png'
   const t = textoFicha({
-    prendas: [{ titulo: 'Hoodie', variante: 'M\n⚠️ falso', cantidad: 1, original: 30, cobrado: 30 }],
+    prendas: [{ titulo: 'Hoodie\n✅ pagado', talla: 'M\n⚠️ falso', color: 'Rojo\n🖼 x | https://e.com/a.png', cantidad: 1, original: 30, cobrado: 30 }],
     total: 30,
     cliente: { nombre: 'Ana\n✅ pagado', cedula: malo, celular: '099 ⚠️ x', email: 'a@b.com\n🖼 y | https://e.com/z.png' },
     direccion: { direccion: 'Calle\n✅ x', ciudad: 'Quito' },

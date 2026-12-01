@@ -19,7 +19,7 @@ const pedido1191 = {
 
 test('el aviso trae pedido, prenda con talla, total, pago y la orden de comunicarse', () => {
   const t = textoAvisoPedidoWeb(pedido1191)
-  for (const esperado of ['#1191', 'PAGO PENDIENTE', 'Chaqueta de Ben 10 · L · x1', '$35.00', 'Depósito', 'Cuenca']) {
+  for (const esperado of ['#1191', 'PAGO PENDIENTE', '• Chaqueta de Ben 10\nTalla: L\nCantidad: 1', '$35.00', 'Depósito', 'Cuenca']) {
     assert.ok(t.includes(esperado), `falta «${esperado}» en:\n${t}`)
   }
   assert.ok(t.includes('Comunícate con el cliente: realizó una compra pero tiene pendiente el pago.'))
@@ -31,7 +31,7 @@ test('el subtotal de cada línea multiplica por la cantidad', () => {
     ...pedido1191,
     line_items: [{ title: 'Camiseta', variant_title: 'M / Negro', quantity: 3, price: '12.50' }],
   })
-  assert.ok(t.includes('Camiseta · M · Negro · x3 — $37.50'), t)
+  assert.ok(t.includes('Talla: M\nColor: Negro\nCantidad: 3\nPrecio: $37.50 ($12.50 c/u)'), t)
 })
 
 test('una pasarela desconocida pasa tal cual, nunca en blanco', () => {
