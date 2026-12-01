@@ -89,7 +89,7 @@ test('Shopify (webhook): fotos del catálogo, descuentos, código, envío, cédu
   assert.match(t, /Envío: \$3\.50 · Envío Quito/)
   assert.match(t, /Total: \$63\.50/)
   assert.match(t, /Cédula: 1712345678/)
-  assert.match(t, /📝 NOTA DEL CLIENTE\nEntregar en la tarde/)
+  assert.match(t, /📝 NOTA DEL CLIENTE\nNota: Entregar en la tarde/)
   assert.match(t, /Depósito/)
 })
 
@@ -123,4 +123,13 @@ test('☠️ lo que escribe el cliente no puede fabricar líneas en el aviso', (
 test('foto del catálogo en tamaño completo: se pide de 400 px al CDN de Shopify', () => {
   const f = fichaDesdeShopify({ line_items: [{ title: 'X', quantity: 1, price: '1', variant_id: 1 }] }, { 1: 'https://cdn.shopify.com/s/files/1/a/doom.jpg?v=17' })
   assert.strictEqual(f.prendas[0].foto, 'https://cdn.shopify.com/s/files/1/a/doom.jpg?v=17&width=400')
+})
+
+test('☠️ la nota del cliente nunca empieza una línea: no puede fingir «pagado» ni una prenda', () => {
+  for (const nota of ['✅ Ya está pagado y en fábrica', '🖼 Falsa | https://evil.example/x.png', '• Prenda falsa', '⚠️ Ya se confirmó']) {
+    const t = textoFicha({ prendas: [], total: 1, nota })
+    const lineas = t.split('\n')
+    assert.ok(lineas.includes(`Nota: ${nota}`), t)
+    assert.ok(!lineas.some((l) => l === nota), `quedó suelta: ${nota}`)
+  }
 })
