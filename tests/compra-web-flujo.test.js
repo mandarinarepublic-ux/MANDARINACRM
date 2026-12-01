@@ -91,7 +91,7 @@ test('confirmación: textos y variables de la plantilla por tienda', () => {
 })
 
 test('nota interna: dice que ya pagó y si se confirmó al cliente', () => {
-  const t = textoAvisoCompraPagada({ pedidoId: 'MAN-WEB-6995', monto: 60, prendas: [{ titulo: 'Sweater', variante: 'M', cantidad: 1, precio: 0 }], confirmacion: '⚠️ NO enviada' })
+  const t = textoAvisoCompraPagada({ ficha: { prendas: [{ titulo: 'Sweater', variante: 'M', cantidad: 1, original: 30, cobrado: 0 }], total: 60 }, pedidoId: 'MAN-WEB-6995', confirmacion: '⚠️ NO enviada' })
   assert.match(t, /COMPRA PAGADA/)
   assert.match(t, /MAN-WEB-6995/)
   assert.match(t, /NO enviada/)

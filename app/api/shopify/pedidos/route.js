@@ -7,7 +7,7 @@ import { mapearPedido, estaPagado, normalizarCelular } from '@/lib/shopifyPedido
 import { notificarPedidoWebSinPagar, notificarPedidoWebFallido, notificarPedidoWebCreado, notificarPedidoWebPagadoDespues } from '@/lib/telegram'
 import { avisarPedidoEnInbox } from '@/lib/inbox-supabase'
 import {
-  textoAvisoPedidoWeb, telefonoInbox, idAvisoPedidoWeb,
+  textoAvisoPedidoWeb, telefonoInbox, idAvisoPedidoWeb, nombrePasarela,
   DIRECCION_INTERNO, TIPO_PEDIDO_WEB, CANAL_POR_DEFECTO,
 } from '@/lib/pedidoWebPendiente'
 import { firmarSesion, secretoSesion, COOKIE_SESION } from '@/lib/sesion'
@@ -15,6 +15,8 @@ import { getSupabase } from '@/lib/supabase'
 import { registrarEvento } from '@/lib/eventos'
 import { tieneEtiquetaTransferencia, crmYaLoTiene, atributoDe } from '@/lib/transferenciaTienda'
 import { avisarCompraWeb } from '@/lib/avisarCompraWeb'
+import { fichaDesdeShopify } from '@/lib/fichaPedidoWeb'
+import { completarNumeroShopify } from '@/lib/inbox-supabase'
 
 // A Shopify SIEMPRE 200 cuando ya se hizo lo que había que hacer: si se le
 // devuelve error, reintenta 19 veces y termina borrando la suscripción sola.
@@ -61,6 +63,8 @@ export async function POST(req) {
       if (checkout) {
         await sb.from('checkouts_tienda').update({ shopify_order_id: orderId, shopify_order_name: order.name || null })
           .eq('id', checkout).is('shopify_order_id', null)
+        // La nota del chat se escribió antes de saber el número: se completa acá.
+        if (order.name) await completarNumeroShopify(`compra_web_${checkout}`, order.name)
       }
     } catch (e) {
       console.error('[shopify/pedidos] anotar número', e.message)
@@ -115,12 +119,15 @@ export async function POST(req) {
 
       // 2) El aviso resaltado en el chat del cliente, en el inbox de la tienda.
       const cuenta = String(tienda.id).includes('IND') ? 'IND' : 'MANDI'
+      // Las fotos de las prendas para la ficha (el webhook no las trae). Si
+      // falla, el aviso sale igual sin fotos.
+      const fotosAviso = await fetchFotosDeVariantes(tienda, (order.line_items || []).map((li) => li.variant_id).filter(Boolean)).catch(() => ({}))
       const aviso = await avisarPedidoEnInbox({
         tiendaId: tienda.id,
         telefono: telefonoInbox(celular),
         nombre,
         waMessageId: idAvisoPedidoWeb(orderId),
-        texto: textoAvisoPedidoWeb(order),
+        texto: textoAvisoPedidoWeb(order, { ...fotosDeLineItems(order), ...fotosAviso }),
         direccion: DIRECCION_INTERNO,
         tipo: TIPO_PEDIDO_WEB,
         canalPorDefecto: CANAL_POR_DEFECTO[cuenta],
@@ -271,7 +278,7 @@ export async function POST(req) {
       cliente: payload.cliente,
       pedidoId,
       monto: Number(order.total_price || payload.pagos?.[0]?.monto || 0),
-      prendas: payload.items.map((i) => ({ titulo: i.productoNombre, variante: [i.talla, i.color].filter(Boolean).join(' / '), cantidad: i.cantidad, precio: i.precioUnit * i.cantidad })),
+      ficha: fichaDesdeShopify(order, fotos, { pago: nombrePasarela(order) }),
       via: `Shopify ${order.name || ''}`.trim(),
       idAviso: `compra_web_shopify_${orderId}`,
     })
