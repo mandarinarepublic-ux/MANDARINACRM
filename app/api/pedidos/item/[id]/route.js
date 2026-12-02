@@ -17,7 +17,7 @@ import { recalcTotalesSeguro } from '@/lib/db/totales'
 import { eventosDelCambio, eventoDeCorte, debeAutoMarcarCorte } from '@/lib/prendaEventos'
 import { registrarEventosPrenda } from '@/lib/db/prendaEventos'
 import { aprobarPorListo, deshacerAprobacion } from '@/lib/db/disenos'
-import { areasDe } from '@/lib/disenos'
+import { areasDe, debeDeshacerAprobacion } from '@/lib/disenos'
 import { registrarEvento } from '@/lib/eventos'
 
 export async function PATCH(req, { params }) {
@@ -83,7 +83,7 @@ export async function PATCH(req, { params }) {
           const previo = antes[area] ?? antes._simple
           if (nuevoEstado === 'LISTO' && previo !== 'LISTO') {
             await aprobarPorListo({ itemId: id, area })
-          } else if (nuevoEstado !== 'LISTO' && previo === 'LISTO') {
+          } else if (debeDeshacerAprobacion(previo, nuevoEstado)) {
             await deshacerAprobacion({ itemId: id, area })
           }
         }

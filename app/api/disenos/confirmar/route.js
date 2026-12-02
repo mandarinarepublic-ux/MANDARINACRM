@@ -84,14 +84,14 @@ export async function POST(req) {
     // 3) Fijar en las prendas (solo si vino una prenda).
     let itemIds = []
     if (itemId) {
-      if (body.soloEsta) {
-        itemIds = [itemId]
-      } else {
-        // Siempre con los vínculos del pedido: un archivo nuevo no pisa prendas ya fijadas.
-        // La prenda donde se soltó entra siempre (el usuario la eligió a propósito).
-        const vinculos = await vinculosDePedidos([pedidoId])
-        itemIds = [...new Set([itemId, ...prendasQueCubre(pedido.items, itemId, area, vinculos)])]
-      }
+      // Siempre con los vínculos del pedido (un archivo nuevo no pisa prendas ya fijadas
+      // de otro archivo) y con la MISMA función que usa el cliente para «Aplica a N».
+      // La prenda donde se soltó entra siempre (el usuario la eligió a propósito).
+      const vinculos = body.soloEsta ? [] : await vinculosDePedidos([pedidoId])
+      itemIds = [...new Set([
+        itemId,
+        ...prendasQueCubre(pedido.items, itemId, area, vinculos, { soloEsta: !!body.soloEsta }),
+      ])]
       // Un vendedor dueño (que no es del taller) fija como 'vendedor'; el taller, como 'taller'.
       const comoVendedor = esDueno && !puedeFijarDiseno(usuario, area, { esDuenoPedido: false })
       await fijarEnPrendas({

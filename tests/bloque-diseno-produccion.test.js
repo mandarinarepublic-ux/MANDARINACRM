@@ -68,3 +68,16 @@ test('si la biblioteca falla, el evento es warn (error mandaría Telegram en cad
   const i = src.indexOf("fuente: 'disenos'")
   assert.match(src.slice(i, i + 80), /nivel: 'warn'/)
 })
+
+test('BloqueDiseno: subir y «¿Lleva cambios?» solo si puedeFijarDiseno; el resto solo descarga', () => {
+  const src = readFileSync(new URL('../components/diseno/BloqueDiseno.js', import.meta.url), 'utf8')
+  assert.match(src, /puedeFijarDiseno\(user, b\.area, \{ esDuenoPedido: false \}\)/)
+  assert.match(src, /puedeFijar && <ZonaSubida/)
+  assert.match(src, /b\.estado === 'sin' && puedeFijar/)
+  assert.match(src, /!puedeFijar \? null/)
+})
+
+test('item/[id]: la aprobación solo se deshace al volver a un estado anterior a LISTO', () => {
+  const src = readFileSync(new URL('../app/api/pedidos/item/[id]/route.js', import.meta.url), 'utf8')
+  assert.match(src, /debeDeshacerAprobacion\(previo, nuevoEstado\)/)
+})

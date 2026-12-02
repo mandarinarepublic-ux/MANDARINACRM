@@ -6,7 +6,7 @@
 //   ⚪ sin       → subir el archivo final
 import { useMemo, useState } from 'react'
 import ZonaSubida from './ZonaSubida'
-import { bloquesDePedido, bloquesVisibles, prendasQueCubre } from '../../lib/disenos.js'
+import { bloquesDePedido, bloquesVisibles, prendasQueCubre, puedeFijarDiseno } from '../../lib/disenos.js'
 import { pesoLegible } from '../../lib/subirDiseno.js'
 
 const EVENTO = 'disenos:actualizado'
@@ -89,6 +89,8 @@ export default function BloqueDiseno({ item, itemsDelPedido = [], user }) {
       {bloques.map((b) => {
         const a = b.archivo
         const cubre = prendasQueCubre(itemsDelPedido, item.ITEM_ID, b.area, vinculos)
+        // Solo el taller (con permiso sobre el área) sube y marca cambios; los demás solo descargan.
+        const puedeFijar = puedeFijarDiseno(user, b.area, { esDuenoPedido: false })
         const aplicaA = new Set([item.ITEM_ID, ...cubre]).size
         const contexto = { pedidoId: b.pedidoId, itemId: item.ITEM_ID, area: b.area }
         const meta = a ? `v${a.version ?? 1} · ${pesoLegible(a.bytes)}${a.ext ? ` · .${String(a.ext).toUpperCase()}` : ''}` : ''
@@ -125,7 +127,7 @@ export default function BloqueDiseno({ item, itemsDelPedido = [], user }) {
                     <a href={urlDescarga(b.archivoId, item.ITEM_ID, true)} className={BTN}>💾 Descargar para USB</a>
                   )}
                 </div>
-                {confirmando === b.clave ? (
+                {!puedeFijar ? null : confirmando === b.clave ? (
                   <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-200">
                     <span>¿Este diseño lleva cambios{total > 1 ? ` (${total} prendas)` : ''}?</span>
                     <button type="button" disabled={marcando} onClick={() => marcarCambios(b)}
@@ -147,16 +149,16 @@ export default function BloqueDiseno({ item, itemsDelPedido = [], user }) {
                 <div className="flex flex-wrap gap-2 mb-2">
                   <a href={urlDescarga(b.archivoId, item.ITEM_ID, false)} className={BTN}>⬇️ Descargar base</a>
                 </div>
-                <ZonaSubida
+                {puedeFijar && <ZonaSubida
                   texto="Toca para subir el archivo con los cambios"
                   contexto={{ ...contexto, baseArchivoId: b.archivoId }}
                   aplicaA={aplicaA}
                   onListo={(r) => alSubir(b, r)}
-                />
+                />}
               </>
             )}
 
-            {b.estado === 'sin' && (
+            {b.estado === 'sin' && puedeFijar && (
               <ZonaSubida
                 texto="Toca para subir el archivo final (opcional)"
                 contexto={contexto}

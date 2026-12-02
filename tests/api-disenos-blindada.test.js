@@ -82,3 +82,17 @@ test('la búsqueda GET /api/disenos usa buscarDisenos con un tope y solo lee q d
   assert.ok(/limite/.test(lista.t), 'sin tope de resultados')
   assert.ok(/searchParams\.get\('q'\)/.test(lista.t))
 })
+
+test('subida rechaza con 403 ANTES de dar la URL firmada a quien nunca puede fijar', () => {
+  const src = readFileSync(new URL('../app/api/disenos/subida/route.js', import.meta.url), 'utf8')
+  const iPuede = src.indexOf('puedeSubirAlgo(')
+  const iUrl = src.indexOf('urlSubida(')
+  assert.ok(iPuede > 0, 'falta puedeSubirAlgo')
+  assert.ok(iPuede < iUrl, 'el permiso debe revisarse antes de firmar la URL')
+  assert.match(src, /403/)
+})
+
+test('confirmar cubre las prendas con la MISMA función pura que el cliente (con soloEsta)', () => {
+  const src = readFileSync(new URL('../app/api/disenos/confirmar/route.js', import.meta.url), 'utf8')
+  assert.match(src, /prendasQueCubre\(pedido\.items, itemId, area, vinculos, \{ soloEsta/)
+})

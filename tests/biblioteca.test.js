@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { iconoExt, esBordado, esBusqueda, esDeEstaSemana } from '../lib/biblioteca.js'
 
 test('esBordado reconoce las extensiones de máquina', () => {
@@ -34,4 +35,18 @@ test('☠️ el umbral de búsqueda es 3 en las tres capas (UI, API y base)', as
   assert.ok(/q\.length >= 3/.test(api))
   const db = readFileSync(new URL('../lib/db/disenos.js', import.meta.url), 'utf8')
   assert.ok(/texto\.length >= 3/.test(db))
+})
+
+test('Historial con ?q= limpia los demás filtros guardados para que el pedido aparezca', () => {
+  const src = readFileSync(new URL('../app/dashboard/historial/page.js', import.meta.url), 'utf8')
+  const i = src.indexOf("get('q')")
+  assert.ok(i > 0)
+  const tramo = src.slice(i, i + 200)
+  assert.match(tramo, /limpiarFiltros\(\)[\s\S]*setBusqueda\(q\)/)
+})
+
+test('el comentario de la búsqueda de la Biblioteca dice 3 letras', () => {
+  const src = readFileSync(new URL('../app/dashboard/biblioteca/page.js', import.meta.url), 'utf8')
+  assert.ok(!/menos de 2 letras/.test(src))
+  assert.match(src, /menos de 3 letras/)
 })

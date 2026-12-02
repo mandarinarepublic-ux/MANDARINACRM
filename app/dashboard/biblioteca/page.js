@@ -23,7 +23,7 @@ export default function BibliotecaPage() {
     } catch { router.push('/') }
   }, [router])
 
-  // Espera de 300 ms antes de pedir; con menos de 2 letras se piden los más recientes.
+  // Espera de 300 ms antes de pedir; con menos de 3 letras se piden los más recientes.
   useEffect(() => {
     if (rol === null) return
     const mia = ++seq.current

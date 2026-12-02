@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   extDe, EXT_PROHIBIDAS, areasDe, claveR2, nombreDescarga, nombreUsb, estadoBloque,
   bloquesDePedido, prendasQueCubre, bloquesVisibles, puedeFijarDiseno,
-  archivoDeDescarga, veredictoSubida, normalizarUsuario,
+  archivoDeDescarga, veredictoSubida, normalizarUsuario, puedeSubirAlgo, debeDeshacerAprobacion,
 } from '../lib/disenos.js'
 
 test('extDe: minúsculas sin punto, vacío si no tiene', () => {
@@ -202,4 +202,60 @@ test('pedidoUnicoDeItems: todas de un pedido según el mapa de la base', () => {
   assert.deepStrictEqual(_unico(['JAC-MAN-JAC-6523-01', 'MWA-MAN-MWA-5219-01'], mapa), { ok: false, motivo: 'varios' })
   assert.deepStrictEqual(_unico(['JAC-MAN-JAC-6523-01', 'XX-99'], mapa), { ok: false, motivo: 'inexistente' })
   assert.deepStrictEqual(_unico([], mapa), { ok: false, motivo: 'inexistente' })
+})
+
+// ── Ola final: subir en un bloque 🟡 cubre todo el bloque ──────────────────
+test('prendasQueCubre: bloque 🟡 de 5 prendas con el archivo 10 → subir en una cubre las 5', () => {
+  const items = mkItems(5, 1, 'Chaqueta', 'BORDADO')
+  const vinculos = items.map((it) => ({ item_id: it.ITEM_ID, area: 'BORDADO', archivo_id: 10, lleva_cambios: true }))
+  assert.deepEqual(prendasQueCubre(items, 'MAN-AND-1-03', 'BORDADO', vinculos), items.map((i) => i.ITEM_ID))
+})
+
+test('prendasQueCubre: con soloEsta cubre solo la prenda soltada', () => {
+  const items = mkItems(5, 1, 'Chaqueta', 'BORDADO')
+  const vinculos = items.map((it) => ({ item_id: it.ITEM_ID, area: 'BORDADO', archivo_id: 10, lleva_cambios: true }))
+  assert.deepEqual(prendasQueCubre(items, 'MAN-AND-1-03', 'BORDADO', vinculos, { soloEsta: true }), ['MAN-AND-1-03'])
+})
+
+test('prendasQueCubre: el bloque son las del MISMO archivo, no las de otro archivo ni sin vínculo', () => {
+  const items = mkItems(4, 1, 'Chaqueta', 'BORDADO')
+  const vinculos = [
+    { item_id: 'MAN-AND-1-01', area: 'BORDADO', archivo_id: 10 },
+    { item_id: 'MAN-AND-1-02', area: 'BORDADO', archivo_id: 10 },
+    { item_id: 'MAN-AND-1-03', area: 'BORDADO', archivo_id: 99 },
+    // la 04 no tiene vínculo
+  ]
+  assert.deepEqual(prendasQueCubre(items, 'MAN-AND-1-01', 'BORDADO', vinculos), ['MAN-AND-1-01', 'MAN-AND-1-02'])
+})
+
+test('prendasQueCubre: prenda sin vínculo sigue la regla R5 (mismo producto sin vínculo)', () => {
+  const items = mkItems(4, 1, 'Chaqueta', 'BORDADO')
+  const vinculos = [{ item_id: 'MAN-AND-1-02', area: 'BORDADO', archivo_id: 10 }]
+  assert.deepEqual(
+    prendasQueCubre(items, 'MAN-AND-1-01', 'BORDADO', vinculos),
+    ['MAN-AND-1-01', 'MAN-AND-1-03', 'MAN-AND-1-04'],
+  )
+})
+
+test('puedeSubirAlgo: CORTE y DESPACHO nunca; ADMIN, DISEÑO y vendedores sí', () => {
+  assert.equal(puedeSubirAlgo({ rol: 'CORTE' }), false)
+  assert.equal(puedeSubirAlgo({ ROL: 'DESPACHO' }), false)
+  assert.equal(puedeSubirAlgo({ rol: 'ADMIN' }), true)
+  assert.equal(puedeSubirAlgo({ rol: 'DISEÑO', areas: ['BORDADO'] }), true)
+  assert.equal(puedeSubirAlgo({ rol: 'VENDEDOR' }), true)
+  assert.equal(puedeSubirAlgo({ rol: 'VENDEDOR_YAW' }), true)
+  assert.equal(puedeSubirAlgo({ rol: 'OTRO', accesos: ['VENTAS'] }), true)
+  assert.equal(puedeSubirAlgo({ rol: 'OTRO' }), false)
+  assert.equal(puedeSubirAlgo(null), false)
+})
+
+test('debeDeshacerAprobacion: solo al volver a un estado ANTERIOR a LISTO', () => {
+  assert.equal(debeDeshacerAprobacion('LISTO', 'EN_PROCESO'), true)
+  assert.equal(debeDeshacerAprobacion('LISTO', 'SOLICITADO'), true)
+  assert.equal(debeDeshacerAprobacion('LISTO', 'ENVIADO_APROBACION'), true)
+  assert.equal(debeDeshacerAprobacion('LISTO', 'ENTREGADO_TIENDA'), false)
+  assert.equal(debeDeshacerAprobacion('LISTO', 'ELIMINADO'), false)
+  assert.equal(debeDeshacerAprobacion('LISTO', 'LISTO'), false)
+  assert.equal(debeDeshacerAprobacion('EN_PROCESO', 'SOLICITADO'), false)
+  assert.equal(debeDeshacerAprobacion('LISTO', 'ESTADO_RARO'), false)
 })

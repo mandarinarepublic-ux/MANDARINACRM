@@ -12,21 +12,33 @@ test('☠️ la ruta de pedidos ya no manda el archivo a Cloudinary', () => {
   assert.ok(!/uploadFileToCloudinary/.test(src), 'ya no debe importar uploadFileToCloudinary')
 })
 
-test('la ruta de pedidos fija el archivo del vendedor en la prenda, sin romper el pedido', () => {
-  const src = leer('../app/api/pedidos/route.js')
-  const ini = src.indexOf('for (let i = 0; i < items.length')
-  const fin = src.indexOf('// Pagos (dual-write)')
+test('las DOS rutas que crean prendas fijan el archivo del vendedor con la función compartida', () => {
+  const nuevo = leer('../app/api/pedidos/route.js')
+  const ini = nuevo.indexOf('for (let i = 0; i < items.length')
+  const fin = nuevo.indexOf('// Pagos (dual-write)')
   assert.ok(ini > 0 && fin > ini, 'no se encontró el bucle de items')
-  const bucle = src.slice(ini, fin)
-  assert.ok(/fijarEnPrendas\(/.test(bucle), 'falta fijarEnPrendas dentro de la creación de items')
-  assert.ok(/archivoPorId\(/.test(bucle), 'falta verificar el archivo con archivoPorId')
-  assert.ok(/areasDe\(/.test(bucle), 'falta recorrer las áreas con areasDe')
-  assert.ok(/origenEleccion:\s*'vendedor'/.test(bucle))
-  assert.ok(/llevaCambios:\s*false/.test(bucle))
-  assert.ok(/registrarEvento\(/.test(bucle) && /fuente:\s*'disenos'/.test(bucle), 'el fallo se registra, no se traga')
-  // el usuario sale de la sesión, no del cuerpo
-  assert.ok(/usuarioId:\s*usuario\.USUARIO_ID/.test(bucle) || /usuarioId:\s*vendedorId/.test(bucle))
+  const bucle = nuevo.slice(ini, fin)
+  assert.ok(/fijarArchivoDelVendedor\(/.test(bucle), 'Nuevo pedido no fija el archivo')
+  assert.ok(/usuarioId:\s*vendedorId/.test(bucle))
   assert.ok(!/item\.usuarioId|body\.usuarioId/.test(bucle))
+
+  const editar = leer('../app/api/pedidos/[id]/route.js')
+  const bloque = editar.slice(editar.indexOf('if (body.nuevoItem)'), editar.indexOf('// ── Nuevo pago'))
+  assert.ok(/fijarArchivoDelVendedor\(/.test(bloque), 'Editar pedido no fija el archivo')
+  assert.ok(/archivoId:\s*item\.archivoDisenoId/.test(bloque))
+  assert.ok(/usuarioId:\s*auth\.usuario\.USUARIO_ID/.test(bloque), 'el usuario sale de la sesión')
+  assert.ok(!/_usuarioId/.test(bloque.slice(bloque.indexOf('fijarArchivoDelVendedor'), bloque.indexOf('fijarArchivoDelVendedor') + 300)))
+})
+
+test('fijarArchivoDelVendedor: verifica, recorre las áreas y nunca rompe el guardado', () => {
+  const src = leer('../lib/disenosRuta.js')
+  const ini = src.indexOf('export async function fijarArchivoDelVendedor')
+  assert.ok(ini > 0, 'falta la función compartida')
+  const f = src.slice(ini)
+  assert.ok(/archivoPorId\(/.test(f) && /fijarEnPrendas\(/.test(f) && /areasDe\(/.test(f))
+  assert.ok(/origenEleccion:\s*'vendedor'/.test(f) && /llevaCambios:\s*false/.test(f))
+  assert.ok(/try \{/.test(f) && /catch \(e\)/.test(f), 'sin try/catch propio')
+  assert.ok(/await registrarEvento\(/.test(f) && /fuente:\s*'disenos'/.test(f))
 })
 
 test('BuscadorProductos sube el archivo a la biblioteca con ZonaSubida', () => {

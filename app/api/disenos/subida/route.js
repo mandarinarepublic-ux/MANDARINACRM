@@ -4,13 +4,15 @@
 import { contextoDisenos, errorDisenos, falla, MD5_RE, MAX_BYTES } from '@/lib/disenosRuta'
 import { archivoPorMd5, restaurarArchivo } from '@/lib/db/disenos'
 import { urlSubida } from '@/lib/r2'
-import { extDe, claveR2, EXT_PROHIBIDAS } from '@/lib/disenos'
+import { extDe, claveR2, EXT_PROHIBIDAS, puedeSubirAlgo } from '@/lib/disenos'
 
 export const dynamic = 'force-dynamic'
 
 export async function POST(req) {
   const ctx = await contextoDisenos()
   if (!ctx.ok) return ctx.res
+  // CORTE y DESPACHO nunca pueden fijar un diseño: no se les da la URL firmada.
+  if (!puedeSubirAlgo(ctx.usuario)) return falla('No tienes permiso para subir archivos de diseño', 403)
   try {
     const body = await req.json().catch(() => ({}))
     const md5 = String(body.md5 ?? '').toLowerCase()

@@ -140,7 +140,8 @@ export default function HistorialPage() {
   useEffect(() => {
     if (!restaurado) return
     const q = new URLSearchParams(window.location.search).get('q')
-    if (q) setBusqueda(q)
+    // Los filtros guardados (estado, tienda, fechas…) podrían esconder el pedido buscado.
+    if (q) { limpiarFiltros(); setBusqueda(q) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurado])
 

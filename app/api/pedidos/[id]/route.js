@@ -13,6 +13,7 @@ import { notificarGuiaDespachada } from '@/lib/telegram'
 import { ESTADOS_QUE_EXIGEN_PAGO, transferenciaSinConfirmar } from '@/lib/transferenciaTienda'
 import { puedeAbrirPedido } from '@/lib/tiendasUsuario'
 import { rechazoSiPedidoAjeno } from '@/lib/pedidoAjeno'
+import { fijarArchivoDelVendedor } from '@/lib/disenosRuta'
 
 // Detalle de UN pedido (join acotado a ese id vía getPedidoById). Las pantallas
 // de detalle y edición antes bajaban la lista COMPLETA con join de 5 tablas solo
@@ -217,7 +218,7 @@ export async function PATCH(req, { params }) {
       const fotoMangaD  = await processPhoto(item.fotoMangaD  || '', `${itemIdPreview}_manga_d.jpg`)
       const fotoMangaI  = await processPhoto(item.fotoMangaI  || '', `${itemIdPreview}_manga_i.jpg`)
 
-      await createItem(id, {
+      const nuevoItemId = await createItem(id, {
         tiendaId: pedido.TIENDA_ID,
         productoNombre: item.productoNombre,
         detalle: item.detalle || '',
@@ -230,6 +231,13 @@ export async function PATCH(req, { params }) {
         subestado: subestadoInicial(item.area),
         fotoPecho, fotoEspalda, fotoMangaD, fotoMangaI,
         shopifyVariantId: item.shopifyVariantId || '',
+      })
+
+      // 📎 Archivo de la biblioteca que adjuntó quien edita: se fija igual que en
+      // Nuevo pedido (id de la SESIÓN, nunca del cuerpo). Nunca impide guardar.
+      await fijarArchivoDelVendedor({
+        pedidoId: id, itemId: nuevoItemId, area: item.area, archivoId: item.archivoDisenoId,
+        usuarioId: auth.usuario.USUARIO_ID, ruta: 'PATCH /api/pedidos/[id]',
       })
 
       await logCambio(id, 'ITEM_AGREGADO', '', item.productoNombre, usuarioId)

@@ -16,8 +16,7 @@ import { sesionActual } from '@/lib/auth'
 import { getUsuarioById } from '@/lib/db/usuarios'
 import { puedeVerTienda } from '@/lib/tiendasUsuario'
 import { notificarVenta } from '@/lib/telegram'
-import { archivoPorId, fijarEnPrendas } from '@/lib/db/disenos'
-import { areasDe } from '@/lib/disenos'
+import { fijarArchivoDelVendedor } from '@/lib/disenosRuta'
 
 export const dynamic = 'force-dynamic'
 
@@ -294,33 +293,10 @@ export async function POST(req) {
       // ☠️ Antes se subía a Cloudinary pasando una URL donde se esperaba base64:
       // fallaba, el catch lo tragaba y el archivo se perdía (0 de 4.323 prendas
       // lo tenían). Un fallo AQUÍ nunca debe impedir que el pedido se cree.
-      const archivoDisenoId = Number(item.archivoDisenoId)
-      if (Number.isInteger(archivoDisenoId) && archivoDisenoId > 0) {
-        try {
-          const archivo = await archivoPorId(archivoDisenoId)
-          if (!archivo || archivo.eliminado) {
-            await registrarEvento({
-              fuente: 'disenos', nivel: 'warn',
-              mensaje: 'POST /api/pedidos: el archivo del vendedor no existe o está eliminado',
-              detalle: { pedidoId, itemId, archivoId: archivoDisenoId },
-            })
-          } else {
-            // Prenda sin áreas de diseño (p. ej. ENTREGA EN TIENDA): no se fija nada.
-            for (const area of areasDe(item.area)) {
-              await fijarEnPrendas({
-                itemIds: [itemId], area, pedidoId, archivoId: archivoDisenoId,
-                origenEleccion: 'vendedor', llevaCambios: false, usuarioId: vendedorId,
-              })
-            }
-          }
-        } catch (e) {
-          await registrarEvento({
-            fuente: 'disenos', nivel: 'error',
-            mensaje: 'POST /api/pedidos: no se pudo fijar el archivo del vendedor en la prenda',
-            detalle: { pedidoId, itemId, archivoId: archivoDisenoId, error: e?.message },
-          })
-        }
-      }
+      await fijarArchivoDelVendedor({
+        pedidoId, itemId, area: item.area, archivoId: item.archivoDisenoId,
+        usuarioId: vendedorId, ruta: 'POST /api/pedidos',
+      })
     }
 
     // Pagos (dual-write). El comprobante se sube a Cloudinary (solo URL).
