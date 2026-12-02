@@ -150,7 +150,7 @@ export default function BloqueDiseno({ item, itemsDelPedido = [], user }) {
                   <a href={urlDescarga(b.archivoId, item.ITEM_ID, false)} className={BTN}>⬇️ Descargar base</a>
                 </div>
                 {puedeFijar && <ZonaSubida
-                  texto="Toca para subir el archivo con los cambios"
+                  texto="Subir el archivo con los cambios"
                   contexto={{ ...contexto, baseArchivoId: b.archivoId }}
                   aplicaA={aplicaA}
                   onListo={(r) => alSubir(b, r)}
@@ -160,7 +160,7 @@ export default function BloqueDiseno({ item, itemsDelPedido = [], user }) {
 
             {b.estado === 'sin' && puedeFijar && (
               <ZonaSubida
-                texto="Toca para subir el archivo final (opcional)"
+                texto="Subir archivo de diseño (opcional)"
                 contexto={contexto}
                 aplicaA={aplicaA}
                 onListo={(r) => alSubir(b, r)}

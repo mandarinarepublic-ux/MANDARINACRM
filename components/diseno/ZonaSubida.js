@@ -75,11 +75,12 @@ export default function ZonaSubida({ texto = 'Toca para subir el archivo final',
         onDragOver={e => { e.preventDefault(); if (!ocupado) setArrastrando(true) }}
         onDragLeave={() => setArrastrando(false)}
         onDrop={soltar}
-        className={`w-full min-h-[56px] flex flex-col items-start justify-center gap-2 border border-dashed rounded-xl p-3 text-left text-sm text-gray-300 transition-colors
+        // Tiene que LEERSE como botón: gris punteado sobre fondo gris no se veía (Rodrigo, 2-dic).
+        className={`w-full min-h-[56px] flex flex-col items-start justify-center gap-2 border-2 border-dashed rounded-xl p-3 text-left text-sm font-semibold text-white transition-colors
           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mandarina-500
-          ${arrastrando ? 'border-mandarina-500 bg-mandarina-500/5' : 'border-gray-700 hover:border-gray-500'}
+          ${arrastrando ? 'border-mandarina-500 bg-mandarina-500/20' : 'border-mandarina-500/70 bg-mandarina-500/10 hover:bg-mandarina-500/20 hover:border-mandarina-500'}
           ${ocupado ? 'opacity-80 cursor-wait' : ''}`}>
-        <span role="status">{etiqueta}</span>
+        <span role="status">{ocupado ? etiqueta : `📤 ${etiqueta}`}</span>
         {ocupado && fase !== 'confirmando' && (
           <span role="progressbar" aria-label={etiqueta} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
             className="block w-full h-1.5 rounded bg-gray-700 overflow-hidden">
