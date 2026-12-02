@@ -2,7 +2,7 @@
 // Si el archivo ya está en la biblioteca devuelve { existe:true, archivo } y no hay
 // que subir nada; si no, una URL PUT prefirmada de 15 minutos hacia R2.
 import { contextoDisenos, errorDisenos, falla, MD5_RE, MAX_BYTES } from '@/lib/disenosRuta'
-import { archivoPorMd5 } from '@/lib/db/disenos'
+import { archivoPorMd5, restaurarArchivo } from '@/lib/db/disenos'
 import { urlSubida } from '@/lib/r2'
 import { extDe, claveR2, EXT_PROHIBIDAS } from '@/lib/disenos'
 
@@ -18,14 +18,17 @@ export async function POST(req) {
     const ext = extDe(body.nombre)
 
     if (!MD5_RE.test(md5)) return falla('No se pudo leer el archivo (huella inválida)', 400)
-    if (!Number.isFinite(bytes) || bytes <= 0 || bytes > MAX_BYTES) {
+    if (!Number.isInteger(bytes) || bytes <= 0 || bytes > MAX_BYTES) {
       return falla('El archivo está vacío o pesa más de 5 GB', 400)
     }
     if (!ext) return falla('El archivo no tiene extensión', 400)
     if (EXT_PROHIBIDAS.includes(ext)) return falla(`No se aceptan archivos .${ext}`, 400)
 
     const archivo = await archivoPorMd5(md5)
-    if (archivo) return Response.json({ existe: true, archivo })
+    if (archivo) {
+      // Lo están subiendo de nuevo: si estaba eliminado, vuelve a estar vigente.
+      return Response.json({ existe: true, archivo: archivo.eliminado ? await restaurarArchivo(archivo.id) : archivo })
+    }
 
     const key = claveR2(md5, ext)
     return Response.json({ existe: false, key, url: await urlSubida(key, 900) })

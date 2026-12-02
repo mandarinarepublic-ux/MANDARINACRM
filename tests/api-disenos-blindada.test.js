@@ -61,3 +61,9 @@ test('los errores se anotan con registrarEvento de fuente disenos', () => {
     assert.ok(/await registrarEvento\(/.test(t) || /errorDisenos\(/.test(t), `${p} no anota errores`)
   }
 })
+
+test('☠️ ninguna ruta deduce el pedido del texto del item_id', () => {
+  for (const { p, t } of rutas) {
+    assert.ok(!/itemId\s*\.\s*(replace|split|slice)\(/.test(t), `${p} deduce el pedido del texto del item_id`)
+  }
+})

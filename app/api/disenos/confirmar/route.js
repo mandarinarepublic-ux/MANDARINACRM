@@ -4,7 +4,7 @@
 // existía por md5) y, si viene itemId+area, lo fija en las prendas que cubre.
 // Sin itemId (el vendedor adjuntando en Nuevo pedido) solo registra el archivo.
 import { contextoDisenos, errorDisenos, esDuenoDelPedido, falla, MD5_RE, MAX_BYTES } from '@/lib/disenosRuta'
-import { archivoPorMd5, crearArchivo, fijarEnPrendas, vinculosDePedidos } from '@/lib/db/disenos'
+import { archivoPorMd5, crearArchivo, fijarEnPrendas, restaurarArchivo, vinculosDePedidos } from '@/lib/db/disenos'
 import { getPedidoById } from '@/lib/db/pedidos'
 import { cabecera } from '@/lib/r2'
 import { registrarEvento } from '@/lib/eventos'
@@ -29,7 +29,7 @@ export async function POST(req) {
     const baseArchivoId = body.baseArchivoId ? Number(body.baseArchivoId) : null
 
     if (!MD5_RE.test(md5)) return falla('No se pudo leer el archivo (huella inválida)', 400)
-    if (!Number.isFinite(bytes) || bytes <= 0 || bytes > MAX_BYTES) {
+    if (!Number.isInteger(bytes) || bytes <= 0 || bytes > MAX_BYTES) {
       return falla('El archivo está vacío o pesa más de 5 GB', 400)
     }
     if (!ext || EXT_PROHIBIDAS.includes(ext)) return falla('Ese tipo de archivo no se acepta', 400)
@@ -56,6 +56,8 @@ export async function POST(req) {
 
     // 2) El archivo: el que ya existía por md5, o el que acaba de llegar a R2.
     let archivo = await archivoPorMd5(md5)
+    // Lo están subiendo de nuevo: el archivo eliminado vuelve a estar vigente.
+    if (archivo?.eliminado) archivo = await restaurarArchivo(archivo.id)
     if (!archivo) {
       const key = claveR2(md5, ext)
       if (body.key !== key) return falla('La llave del archivo no es válida', 400)

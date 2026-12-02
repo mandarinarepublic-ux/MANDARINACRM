@@ -184,3 +184,22 @@ test('veredictoSubida: caso feliz y no_llego', () => {
   assert.equal(veredictoSubida({ md5: 'm', bytes: 10, cabecera: { existe: false } }), 'no_llego')
   assert.equal(veredictoSubida({ md5: 'm', bytes: 10, cabecera: { existe: true, bytes: 9, etag: 'm' } }), 'no_llego')
 })
+
+// ── Formatos REALES de item_id: llevan prefijo del vendedor ─────────────────
+import { pedidoUnicoDeItems as _unico, nombreUsb as _usb } from '../lib/disenos.js'
+
+test('nombreUsb con item_id real (prefijo de vendedor)', () => {
+  assert.strictEqual(_usb({ pedidoId: 'MAN-JAC-6523', itemId: 'JAC-MAN-JAC-6523-01', ext: 'dst' }), 'P652301.DST')
+  assert.strictEqual(_usb({ pedidoId: 'MAN-MWA-5219', itemId: 'MWA-MAN-MWA-5219-01', ext: 'dst' }), 'P521901.DST')
+})
+
+test('pedidoUnicoDeItems: todas de un pedido según el mapa de la base', () => {
+  const mapa = new Map([
+    ['JAC-MAN-JAC-6523-01', 'MAN-JAC-6523'], ['JAC-MAN-JAC-6523-02', 'MAN-JAC-6523'],
+    ['MWA-MAN-MWA-5219-01', 'MAN-MWA-5219'],
+  ])
+  assert.deepStrictEqual(_unico(['JAC-MAN-JAC-6523-01', 'JAC-MAN-JAC-6523-02'], mapa), { ok: true, pedidoId: 'MAN-JAC-6523' })
+  assert.deepStrictEqual(_unico(['JAC-MAN-JAC-6523-01', 'MWA-MAN-MWA-5219-01'], mapa), { ok: false, motivo: 'varios' })
+  assert.deepStrictEqual(_unico(['JAC-MAN-JAC-6523-01', 'XX-99'], mapa), { ok: false, motivo: 'inexistente' })
+  assert.deepStrictEqual(_unico([], mapa), { ok: false, motivo: 'inexistente' })
+})
