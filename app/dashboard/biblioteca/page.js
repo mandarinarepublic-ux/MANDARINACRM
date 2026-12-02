@@ -192,19 +192,20 @@ export default function BibliotecaPage() {
 }
 
 function Lista({ items }) {
+  // Foto arriba y grande: en la biblioteca se busca A OJO, el nombre del archivo rara vez dice qué es.
   return (
-    <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
       {items.map((d) => (
         <li key={d.id}>
-          <Link href={`/dashboard/biblioteca/${d.id}`} className="card p-3 flex items-center gap-3 min-h-[64px] hover:border-gray-600 transition-colors">
-            <div className="w-16 h-16 rounded-lg bg-gray-900 flex items-center justify-center overflow-hidden flex-shrink-0 text-3xl">
+          <Link href={`/dashboard/biblioteca/${d.id}`} className="card p-0 overflow-hidden flex flex-col h-full hover:border-gray-600 transition-colors">
+            <div className="aspect-square bg-[#f8f6f2] flex items-center justify-center overflow-hidden text-5xl">
               {d.muestra_url
                 // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={d.muestra_url} alt={d.nombre} loading="lazy" className="w-full h-full object-contain" />
+                ? <img src={d.muestra_url} alt={d.nombre} loading="lazy" className="w-full h-full object-contain p-2" />
                 : <span aria-hidden="true">{iconoExt(d.archivo?.ext)}</span>}
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-white font-semibold text-sm truncate">{d.nombre}</div>
+            <div className="p-2.5 min-w-0">
+              <div className="text-white font-semibold text-sm truncate" title={d.nombre}>{d.nombre}</div>
               {(d.franquicia || d.personaje) && (
                 <div className="text-xs text-mandarina-300 truncate">{[d.franquicia, d.personaje].filter(Boolean).join(' · ')}</div>
               )}

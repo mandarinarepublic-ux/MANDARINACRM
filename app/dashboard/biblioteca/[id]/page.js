@@ -14,6 +14,7 @@ export default function FichaDisenoPage() {
   const { id } = useParams()
   const [estado, setEstado] = useState('cargando') // cargando | ok | noExiste | error
   const [ficha, setFicha] = useState(null)
+  const [verFoto, setVerFoto] = useState(false) // visor a pantalla completa
 
   useEffect(() => {
     try { if (!localStorage.getItem('mp_user')) router.push('/') } catch { router.push('/') }
@@ -68,12 +69,18 @@ export default function FichaDisenoPage() {
     <div className="max-w-3xl mx-auto p-3 sm:p-4 space-y-4">
       {volver}
       <div className="card p-4 flex flex-col sm:flex-row gap-4">
-        <div className="w-full sm:w-56 h-56 rounded-lg bg-gray-900 flex items-center justify-center overflow-hidden flex-shrink-0 text-7xl">
-          {ficha.muestra_url
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={ficha.muestra_url} alt={ficha.nombre} loading="lazy" className="w-full h-full object-contain" />
-            : <span aria-hidden="true">{iconoExt(principal?.ext)}</span>}
-        </div>
+        {ficha.muestra_url ? (
+          <button type="button" onClick={() => setVerFoto(true)} aria-label="Ver la foto en grande"
+            className="w-full sm:w-72 aspect-square rounded-lg bg-[#f8f6f2] flex items-center justify-center overflow-hidden flex-shrink-0 cursor-zoom-in">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ficha.muestra_url} alt={ficha.nombre} className="w-full h-full object-contain p-2" />
+          </button>
+        ) : (
+          <div className="w-full sm:w-56 h-56 rounded-lg bg-gray-900 flex items-center justify-center overflow-hidden flex-shrink-0 text-7xl">
+            <span aria-hidden="true">{iconoExt(principal?.ext)}</span>
+          </div>
+        )}
+        {verFoto && ficha.muestra_url && <VisorFoto src={ficha.muestra_url} alt={ficha.nombre} cerrar={() => setVerFoto(false)} />}
         <div className="min-w-0">
           <h1 className="text-xl font-display font-bold text-white break-words">{ficha.nombre}</h1>
           {(ficha.franquicia || ficha.personaje) && (
@@ -148,4 +155,21 @@ export default function FichaDisenoPage() {
 function porTalla(a, b) {
   const n = (t) => (t ? parseFloat(t) : Infinity)
   return n(a.talla) - n(b.talla) || String(a.ext).localeCompare(String(b.ext)) || a.version - b.version
+}
+
+/** La foto a pantalla completa. Se cierra tocando en cualquier lado o con Escape. */
+function VisorFoto({ src, alt, cerrar }) {
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === 'Escape') cerrar() }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [cerrar])
+  return (
+    <div role="dialog" aria-modal="true" aria-label={alt} onClick={cerrar}
+      className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 cursor-zoom-out">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={alt} className="max-w-full max-h-full object-contain bg-[#f8f6f2] rounded-lg p-3" />
+      <button type="button" onClick={cerrar} className="absolute top-3 right-3 btn-secondary min-h-[44px] px-4">Cerrar ✕</button>
+    </div>
+  )
 }
