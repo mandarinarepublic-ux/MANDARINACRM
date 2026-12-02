@@ -9,6 +9,7 @@ import PdfScaler from '@/components/pedido/PdfScaler'
 import { imagenAncho } from '@/lib/imagenes'
 import { estadoBandeja } from '@/lib/bandeja-estado'
 import { useEstadoPantalla, useScrollGuardado } from '@/lib/useEstadoPantalla'
+import BloqueDiseno from '@/components/diseno/BloqueDiseno'
 import AvisoFiltros from '@/components/AvisoFiltros'
 import BarraFiltros from '@/components/BarraFiltros'
 import { ESTADO_LABELS } from '@/lib/labels'
@@ -162,7 +163,7 @@ function ComboEstadoPedido({ pedido, user, onCambio }) {
 }
 
 // ─── ItemCard ─────────────────────────────────────────────────────────────────
-function ItemCard({ item, userId, user, onSubestadoChange }) {
+function ItemCard({ item, itemsDelPedido, userId, user, onSubestadoChange }) {
   const parsed = parseSubestadoP(item.SUBESTADO, item.AREA)
   const esMulti = parsed?.tipo === 'multi'
   const miArea = areaUsuarioP(user, item)
@@ -386,6 +387,9 @@ function ItemCard({ item, userId, user, onSubestadoChange }) {
               <div className="text-xs"><span className="text-gray-400">Detalle:</span>{' '}<span className="text-gray-300">{item.DETALLE_PERSONALIZADO}</span></div>
             )}
           </div>
+
+          {/* Archivo de diseño de la biblioteca (opcional: no frena ningún estado). */}
+          <BloqueDiseno item={item} itemsDelPedido={itemsDelPedido} user={user} />
 
           {editingNota ? (
             <div>
@@ -1103,6 +1107,7 @@ export default function ProduccionPage() {
                           <ItemCard
                             key={item.ITEM_ID}
                             item={item}
+                            itemsDelPedido={pedido.items}
                             userId={user?.id}
                             user={user}
                             onSubestadoChange={handleSubestadoChange}

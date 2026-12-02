@@ -1,0 +1,54 @@
+// Bloque de diseño en Producción: se vigila leyendo el fuente (convención del repo).
+import test from 'node:test'
+import assert from 'node:assert'
+import { readFileSync } from 'node:fs'
+
+const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url), 'utf8')
+
+test('la bandeja de Producción adjunta DISENOS con una llamada a vinculosDePedidos, sin caerse', () => {
+  const src = leer('lib/db/produccion.js')
+  assert.match(src, /vinculosDePedidos\(/)
+  assert.equal((src.match(/vinculosDePedidos\(/g) || []).length, 1, 'una sola llamada para toda la bandeja')
+  assert.match(src, /DISENOS/)
+  // El fallo de la biblioteca se anota y la bandeja sigue.
+  const i = src.indexOf('vinculosDePedidos(')
+  const ventana = src.slice(Math.max(0, i - 200), i + 900)
+  assert.match(ventana, /try\s*\{/)
+  assert.match(ventana, /catch/)
+  assert.match(ventana, /await registrarEvento\(/)
+  assert.match(ventana, /fuente:\s*'disenos'/)
+})
+
+test('ItemCard renderiza <BloqueDiseno', () => {
+  const src = leer('app/dashboard/produccion/page.js')
+  assert.match(src, /import BloqueDiseno from/)
+  assert.match(src, /<BloqueDiseno/)
+  assert.match(src, /itemsDelPedido=/)
+})
+
+test('el CASO 2 aprueba al quedar LISTO y deshace al salir de LISTO, sin tumbar el subestado', () => {
+  const src = leer('app/api/pedidos/item/[id]/route.js')
+  assert.match(src, /aprobarPorListo\(/)
+  assert.match(src, /deshacerAprobacion\(/)
+  assert.match(src, /=== 'LISTO'/)
+  assert.match(src, /!== 'LISTO'/)
+  // El gancho va después de guardar el subestado, dentro de try/catch propio.
+  const iGuardar = src.indexOf('await updateSubestado(id, nuevoEstado, areaRol)')
+  const iGancho = src.indexOf('aprobarPorListo(')
+  assert.ok(iGuardar > 0 && iGancho > iGuardar, 'el gancho va tras updateSubestado')
+  const tramo = src.slice(src.lastIndexOf('try {', iGancho), iGancho)
+  assert.ok(!tramo.includes('}\n'), 'aprobarPorListo está dentro de un try abierto')
+  assert.match(src.slice(iGancho, iGancho + 1500), /catch[\s\S]*registrarEvento\(/)
+  // El subestado anterior se lee ANTES de escribir.
+  assert.ok(src.indexOf('parseSubestados(item.SUBESTADO') < iGuardar)
+})
+
+test('BloqueDiseno: descargas como <a href>, «¿Lleva cambios?» sin window.confirm', () => {
+  const src = leer('components/diseno/BloqueDiseno.js')
+  assert.match(src, /<a\s/)
+  assert.match(src, /\/api\/disenos\/archivo\//)
+  assert.match(src, /usb=1/)
+  assert.match(src, /\/api\/disenos\/prenda/)
+  assert.match(src, /ZonaSubida/)
+  assert.ok(!/window\.confirm|\bconfirm\(/.test(src))
+})

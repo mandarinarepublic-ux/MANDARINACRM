@@ -16,6 +16,9 @@ import { setEstado, todosItemsListos, getPedidoById, tieneTrabaDeCorte } from '@
 import { recalcTotalesSeguro } from '@/lib/db/totales'
 import { eventosDelCambio, eventoDeCorte, debeAutoMarcarCorte } from '@/lib/prendaEventos'
 import { registrarEventosPrenda } from '@/lib/db/prendaEventos'
+import { aprobarPorListo, deshacerAprobacion } from '@/lib/db/disenos'
+import { areasDe } from '@/lib/disenos'
+import { registrarEvento } from '@/lib/eventos'
 
 export async function PATCH(req, { params }) {
   try {
@@ -58,8 +61,10 @@ export async function PATCH(req, { params }) {
       // Valor resultante (para log y chequeo de auto-avance). El repo recomputa
       // internamente lo mismo para la escritura dual.
       let nuevoValor
+      // Cómo estaba cada área ANTES de escribir (lo necesita el gancho de diseños).
+      const antes = parseSubestados(item.SUBESTADO, item.AREA)
       if (areaRol) {
-        const subestados = parseSubestados(item.SUBESTADO, item.AREA)
+        const subestados = { ...antes }
         subestados[areaRol] = nuevoEstado
         nuevoValor = serializeSubestados(subestados)
       } else {
@@ -67,6 +72,29 @@ export async function PATCH(req, { params }) {
       }
 
       await updateSubestado(id, nuevoEstado, areaRol)
+
+      // ── Biblioteca de diseños: LISTO aprueba el archivo; salir de LISTO lo deshace ──
+      // Solo el área que cambió (la `areaRol`, o todas las de la prenda si el cambio
+      // no trae área). Opcional y sin riesgo: si falla se anota y el subestado
+      // ya guardado sigue igual.
+      try {
+        const areasCambiadas = areaRol ? [String(areaRol).toUpperCase()] : areasDe(item.AREA)
+        for (const area of areasCambiadas) {
+          const previo = antes[area] ?? antes._simple
+          if (nuevoEstado === 'LISTO' && previo !== 'LISTO') {
+            await aprobarPorListo({ itemId: id, area })
+          } else if (nuevoEstado !== 'LISTO' && previo === 'LISTO') {
+            await deshacerAprobacion({ itemId: id, area })
+          }
+        }
+      } catch (disenoErr) {
+        console.error('Gancho de diseños (LISTO) error:', disenoErr)
+        await registrarEvento({
+          fuente: 'disenos', nivel: 'error', pedidoId: item.PEDIDO_ID,
+          mensaje: `PATCH item ${id}: no se pudo actualizar la aprobación del diseño: ${disenoErr?.message || disenoErr}`,
+          detalle: { itemId: id, areaRol: areaRol || null, nuevoEstado },
+        })
+      }
       await logCambio(item.PEDIDO_ID, `SUBESTADO ${item.PRODUCTO_NOMBRE}${areaRol ? ` (${areaRol})` : ''}`, item.SUBESTADO, nuevoValor, usuarioId).catch(() => {})
 
       // ── Pieza 4: la marca de corte que se pone sola ──────────────────────
