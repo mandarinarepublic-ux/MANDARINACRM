@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { formatoUSD } from '@/lib/dinero'
 import { filasSeleccionables, totalFilas, serieDias, etiquetaDiaLarga } from '@/lib/grafico'
@@ -37,12 +37,19 @@ export default function TableroAdmin({ user }) {
   const [refrescando, setRefrescando] = useState(false)
   // Lo que se miraba antes de tocar un día: volver a tocarlo regresa ahí.
   const [periodoAntesDelDia, setPeriodoAntesDelDia] = useState(null)
+  // El día que se TOCÓ en el gráfico. Solo eso es «modo día»: el 1 de cada mes
+  // «Este mes» también va de un día a ese mismo día, y no es lo mismo.
+  const [diaTocado, setDiaTocado] = useState(null)
+  // Cada carga lleva su número; si llega una más vieja después, se descarta.
+  // Sin esto los selectores dicen YAW y las tarjetas muestran otra tienda.
+  const ultimoPedido = useRef(0)
 
   // Una sola puerta de entrada a los datos: la primera carga y cada cambio de
   // filtro pasan por aquí.
   useEffect(() => { cargar(filtro) }, [filtro])
 
   async function cargar(f) {
+    const pedido = ++ultimoPedido.current
     setErrorTexto('')
     setRefrescando(true)
     try {
@@ -52,11 +59,13 @@ export default function TableroAdmin({ user }) {
       const cola = qs.toString()
       const res = await fetch(`/api/inicio/tablero${cola ? `?${cola}` : ''}`, { cache: 'no-store' })
       const d = await res.json().catch(() => ({}))
+      if (pedido !== ultimoPedido.current) return
       if (!res.ok) { setErrorTexto(d.error || `HTTP ${res.status}`); return }
       setResp(d)
     } catch (e) {
+      if (pedido !== ultimoPedido.current) return
       setErrorTexto(e?.message || 'Error de conexión')
-    } finally { setLoading(false); setRefrescando(false) }
+    } finally { if (pedido === ultimoPedido.current) { setLoading(false); setRefrescando(false) } }
   }
 
   if (loading) return (
@@ -86,21 +95,23 @@ export default function TableroAdmin({ user }) {
 
   // Volver a tocar lo marcado lo quita: el mismo botón pone y saca.
   const alternar = (clave, valor) =>
-    setFiltro((f) => ({ ...f, desde: periodo.desde, hasta: periodo.hasta, [clave]: f[clave] === valor ? null : valor }))
+    setFiltro((f) => ({ ...f, desde: f.desde ?? periodo.desde, hasta: f.hasta ?? periodo.hasta, [clave]: f[clave] === valor ? null : valor }))
   const limpiar = () => setFiltro((f) => ({ ...FILTRO_DE_ENTRADA, comparar: f.comparar }))
 
   // Tocar un día del gráfico diario acota TODO el panel a ese día (pedidos,
   // unidades y monto). La serie diaria NO se recorta: es el mando, y sigue
   // pintando el mes entero para poder saltar a otro día o volver.
-  const modoDia = periodo.desde === periodo.hasta
+  const modoDia = diaTocado === periodo.desde && periodo.desde === periodo.hasta
   const elegirDia = (dia) => {
     if (modoDia && periodo.desde === dia) {
       const antes = periodoAntesDelDia || { desde: null, hasta: null }
       setPeriodoAntesDelDia(null)
+      setDiaTocado(null)
       setFiltro((f) => ({ ...f, desde: antes.desde, hasta: antes.hasta }))
       return
     }
     if (!modoDia) setPeriodoAntesDelDia({ desde: periodo.desde, hasta: periodo.hasta })
+    setDiaTocado(dia)
     setFiltro((f) => ({ ...f, desde: dia, hasta: dia }))
   }
   // Tocar un mes del evolutivo acota el panel a ese mes (hasta hoy si es el
@@ -125,7 +136,7 @@ export default function TableroAdmin({ user }) {
   const colorTiendas = Object.fromEntries(Object.entries(TIENDAS).map(([t, v]) => [t, v.color]))
   const nombreTiendas = Object.fromEntries(Object.entries(TIENDAS).map(([t, v]) => [t, v.label]))
   const atrasados = data.atrasados || []
-  const promedioDia = modoDia ? promedioDiario(data.porDia, hoy) : null
+  const promedioDia = modoDia ? promedioDiario(data.porDia, hoy, periodo.desde) : null
   const etiquetaComparado = resp.comparado ? etiquetaPeriodo(resp.comparado.desde, resp.comparado.hasta) : ''
 
   // ⚠️ Las filas salen de los DATOS; TIENDAS solo aporta nombre y color.

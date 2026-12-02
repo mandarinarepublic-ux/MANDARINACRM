@@ -44,6 +44,12 @@ const COMPARAR = [
   { valor: 'ninguno', texto: 'No comparar' },
 ]
 
+// Al escribir el año con el teclado, Chrome dispara onChange con «0002-11-05»,
+// «0020-11-05»… Solo se manda una fecha con año de 4 cifras desde 2000. Los
+// campos NO son controlados (defaultValue + key): así React no pisa lo que se
+// está escribiendo con el período viejo, y se renuevan cuando la base confirma.
+const fechaCompleta = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && Number(v.slice(0, 4)) >= 2000
+
 const pastilla = 'text-xs bg-gray-800 hover:bg-gray-700 text-white rounded-full px-3 py-1.5 min-h-[32px] flex items-center gap-1.5 transition-colors'
 
 /**
@@ -58,7 +64,9 @@ export default function BarraFiltrosInicio({ filtro, periodo, opciones, hoy, onC
   // viejo puede dejar un rango al revés, y la base lo tiraría al mes en curso
   // sin que se entienda por qué. Si quedan cruzadas, se igualan.
   const cambiar = (parcial) => {
-    const f = { ...filtro, desde: periodo.desde, hasta: periodo.hasta, ...parcial }
+    // Si hay un período pedido que la base aún no confirma, se parte de ESE:
+    // si no, un segundo toque rápido deshace el primero.
+    const f = { ...filtro, desde: filtro.desde ?? periodo.desde, hasta: filtro.hasta ?? periodo.hasta, ...parcial }
     if ('desde' in parcial && f.desde > f.hasta) f.hasta = f.desde
     if ('hasta' in parcial && f.hasta < f.desde) f.desde = f.hasta
     onCambiar(f)
@@ -92,13 +100,15 @@ export default function BarraFiltrosInicio({ filtro, periodo, opciones, hoy, onC
         <label className="flex items-center gap-1 text-xs text-gray-400">
           <span className="sr-only">Desde</span>
           <input id="tablero-desde" type="date" className="input text-sm py-1 w-[9.5rem]" max={hoy}
-            value={periodo.desde} onChange={(e) => e.target.value && cambiar({ desde: e.target.value })} />
+            key={`d-${periodo.desde}`} defaultValue={periodo.desde}
+            onChange={(e) => fechaCompleta(e.target.value) && cambiar({ desde: e.target.value })} />
         </label>
         <span aria-hidden="true" className="text-gray-600 text-xs">a</span>
         <label className="flex items-center gap-1 text-xs text-gray-400">
           <span className="sr-only">Hasta</span>
           <input id="tablero-hasta" type="date" className="input text-sm py-1 w-[9.5rem]" max={hoy}
-            value={periodo.hasta} onChange={(e) => e.target.value && cambiar({ hasta: e.target.value })} />
+            key={`h-${periodo.hasta}`} defaultValue={periodo.hasta}
+            onChange={(e) => fechaCompleta(e.target.value) && cambiar({ hasta: e.target.value })} />
         </label>
       </div>
 

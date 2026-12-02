@@ -84,7 +84,7 @@ test('sin base de comparación lo dice en palabras', () => {
 
 test('en modo día compara contra el día promedio', () => {
   assert.match(tarjetas, /día promedio del mes/)
-  assert.match(tablero, /promedioDiario\(data\.porDia, hoy\)/)
+  assert.match(tablero, /promedioDiario\(data\.porDia, hoy, periodo\.desde\)/)
 })
 
 test('seis tarjetas: monto, pedidos, unidades, ticket, cobrado y por cobrar', () => {
@@ -127,4 +127,44 @@ test('días de atraso: diferencia de calendario, sin zona horaria', async () => 
   assert.strictEqual(diasDeAtraso('2026-11-29', '2026-12-01'), 2)
   assert.strictEqual(diasDeAtraso('2026-11-29T00:00:00', '2026-12-01'), 2)
   assert.strictEqual(diasDeAtraso(null, '2026-12-01'), null)
+})
+
+// ─── Revisión final (1-dic-2026) ───────────────────────────────────────────
+
+test('el día 1 «Este mes» NO es modo día: solo lo es un día TOCADO en el gráfico', () => {
+  // ☠️ El 1-dic «Este mes» = {12-01, 12-01}. Con `desde === hasta` las cuatro
+  // tarjetas decían «= 0 % vs. día promedio» (el promedio era el propio día).
+  const c = sinComentarios(tablero)
+  assert.doesNotMatch(c, /const modoDia = periodo\.desde === periodo\.hasta\s*$/m)
+  assert.match(c, /const modoDia = diaTocado === periodo\.desde && periodo\.desde === periodo\.hasta/)
+  // Y el promedio no incluye al día que se compara.
+  assert.match(c, /promedioDiario\(data\.porDia, hoy, periodo\.desde\)/)
+})
+
+test('una respuesta vieja no pisa a una nueva', () => {
+  const c = sinComentarios(tablero)
+  assert.match(c, /const pedido = \+\+ultimoPedido\.current/)
+  assert.match(c, /if \(pedido !== ultimoPedido\.current\) return/)
+})
+
+test('un cambio rápido no deshace el período que aún no confirma la base', () => {
+  assert.match(barra, /desde: filtro\.desde \?\? periodo\.desde, hasta: filtro\.hasta \?\? periodo\.hasta/)
+  assert.match(tablero, /desde: f\.desde \?\? periodo\.desde, hasta: f\.hasta \?\? periodo\.hasta/)
+})
+
+test('escribir la fecha con el teclado no se resetea ni manda basura', () => {
+  // Chrome dispara onChange con «0002-11-05» mientras se escribe el año.
+  assert.match(barra, /defaultValue=\{periodo\.desde\}/)
+  assert.match(barra, /key=\{`d-\$\{periodo\.desde\}`\}/)
+  assert.match(barra, /fechaCompleta\(e\.target\.value\)/)
+})
+
+test('promedio diario sin el día que se compara', async () => {
+  const { promedioDiario } = await import('../lib/tablero.js')
+  const porDia = [
+    { dia: '2026-12-01', monto: 100, pedidos: 2, unidades: 4 },
+    { dia: '2026-12-02', monto: 300, pedidos: 4, unidades: 8 },
+  ]
+  assert.deepStrictEqual(promedioDiario(porDia, '2026-12-02', '2026-12-02'), { monto: 100, pedidos: 2, unidades: 4 })
+  assert.strictEqual(promedioDiario(porDia.slice(0, 1), '2026-12-01', '2026-12-01'), null, 'sin otros días no hay base')
 })
