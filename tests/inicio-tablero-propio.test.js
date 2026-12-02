@@ -69,3 +69,8 @@ test('INICIO: ADMIN y quien tiene MI_TABLERO montan el tablero; no piden /api/in
 test('el permiso se marca por persona en Usuarios', () => {
   assert.match(usuarios, /\['MI_TABLERO', /)
 })
+
+test('sin NOMBRE en la base no hay tablero propio: falla CERRADO, no abre toda la casa', () => {
+  // `p_vendedor: undefined` llega como null a la base = SIN filtro = todo.
+  assert.match(ruta, /if \(propio && !String\(usuario\.NOMBRE \|\| ''\)\.trim\(\)\)/)
+})

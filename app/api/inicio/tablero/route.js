@@ -35,6 +35,10 @@ export async function GET(request) {
       return Response.json({ error: 'Este panel no está habilitado para tu usuario' }, { status: 403 })
     }
     const propio = !esAdmin
+    // ☠️ Sin nombre, `p_vendedor` viajaría null = SIN filtro = la casa entera.
+    if (propio && !String(usuario.NOMBRE || '').trim()) {
+      return Response.json({ error: 'Tu usuario no tiene nombre de vendedor' }, { status: 403 })
+    }
 
     const hoy = hoyEcuador()
     const searchParams = new URL(request.url).searchParams
