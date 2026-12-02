@@ -4,7 +4,7 @@
 //   🟢 listo     → Descargar (+ «para USB» en BORDADO) y «¿Lleva cambios?»
 //   🟡 cambios   → Descargar base + subir el archivo con los cambios
 //   ⚪ sin       → subir el archivo final
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import ZonaSubida from './ZonaSubida'
 import { bloquesDePedido, bloquesVisibles, prendasQueCubre } from '../../lib/disenos.js'
 import { pesoLegible } from '../../lib/subirDiseno.js'
@@ -19,30 +19,17 @@ const urlDescarga = (archivoId, itemId, usb) =>
 const BTN = 'inline-flex items-center justify-center px-4 min-h-[40px] rounded-lg text-sm font-semibold border border-gray-600 bg-gray-800 text-white hover:border-white transition-colors'
 
 export default function BloqueDiseno({ item, itemsDelPedido = [], user }) {
-  // Cambios hechos desde esta pantalla (subir, «lleva cambios»), por encima de lo
-  // que trajo la bandeja. Se avisan entre las tarjetas del mismo pedido.
-  const [locales, setLocales] = useState([])
+  // Sin estado propio de diseños: se pinta desde `item.DISENOS` y los cambios se
+  // avisan con `disenos:actualizado`; la página los mezcla en la bandeja (un solo oyente).
   const [confirmando, setConfirmando] = useState(null) // clave del bloque
   const [marcando, setMarcando] = useState(false)
   const [error, setError] = useState('')
 
-  const idsDelPedido = useMemo(() => new Set((itemsDelPedido || []).map((it) => it.ITEM_ID)), [itemsDelPedido])
-
-  useEffect(() => {
-    const alAvisar = (e) => {
-      const mios = (e.detail?.vinculos || []).filter((v) => idsDelPedido.has(v.item_id))
-      if (mios.length) setLocales((prev) => [...prev, ...mios])
-    }
-    window.addEventListener(EVENTO, alAvisar)
-    return () => window.removeEventListener(EVENTO, alAvisar)
-  }, [idsDelPedido])
-
   const vinculos = useMemo(() => {
     const mapa = new Map()
     for (const it of itemsDelPedido || []) for (const v of it.DISENOS || []) mapa.set(llave(v), v)
-    for (const v of locales) mapa.set(llave(v), v)
     return [...mapa.values()]
-  }, [itemsDelPedido, locales])
+  }, [itemsDelPedido])
 
   const bloques = useMemo(
     () => bloquesVisibles(bloquesDePedido(itemsDelPedido, vinculos), user)
@@ -53,7 +40,6 @@ export default function BloqueDiseno({ item, itemsDelPedido = [], user }) {
   if (bloques.length === 0) return null
 
   function avisar(nuevos) {
-    // El propio evento también llega a esta tarjeta: no se agrega dos veces.
     window.dispatchEvent(new CustomEvent(EVENTO, { detail: { vinculos: nuevos } }))
   }
 

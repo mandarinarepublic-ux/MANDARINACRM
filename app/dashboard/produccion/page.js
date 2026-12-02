@@ -680,6 +680,31 @@ export default function ProduccionPage() {
     })))
   }
 
+  // Biblioteca de diseños: UN solo oyente para toda la bandeja. Cuando un bloque
+  // sube un archivo o marca «lleva cambios» avisa con `disenos:actualizado` y acá
+  // se mezclan los vínculos en `items` e `itemsFiltrados` (la misma fuente de todo),
+  // así el resultado sobrevive a plegar el pedido o a que un filtro remonte las tarjetas.
+  useEffect(() => {
+    const mezclar = (items, vinculos) => (items || []).map(it => {
+      const nuevos = vinculos.filter(v => v.item_id === it.ITEM_ID)
+      if (nuevos.length === 0) return it
+      const area = (v) => String(v.area).toUpperCase()
+      const resto = (it.DISENOS || []).filter(d => !nuevos.some(n => area(n) === area(d)))
+      return { ...it, DISENOS: [...resto, ...nuevos] }
+    })
+    const alAvisar = (e) => {
+      const vinculos = e.detail?.vinculos || []
+      if (vinculos.length === 0) return
+      setPedidos(prev => prev.map(p => ({
+        ...p,
+        items: mezclar(p.items, vinculos),
+        itemsFiltrados: mezclar(p.itemsFiltrados, vinculos),
+      })))
+    }
+    window.addEventListener('disenos:actualizado', alAvisar)
+    return () => window.removeEventListener('disenos:actualizado', alAvisar)
+  }, [])
+
   const hayFecha = fechaDesde || fechaHasta
 
   // Qué áreas puede filtrar este usuario. ADMIN y CORTE ven todo; el resto, solo

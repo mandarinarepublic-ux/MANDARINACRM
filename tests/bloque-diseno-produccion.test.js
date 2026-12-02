@@ -52,3 +52,19 @@ test('BloqueDiseno: descargas como <a href>, «¿Lleva cambios?» sin window.con
   assert.match(src, /ZonaSubida/)
   assert.ok(!/window\.confirm|\bconfirm\(/.test(src))
 })
+
+test('un solo oyente en la página; BloqueDiseno no guarda diseños en estado propio', () => {
+  const pagina = leer('app/dashboard/produccion/page.js')
+  assert.equal((pagina.match(/addEventListener\('disenos:actualizado'/g) || []).length, 1)
+  assert.match(pagina, /itemsFiltrados: mezclar\(p\.itemsFiltrados/)
+  assert.match(pagina, /items: mezclar\(p\.items/)
+  const bloque = leer('components/diseno/BloqueDiseno.js')
+  assert.ok(!/locales|addEventListener/.test(bloque), 'sin estado local de diseños ni oyentes')
+  assert.match(bloque, /dispatchEvent\(/)
+})
+
+test('si la biblioteca falla, el evento es warn (error mandaría Telegram en cada carga)', () => {
+  const src = leer('lib/db/produccion.js')
+  const i = src.indexOf("fuente: 'disenos'")
+  assert.match(src.slice(i, i + 80), /nivel: 'warn'/)
+})
