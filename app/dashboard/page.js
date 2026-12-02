@@ -149,6 +149,7 @@ function DashboardVendedor({ data, user, filtro, setFiltro }) {
         <div><div className="font-semibold text-white">Link de pago</div><div className="text-gray-500 text-sm">Cobrar con tarjeta por WhatsApp</div></div>
         <div className="ml-auto text-gray-600 group-hover:text-emerald-400 text-xl">→</div>
       </Link>
+      <TarjetaBiblioteca />
       <div className="grid grid-cols-2 gap-3 mb-6">
         {[
           (mesElegido && !esMesEnCurso)
@@ -201,6 +202,17 @@ function DashboardVendedor({ data, user, filtro, setFiltro }) {
   )
 }
 
+// Acceso a la Biblioteca de diseños (2-dic-2026), para los roles que no ven la rejilla del admin.
+function TarjetaBiblioteca() {
+  return (
+    <Link href="/dashboard/biblioteca" className="card p-4 mb-3 flex items-center gap-3 hover:border-gray-600 transition-colors">
+      <span className="text-2xl">🎨</span>
+      <div className="flex-1"><div className="text-white font-semibold text-sm">Biblioteca de diseños</div><div className="text-xs text-gray-500">Busca y descarga el archivo de un diseño</div></div>
+      <span className="text-gray-600">→</span>
+    </Link>
+  )
+}
+
 // ─── DESPACHO ─────────────────────────────────────────────────────────────────
 function DashboardDespacho({ data, user }) {
   // Ahora son NÚMEROS, no arreglos: la base los cuenta y manda el conteo.
@@ -225,6 +237,7 @@ function DashboardDespacho({ data, user }) {
         <div className="flex items-center gap-3"><span className="text-2xl">🚚</span><div><div className="text-white font-semibold text-sm">Módulo de despacho</div><div className="text-xs text-gray-500">Gestionar guías y entregas</div></div></div>
         <span className="text-gray-600">→</span>
       </Link>
+      <TarjetaBiblioteca />
       <Link href="/dashboard/historial" className="card p-4 flex items-center justify-between hover:border-gray-700 transition-colors block">
         <div className="flex items-center gap-3"><span className="text-2xl">📋</span><div><div className="text-white font-semibold text-sm">Historial</div><div className="text-xs text-gray-500">Ver todos los pedidos</div></div></div>
         <span className="text-gray-600">→</span>
@@ -251,6 +264,7 @@ function DashboardYAW({ data, user }) {
         <div><div className="font-semibold text-white">Link de pago</div><div className="text-gray-500 text-sm">Cobrar con tarjeta por WhatsApp</div></div>
         <div className="ml-auto text-gray-600 group-hover:text-emerald-400 text-xl">→</div>
       </Link>
+      <TarjetaBiblioteca />
       <div className="grid grid-cols-2 gap-3 mb-6">
         {[
           {label:'Ventas hoy',    value:formatoUSD(data.ventasHoy, { decimales: 0 }),       sub:`${data.pedidosHoy} pedidos`,   color:'text-purple-400'},
@@ -359,6 +373,7 @@ function DashboardDiseno({ data, user }) {
         </div>
       )}
       {totalPendientes===0 && <div className="card p-8 text-center"><div className="text-4xl mb-3">✅</div><div className="font-semibold text-white mb-1">¡Todo al día!</div><div className="text-gray-500 text-sm">No hay prendas pendientes</div></div>}
+      <TarjetaBiblioteca />
       <Link href="/dashboard/produccion" className="flex items-center gap-4 card p-5 mt-4 hover:border-gray-600 transition-colors group">
         <div className="w-12 h-12 bg-blue-500/20 rounded-xl flex items-center justify-center text-xl">🏭</div>
         <div><div className="font-semibold text-white">Ver producción</div><div className="text-gray-500 text-sm">Gestionar prendas pendientes</div></div>

@@ -1,0 +1,140 @@
+'use client'
+import { useEffect, useState } from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { pesoLegible } from '@/lib/subirDiseno'
+import { formatFechaCorta, parseFecha } from '@/lib/parseFecha'
+import { iconoExt, esBordado } from '@/lib/biblioteca'
+
+const fecha = (v) => formatFechaCorta(parseFecha(v))
+
+/** Ficha de un diseño: muestra, archivos con Descargar, dónde se usó y (ADMIN) últimas descargas. */
+export default function FichaDisenoPage() {
+  const router = useRouter()
+  const { id } = useParams()
+  const [estado, setEstado] = useState('cargando') // cargando | ok | noExiste | error
+  const [ficha, setFicha] = useState(null)
+
+  useEffect(() => {
+    try { if (!localStorage.getItem('mp_user')) router.push('/') } catch { router.push('/') }
+  }, [router])
+
+  useEffect(() => {
+    if (!/^\d+$/.test(String(id))) { setEstado('noExiste'); return }
+    let vivo = true
+    fetch(`/api/disenos/${id}`, { cache: 'no-store' })
+      .then(async (r) => {
+        if (!vivo) return
+        if (r.status === 404 || r.status === 400) return setEstado('noExiste')
+        const j = await r.json().catch(() => ({}))
+        if (!r.ok) return setEstado('error')
+        setFicha(j.ficha)
+        setEstado('ok')
+      })
+      .catch(() => vivo && setEstado('error'))
+    return () => { vivo = false }
+  }, [id])
+
+  const volver = <Link href="/dashboard/biblioteca" className="text-mandarina-400 text-sm hover:underline inline-block min-h-[40px] leading-[40px]">← Volver a la biblioteca</Link>
+
+  if (estado === 'cargando') return <div className="p-4 text-sm text-gray-400">Cargando…</div>
+  if (estado === 'noExiste') {
+    return (
+      <div className="max-w-xl mx-auto p-4 space-y-3">
+        {volver}
+        <div className="card p-6 text-center">
+          <div className="text-4xl mb-2">🔍</div>
+          <div className="text-white font-semibold">404 · No encontramos ese diseño</div>
+          <div className="text-sm text-gray-400 mt-1">No existe o ya lo quitaron de la biblioteca.</div>
+        </div>
+      </div>
+    )
+  }
+  if (estado === 'error') {
+    return (
+      <div className="max-w-xl mx-auto p-4 space-y-3">
+        {volver}
+        <div className="card p-6 text-center text-sm text-red-300" role="alert">No se pudo cargar el diseño. Vuelve a intentar en un momento.</div>
+      </div>
+    )
+  }
+
+  const principal = ficha.archivos.find((a) => a.id === ficha.archivo_aprobado_id) || ficha.archivos[ficha.archivos.length - 1]
+  const archivoDe = new Map(ficha.archivos.map((a) => [a.id, a]))
+
+  return (
+    <div className="max-w-3xl mx-auto p-3 sm:p-4 space-y-4">
+      {volver}
+      <div className="card p-4 flex flex-col sm:flex-row gap-4">
+        <div className="w-full sm:w-56 h-56 rounded-lg bg-gray-900 flex items-center justify-center overflow-hidden flex-shrink-0 text-7xl">
+          {ficha.muestra_url
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={ficha.muestra_url} alt={ficha.nombre} loading="lazy" className="w-full h-full object-contain" />
+            : <span aria-hidden="true">{iconoExt(principal?.ext)}</span>}
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-xl font-display font-bold text-white break-words">{ficha.nombre}</h1>
+          <div className="text-sm text-gray-400 mt-1">
+            {[ficha.area, ficha.origen, ficha.creado_en && `Agregado ${fecha(ficha.creado_en)}`].filter(Boolean).join(' · ')}
+          </div>
+          {ficha.variantes.length > 0 && (
+            <div className="text-sm text-gray-300 mt-2">
+              {ficha.variantes.length} {ficha.variantes.length === 1 ? 'variante' : 'variantes'}:{' '}
+              {ficha.variantes.map((v) => (
+                <Link key={v.id} href={`/dashboard/biblioteca/${v.id}`} className="text-mandarina-400 hover:underline mr-2">{v.nombre}</Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <section className="card p-4">
+        <h2 className="text-sm font-semibold text-white mb-2">Archivos</h2>
+        {ficha.archivos.length === 0 && <p className="text-sm text-gray-400">Este diseño no tiene archivos disponibles.</p>}
+        <ul className="divide-y divide-gray-700">
+          {ficha.archivos.map((a) => (
+            <li key={a.id} className="py-3 flex flex-wrap items-center gap-2">
+              <span className="text-[11px] uppercase font-semibold bg-gray-700 text-gray-100 rounded px-1.5 py-0.5">{a.ext}</span>
+              <div className="min-w-0 flex-1 basis-40">
+                <div className="text-sm text-white truncate">{a.nombre_original}</div>
+                <div className="text-xs text-gray-400">v{a.version} · {pesoLegible(a.bytes)}{a.estado === 'aprobada' ? ' · aprobada' : ''}</div>
+              </div>
+              <a href={`/api/disenos/archivo/${a.id}`} className="btn-primary min-h-[44px] px-4 inline-flex items-center text-sm">Descargar</a>
+              {esBordado(a.ext) && (
+                <a href={`/api/disenos/archivo/${a.id}?usb=1`} className="btn-secondary min-h-[44px] px-4 inline-flex items-center text-sm">Descargar para USB</a>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="card p-4">
+        <h2 className="text-sm font-semibold text-white mb-2">Dónde se usó</h2>
+        {ficha.prendas.length === 0 && <p className="text-sm text-gray-400">Todavía no se ha usado en ninguna prenda.</p>}
+        <ul className="divide-y divide-gray-700">
+          {ficha.prendas.map((p) => (
+            <li key={`${p.item_id}-${p.area}`} className="py-2 flex flex-wrap items-center gap-2 text-sm">
+              <Link href={`/dashboard/historial?q=${encodeURIComponent(p.pedido_id || '')}`} className="text-mandarina-400 hover:underline min-h-[40px] inline-flex items-center">{p.pedido_id || p.item_id}</Link>
+              <span className="text-gray-300">{p.area}</span>
+              <span className="text-xs text-gray-400">v{archivoDe.get(p.archivo_id)?.version ?? '?'}{p.lleva_cambios ? ' · lleva cambios' : ''} · {fecha(p.fijado_en)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {Array.isArray(ficha.descargas) && (
+        <section className="card p-4">
+          <h2 className="text-sm font-semibold text-white mb-2">Últimas descargas</h2>
+          {ficha.descargas.length === 0 && <p className="text-sm text-gray-400">Nadie lo ha descargado todavía.</p>}
+          <ul className="divide-y divide-gray-700">
+            {ficha.descargas.map((d) => (
+              <li key={d.id} className="py-2 text-sm text-gray-300">
+                {fecha(d.en)} · usuario {d.usuario_id}{d.usb ? ' · USB' : ''}{d.item_id ? ` · ${d.item_id}` : ''}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}

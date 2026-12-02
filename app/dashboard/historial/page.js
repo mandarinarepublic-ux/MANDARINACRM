@@ -136,6 +136,14 @@ export default function HistorialPage() {
     } catch (_) { /* best-effort: si falla, el historial de pedidos sigue igual */ }
   }
 
+  // `?q=` (lo manda la Biblioteca de diseños): abre el Historial ya buscando ese pedido.
+  useEffect(() => {
+    if (!restaurado) return
+    const q = new URLSearchParams(window.location.search).get('q')
+    if (q) setBusqueda(q)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurado])
+
   useEffect(() => {
     const t = setTimeout(() => setBusquedaDebounced(busqueda), 250)
     return () => clearTimeout(t)

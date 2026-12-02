@@ -343,6 +343,7 @@ export default function TableroAdmin({ user }) {
             { href: '/dashboard/reporte-pagos', icon: '💰', label: 'Reporte de pagos' },
             { href: '/dashboard/impresion', icon: '🖨️', label: 'Imprimir' },
             { href: '/dashboard/despacho', icon: '🚚', label: 'Despachos' },
+            { href: '/dashboard/biblioteca', icon: '🎨', label: 'Biblioteca' },
             { href: '/dashboard/guias', icon: '🔎', label: 'Consultar guías' },
             { href: '/dashboard/usuarios', icon: '👥', label: 'Usuarios' },
             { href: '/dashboard/producto-nuevo', icon: '🏷️', label: 'Subir producto' },

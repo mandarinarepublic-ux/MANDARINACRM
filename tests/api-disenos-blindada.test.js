@@ -17,10 +17,10 @@ const rutas = []
   }
 })(raiz)
 
-test('existen las cuatro rutas de diseños', () => {
+test('existen las seis rutas de diseños', () => {
   const nombres = rutas.map((r) => r.p.split('\\').join('/').split('/api/disenos/')[1]).sort()
   assert.deepStrictEqual(nombres, [
-    'archivo/[id]/route.js', 'confirmar/route.js', 'prenda/route.js', 'subida/route.js',
+    '[id]/route.js', 'archivo/[id]/route.js', 'confirmar/route.js', 'prenda/route.js', 'route.js', 'subida/route.js',
   ])
 })
 
@@ -66,4 +66,19 @@ test('☠️ ninguna ruta deduce el pedido del texto del item_id', () => {
   for (const { p, t } of rutas) {
     assert.ok(!/itemId\s*\.\s*(replace|split|slice)\(/.test(t), `${p} deduce el pedido del texto del item_id`)
   }
+})
+
+test('☠️ GET /api/disenos/[id] pide las descargas solo si usuario.ROL === ADMIN (de la cookie)', () => {
+  const ficha = rutas.find((r) => r.p.split('\\').join('/').endsWith('/api/disenos/[id]/route.js'))
+  assert.ok(ficha, 'falta app/api/disenos/[id]/route.js')
+  assert.ok(/conDescargas\s*:\s*usuario\.ROL\s*===\s*'ADMIN'/.test(ficha.t), 'conDescargas no sale de usuario.ROL === ADMIN')
+  assert.ok(!/searchParams/.test(ficha.t), 'la ficha no debe leer parámetros de la url')
+})
+
+test('la búsqueda GET /api/disenos usa buscarDisenos con un tope y solo lee q de la url', () => {
+  const lista = rutas.find((r) => r.p.split('\\').join('/').endsWith('/api/disenos/route.js'))
+  assert.ok(lista, 'falta app/api/disenos/route.js')
+  assert.ok(/buscarDisenos\(/.test(lista.t))
+  assert.ok(/limite/.test(lista.t), 'sin tope de resultados')
+  assert.ok(/searchParams\.get\('q'\)/.test(lista.t))
 })

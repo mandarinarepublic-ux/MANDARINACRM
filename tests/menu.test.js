@@ -66,3 +66,15 @@ test('normalizarBusqueda', () => {
   assert.equal(normalizarBusqueda('  Cotización '), 'cotizacion')
   assert.equal(normalizarBusqueda(null), '')
 })
+
+test('Biblioteca de diseños la ven todos los roles, en el grupo Taller', () => {
+  const roles = ['ADMIN', 'VENDEDOR', 'VENDEDOR_YAW', 'ESTAMPADO', 'SUBLIMACION', 'BORDADO', 'DISEÑO', 'DESPACHO', 'CORTE']
+  for (const rol of roles) {
+    const n = getNavItems({ rol, accesos: [] }).find(x => x.href === '/dashboard/biblioteca')
+    assert.ok(n, `${rol} no ve Biblioteca`)
+    assert.equal(n.label, 'Biblioteca')
+    assert.equal(n.grupo, 'taller')
+  }
+  // Un DISEÑO con áreas (el rol es lo que manda; las áreas no la esconden).
+  assert.ok(labels(getNavItems({ rol: 'DISEÑO', areas: ['BORDADO'], accesos: [] })).includes('Biblioteca'))
+})
