@@ -20,6 +20,10 @@ import { filasSeleccionables, totalFilas } from '../lib/grafico.js'
 
 const inicio = readFileSync(new URL('../app/dashboard/page.js', import.meta.url), 'utf8')
 const api = readFileSync(new URL('../app/api/inicio/route.js', import.meta.url), 'utf8')
+// ⚠️ Desde dic-2026 el panel de ADMIN vive aparte (tablero con su propia API).
+// Las reglas de ADMIN de esta prueba se MUDARON a ese archivo: son las mismas
+// invariantes, no se aflojaron (docs/superpowers/plans/2026-12-01-inicio-tablero-admin.md).
+const tablero = readFileSync(new URL('../components/inicio/TableroAdmin.js', import.meta.url), 'utf8')
 const sinComentarios = (t) => t.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)).join('\n')
 
 // ─── El filtro solo puede ACOTAR ────────────────────────────────────────────
@@ -52,15 +56,16 @@ test('la pantalla manda los filtros, nunca el rol ni el vendedor', () => {
 // ─── Un panel filtrado NO puede parecer completo ────────────────────────────
 
 test('con filtro puesto hay un aviso imposible de no ver', () => {
-  assert.ok(/hayFiltro &&/.test(inicio), 'el aviso se pinta solo cuando hay filtro')
-  assert.ok(/No estás viendo todo/.test(inicio), 'y lo dice sin rodeos')
-  assert.ok(/border-amber-500/.test(inicio), 'en ámbar, como el resto de avisos del CRM')
-  assert.ok(/Ver todo/.test(inicio), 'y se puede quitar de un toque')
+  // El «hay filtro» ahora lo decide la BASE (`esDeEntrada`), no la pantalla.
+  assert.ok(/!resp\.esDeEntrada &&/.test(tablero), 'el aviso se pinta solo cuando hay filtro')
+  assert.ok(/No estás viendo todo/.test(tablero), 'y lo dice sin rodeos')
+  assert.ok(/border-amber-500/.test(tablero), 'en ámbar, como el resto de avisos del CRM')
+  assert.ok(/Ver todo/.test(tablero), 'y se puede quitar de un toque')
 
   // ⚠️ El aviso NO puede quedar dentro del bloque que se atenúa al refrescar:
   // se leeria a medias justo cuando mas importa.
-  const avisoEn = inicio.indexOf('No estás viendo todo')
-  const atenuaEn = inicio.indexOf("refrescando ? 'opacity-50")
+  const avisoEn = tablero.indexOf('No estás viendo todo')
+  const atenuaEn = tablero.indexOf("refrescando ? 'opacity-50")
   assert.ok(avisoEn > 0 && atenuaEn > 0 && avisoEn < atenuaEn,
     'el aviso va ANTES del bloque que se atenúa')
 })
@@ -76,7 +81,7 @@ test('el filtro NO se guarda entre visitas', () => {
 })
 
 test('al cambiar de filtro no se parpadea a esqueleto', () => {
-  const codigo = sinComentarios(inicio)
+  const codigo = sinComentarios(inicio + tablero)
   // `loading` (el spinner que borra la pantalla) solo se enciende en la primera
   // carga y al reintentar; el refresco por filtro usa `refrescando`.
   assert.ok(/setRefrescando\(true\)/.test(codigo))
@@ -126,7 +131,7 @@ test('las tiendas salen de los DATOS, no de una lista escrita a mano', () => {
   // en agosto eran $2.779 y 53 pedidos que contaban en el total de arriba y en
   // ninguna barra. Nadie lo notó porque las barras se medían contra el total y
   // simplemente nunca llegaban al 100%.
-  const codigo = sinComentarios(inicio)
+  const codigo = sinComentarios(tablero)
   assert.ok(/filasSeleccionables\(data\.porTienda/.test(codigo),
     'las filas salen del mapa que manda la base')
   assert.ok(!/\[\{tienda:'MANDARINA'/.test(codigo), 'ya no hay lista escrita a mano')
@@ -143,16 +148,16 @@ test('las tiendas salen de los DATOS, no de una lista escrita a mano', () => {
 })
 
 test('YAW tiene nombre y color propios, como las otras dos', () => {
-  assert.ok(/YAW:\s*\{\s*label:/.test(inicio), 'YAW está en la tabla de tiendas')
+  assert.ok(/YAW:\s*\{\s*label:/.test(tablero), 'YAW está en la tabla de tiendas')
   for (const t of ['MANDARINA', 'INDSTORE', 'YAW']) {
-    assert.ok(new RegExp(`${t}:\\s*\\{[^}]*color:`).test(inicio), `${t} necesita color`)
+    assert.ok(new RegExp(`${t}:\\s*\\{[^}]*color:`).test(tablero), `${t} necesita color`)
   }
 })
 
 // ─── Lo que se puede clicar ─────────────────────────────────────────────────
 
 test('vendedores y tiendas son botones de verdad, no divs con onClick', () => {
-  const codigo = sinComentarios(inicio)
+  const codigo = sinComentarios(tablero)
   assert.ok((codigo.match(/onClick=\{\(\) => alternar\('tienda'/g) || []).length >= 1)
   assert.ok((codigo.match(/onClick=\{\(\) => alternar\('vendedor'/g) || []).length >= 1)
   // `aria-pressed` para que se sepa cuál está marcado sin depender del color.
@@ -161,7 +166,7 @@ test('vendedores y tiendas son botones de verdad, no divs con onClick', () => {
 
 test('volver a tocar lo marcado lo quita', () => {
   // Un filtro que solo se pone y no se saca deja al usuario atrapado.
-  assert.ok(/f\[clave\] === valor \? null : valor/.test(inicio),
+  assert.ok(/f\[clave\] === valor \? null : valor/.test(tablero),
     'alternar tiene que apagar lo que ya estaba encendido')
 })
 
@@ -171,9 +176,9 @@ test('cada lista dice de qué alcance habla cuando hay un filtro cruzado', () =>
   // $3.769». No es un descuadre: esa lista ignora el filtro de TIENDA a
   // propósito —es el mando para saltar de una a otra— pero sí obedece al de
   // vendedor. Si no lo dice, parece un error de cuentas.
-  assert.ok(/filtro\.vendedor \? `De \$\{filtro\.vendedor\}/.test(inicio),
+  assert.ok(/filtro\.vendedor \? `De \$\{filtro\.vendedor\}/.test(tablero),
     'la lista de tiendas debe decir de quién son esos montos')
-  assert.ok(/filtro\.tienda \? `En \$\{filtro\.tienda\}/.test(inicio),
+  assert.ok(/filtro\.tienda \? `En \$\{filtro\.tienda\}/.test(tablero),
     'la lista de vendedores debe decir de qué tienda son')
 })
 
@@ -181,15 +186,18 @@ test('el vacío nombra el mes del que habla, no se lee como avería', () => {
   // Las listas son del mes que se MIRA. El día 1 del mes en curso, hasta la
   // primera venta, están vacías y no hay nada que clicar. Medido el 1-sep-2026:
   // porTienda y porVendedor llegaron `{}`. Decir "Sin datos" suena a avería.
-  assert.ok(/Sin ventas en \$\{mesVisto\}/.test(inicio),
-    'el vacío tiene que nombrar el mes del que habla')
-  assert.ok(/const mesVisto = etiquetaMesLarga/.test(inicio))
+  // En el tablero de ADMIN el período ya no es solo un mes: se nombra entero.
+  assert.ok(/Sin ventas en \$\{nombrePeriodo\}/.test(tablero),
+    'el vacío tiene que nombrar el período del que habla')
+  assert.ok(/const nombrePeriodo = etiquetaPeriodo\(periodo\.desde, periodo\.hasta\)/.test(tablero))
+  assert.ok(/const periodo = resp\.periodo/.test(tablero), 'y el período es el que la BASE confirma')
 })
 
-test('los gráficos se enteran del alcance para no mentir en la nota', () => {
-  // Con filtro puesto, `primerPedido` es el del vendedor/tienda, no el del CRM.
-  assert.ok(/<GraficosVentas data=\{data\} alcance=/.test(inicio))
-  assert.ok(/const alcance = \[filtro\.vendedor, filtro\.tienda\]/.test(inicio))
+test('el panel de ADMIN ya no monta los gráficos del vendedor', () => {
+  // `alcance` existía para que la nota de GraficosVentas no mintiera con filtro
+  // puesto. El tablero de ADMIN tiene sus propios gráficos, que salen de la
+  // misma respuesta filtrada: no queda una nota que pueda contradecirlo.
+  assert.ok(!/<GraficosVentas/.test(tablero))
 })
 
 // ─── El histórico manda sobre el diario ─────────────────────────────────────
@@ -212,8 +220,9 @@ test('el histórico NO se filtra a sí mismo: si no, no habría cómo cambiar de
 })
 
 test('volver a tocar el mes marcado devuelve al mes en curso', () => {
-  assert.ok((inicio.match(/\(f\.mes \|\| data\.hoyEcuador\?\.slice\(0, 7\)\) === mes \? null : mes/g) || []).length >= 2,
-    'en los dos paneles: el mismo botón entra y sale')
+  // Solo queda el panel del VENDEDOR con mes; el de ADMIN elige períodos.
+  assert.ok((inicio.match(/\(f\.mes \|\| data\.hoyEcuador\?\.slice\(0, 7\)\) === mes \? null : mes/g) || []).length >= 1,
+    'el mismo botón entra y sale')
 })
 
 test('«Ver todo» borra TAMBIÉN el mes', () => {
@@ -222,11 +231,11 @@ test('«Ver todo» borra TAMBIÉN el mes', () => {
   // correcto. Desde que el mes acota el panel entero, sí esconde: dejarlo
   // puesto tras pulsar «Ver todo» sería justo el engaño que el aviso evita.
   // Si alguien vuelve a sacarlo de aquí, que sea decidiéndolo, no por inercia.
-  assert.ok(/limpiar = \(\) => setFiltro\(\{ vendedor: null, tienda: null, mes: null \}\)/.test(inicio),
-    '«Ver todo» tiene que limpiar los tres')
-  // Y por lo mismo el mes cuenta para que aparezca el aviso ámbar.
-  assert.ok(/const hayFiltro = Boolean\(filtro\.vendedor \|\| filtro\.tienda \|\| mesElegido\)/.test(inicio),
-    'un mes elegido también enciende el aviso')
+  // En el tablero de ADMIN «Ver todo» vuelve a la ENTRADA completa: período,
+  // tienda, vendedor, origen, pago y ciudad (solo se conserva contra qué comparar).
+  assert.ok(/limpiar = \(\) => setFiltro\(\(f\) => \(\{ \.\.\.FILTRO_DE_ENTRADA, comparar: f\.comparar \}\)\)/.test(tablero),
+    '«Ver todo» tiene que limpiarlo todo')
+  assert.ok(/const FILTRO_DE_ENTRADA = \{ desde: null, hasta: null, comparar: 'anterior', tienda: null, vendedor: null, origen: null, pago: null, ciudad: null \}/.test(tablero))
 })
 
 test('el mes que se anuncia es el que la BASE entendió, no el de la pantalla', () => {
@@ -252,22 +261,22 @@ test('la nota del diario dice la verdad sobre las tarjetas de arriba', () => {
 test('las cuatro cajas siguen al mes elegido, en los DOS paneles', () => {
   // Si se quedaran con las etiquetas fijas estarían poniéndole a los números de
   // agosto el nombre de septiembre.
-  assert.ok(/label: mesElegido \? `Ventas de \$\{mesVisto\}`/.test(inicio), 'ADMIN')
+  // ADMIN pasó al tablero, que rotula el PERÍODO (tests/inicio-tablero-pantalla.test.js).
   assert.ok(/label: mesElegido \? `Mis ventas de \$\{mesVisto\}`/.test(inicio), 'VENDEDOR')
-  assert.ok((inicio.match(/const mesElegido = Boolean\(data\.filtro\?\.mesElegido\)/g) || []).length === 2,
-    'los dos paneles leen si hay mes elegido')
+  assert.ok((inicio.match(/const mesElegido = Boolean\(data\.filtro\?\.mesElegido\)/g) || []).length === 1,
+    'el panel del vendedor lee si hay mes elegido')
   // Y las dos listas dicen de qué mes hablan.
-  assert.ok((inicio.match(/\(\{mesVisto\}\)/g) || []).length >= 2, 'tiendas y vendedores rotulan el mes')
+  assert.ok((tablero.match(/\(\{nombrePeriodo\}\)/g) || []).length >= 3, 'estado, tiendas y vendedores rotulan el período')
 })
 
 test('«Ventas hoy» no se pinta en un mes pasado', () => {
   // ☠️ Hoy no está en agosto: esa caja valdría $0 y se leería como un día malo.
   // Pasa a ser el promedio por día, que es lo que sirve para comparar meses.
-  assert.ok((inicio.match(/\(mesElegido && !esMesEnCurso\)/g) || []).length === 2,
-    'los dos paneles cambian esa caja')
+  assert.ok((inicio.match(/\(mesElegido && !esMesEnCurso\)/g) || []).length === 1,
+    'el panel del vendedor cambia esa caja (ADMIN ya no tiene «Ventas hoy»: mira un período)')
   assert.ok(/label:'Promedio por día'/.test(inicio))
   // El divisor sale de la serie diaria, que trae justo los días del mes mirado.
-  assert.ok((inicio.match(/const diasDelMes = data\.ventasPorDia\?\.length \|\| 0/g) || []).length === 2,
+  assert.ok((inicio.match(/const diasDelMes = data\.ventasPorDia\?\.length \|\| 0/g) || []).length === 1,
     'el divisor no se puede desalinear del numerador')
 })
 

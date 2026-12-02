@@ -255,7 +255,9 @@ test('el historico va a la izquierda y el mes en curso a la derecha', () => {
 // ─── Quien los ve ───────────────────────────────────────────────────────────
 
 test('los ven ADMIN y los vendedores, nadie mas', () => {
-  assert.ok(panelDe('DashboardAdmin').includes('<GraficosVentas'), 'ADMIN los tiene')
+  // ⚠️ ADMIN pasó a su propio tablero (components/inicio/TableroAdmin.js, dic-2026),
+  // con sus propios gráficos. GraficosVentas queda solo en el del vendedor.
+  assert.ok(inicio.includes('<TableroAdmin '), 'ADMIN tiene su tablero')
   assert.ok(panelDe('DashboardVendedor').includes('<GraficosVentas'), 'el vendedor los tiene')
 
   // Produccion, corte y despacho NO ven plata, y asi se queda: si a alguno le
@@ -269,7 +271,7 @@ test('los ven ADMIN y los vendedores, nadie mas', () => {
   for (const panel of ['DashboardDiseno', 'DashboardDespacho', 'DashboardYAW']) {
     assert.ok(!panelDe(panel).includes('<GraficosVentas'), `${panel} no lleva graficos de ventas`)
   }
-  assert.equal(inicio.split('<GraficosVentas').length - 1, 2, 'solo dos paneles los montan')
+  assert.equal(inicio.split('<GraficosVentas').length - 1, 1, 'solo el panel del vendedor los monta')
 })
 
 test('el vendedor ve SOLO lo suyo, y eso lo decide la base', () => {
@@ -306,5 +308,5 @@ test('la nota nombra la tarjeta que el lector tiene delante', () => {
   assert.ok(/«Ventas del mes»/.test(ventas) && /«Mes actual»/.test(ventas))
   const vendedor = panelDe('DashboardVendedor')
   assert.ok(/Mes actual/.test(vendedor), 'esa tarjeta existe de verdad en el panel del vendedor')
-  assert.ok(/Ventas del mes/.test(panelDe('DashboardAdmin')), 'y esta en el de ADMIN')
+  // (La de ADMIN, «Ventas del mes», quedó sin uso: ADMIN tiene su tablero.)
 })

@@ -1,0 +1,232 @@
+'use client'
+import { useState, useEffect } from 'react'
+import Link from 'next/link'
+import { formatoUSD } from '@/lib/dinero'
+import { filasSeleccionables, totalFilas } from '@/lib/grafico'
+import { etiquetaPeriodo } from '@/lib/tablero'
+import BarraFiltrosInicio from '@/components/inicio/BarraFiltrosInicio'
+
+// El panel de ADMIN del INICIO (dic-2026).
+//
+// Lee de /api/inicio/tablero (solo ADMIN → crm.tablero_admin). Los demás roles
+// siguen con /api/inicio y crm.resumen_inicio, sin cambios.
+//
+// ☠️ Los filtros NO se guardan entre visitas, igual que antes: Inicio es la
+// pantalla que todos miran de reojo, y devolverle a alguien un filtro que no
+// acaba de poner es fabricar el engaño de que lo filtrado es el total.
+
+// Nombre y color de cada tienda. NO es la lista de tiendas que se pintan —esa
+// sale de los datos—, solo el vestuario de las que conocemos.
+export const TIENDAS = {
+  MANDARINA: { label: '🍊 Mandarina Republic', color: '#FF6B00' },
+  INDSTORE:  { label: 'Indstore',              color: '#E91E8C' },
+  YAW:       { label: 'YAW',                   color: '#6C3FC5' },
+}
+
+const FILTRO_DE_ENTRADA = { desde: null, hasta: null, comparar: 'anterior', tienda: null, vendedor: null, origen: null, pago: null, ciudad: null }
+
+export default function TableroAdmin({ user }) {
+  const [filtro, setFiltro] = useState(FILTRO_DE_ENTRADA)
+  const [resp, setResp] = useState(null)
+  const [errorTexto, setErrorTexto] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [refrescando, setRefrescando] = useState(false)
+
+  // Una sola puerta de entrada a los datos: la primera carga y cada cambio de
+  // filtro pasan por aquí.
+  useEffect(() => { cargar(filtro) }, [filtro])
+
+  async function cargar(f) {
+    setErrorTexto('')
+    setRefrescando(true)
+    try {
+      // Solo viaja lo que acota. El rol no: lo decide la base con la cookie.
+      const qs = new URLSearchParams()
+      for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v)
+      const cola = qs.toString()
+      const res = await fetch(`/api/inicio/tablero${cola ? `?${cola}` : ''}`, { cache: 'no-store' })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) { setErrorTexto(d.error || `HTTP ${res.status}`); return }
+      setResp(d)
+    } catch (e) {
+      setErrorTexto(e?.message || 'Error de conexión')
+    } finally { setLoading(false); setRefrescando(false) }
+  }
+
+  if (loading) return (
+    <div role="status" className="flex items-center justify-center h-64">
+      <div aria-hidden="true" className="w-8 h-8 border-2 border-mandarina-500 border-t-transparent rounded-full animate-spin" />
+      <span className="sr-only">Cargando…</span>
+    </div>
+  )
+
+  // Un fallo NO es un panel en cero: se leería como «no se vendió nada».
+  if (errorTexto || !resp?.tablero) return (
+    <div className="max-w-md mx-auto mt-10 card p-8 text-center border-red-500/40">
+      <div className="text-4xl mb-3">⚠️</div>
+      <div className="font-medium text-white">No se pudo cargar el panel</div>
+      <div className="text-sm text-gray-500 mt-1">{errorTexto || 'Sin datos'}</div>
+      <div className="text-xs text-gray-600 mt-2">No es que no haya ventas: es que no pudimos leerlas.</div>
+      <button onClick={() => { setLoading(true); cargar(filtro) }} className="btn-primary text-sm px-4 py-2 mt-4">
+        Reintentar
+      </button>
+    </div>
+  )
+
+  const data = resp.tablero
+  const periodo = resp.periodo
+  const hoy = data.hoyEcuador
+  const nombrePeriodo = etiquetaPeriodo(periodo.desde, periodo.hasta)
+
+  // Volver a tocar lo marcado lo quita: el mismo botón pone y saca.
+  const alternar = (clave, valor) =>
+    setFiltro((f) => ({ ...f, desde: periodo.desde, hasta: periodo.hasta, [clave]: f[clave] === valor ? null : valor }))
+  const limpiar = () => setFiltro((f) => ({ ...FILTRO_DE_ENTRADA, comparar: f.comparar }))
+
+  // ⚠️ Las filas salen de los DATOS; TIENDAS solo aporta nombre y color.
+  const tiendas = filasSeleccionables(data.porTienda, filtro.tienda)
+  const totalTiendas = totalFilas(tiendas)
+  const vendedores = filasSeleccionables(data.porVendedor, filtro.vendedor, 5)
+  const sinVentasAun = `Sin ventas en ${nombrePeriodo}`
+
+  return (
+    <div className="p-4 max-w-5xl mx-auto">
+      <div className="mb-3 pt-2">
+        <h1 className="text-2xl font-display font-bold text-white">Panel de administración</h1>
+        <p className="text-gray-500 text-sm">Mirando <span className="text-gray-300">{nombrePeriodo}</span></p>
+      </div>
+
+      <BarraFiltrosInicio filtro={filtro} periodo={periodo} opciones={data} hoy={hoy} onCambiar={setFiltro} />
+
+      {/* ☠️ ESTE AVISO ES OBLIGATORIO, no decorativo. Un panel filtrado se ve
+          EXACTAMENTE igual de sano que uno completo. Va FUERA del bloque que se
+          atenúa: se leería a medias justo cuando más importa. */}
+      {!resp.esDeEntrada && (
+        <div className="bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 mb-4 flex items-center gap-3 flex-wrap">
+          <span aria-hidden="true" className="text-xl flex-shrink-0">🔎</span>
+          <div className="min-w-0 flex-1">
+            <div className="text-amber-300 font-semibold text-sm">No estás viendo todo</div>
+            <div className="text-xs text-gray-400">
+              Todo el panel está acotado a {nombrePeriodo}
+              {['tienda', 'vendedor', 'origen', 'pago', 'ciudad'].filter((k) => filtro[k]).map((k) => ` · ${filtro[k]}`).join('')}.
+            </div>
+          </div>
+          <button type="button" onClick={limpiar} className="btn-secondary text-xs px-3 py-1.5 flex-shrink-0">
+            Ver todo
+          </button>
+        </div>
+      )}
+
+      <div className={refrescando ? 'opacity-50 transition-opacity duration-150' : 'transition-opacity duration-150'}>
+        {/* TAREA-5: tarjetas y gráfico diario */}
+        {/* TAREA-6: evolutivo */}
+
+        <div className="grid md:grid-cols-2 gap-4 mb-4">
+          <div className="card p-4">
+            <h3 className="font-semibold text-white mb-3 text-sm">📊 Estado de pedidos <span className="text-gray-500 font-normal">({nombrePeriodo})</span></h3>
+            <div className="space-y-2">
+              {[
+                { label: 'Pend. enviar a fábrica', key: 'PENDIENTE_FABRICA', color: 'bg-yellow-500', href: '/dashboard/produccion' },
+                { label: 'En producción',          key: 'EN_FABRICA',        color: 'bg-blue-500',   href: '/dashboard/produccion' },
+                { label: 'Para despacho',          key: 'DESPACHO',          color: 'bg-purple-500', href: '/dashboard/despacho' },
+                { label: 'Entregados',             key: 'ENTREGADO',         color: 'bg-green-500',  href: '/dashboard/historial' },
+                { label: 'Completados',            key: 'COMPLETADO',        color: 'bg-gray-500',   href: '/dashboard/historial' },
+              ].map((e) => (
+                <Link key={e.key} href={e.href} className="flex items-center gap-3 hover:bg-gray-800/50 px-2 py-1.5 rounded-lg transition-colors">
+                  <div className={`w-2 h-2 rounded-full ${e.color}`} />
+                  <span className="text-gray-400 text-xs flex-1">{e.label}</span>
+                  <span className="text-white font-bold tabular-nums">{data.porEstado?.[e.key] || 0}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+          <div className="card p-4">
+            <h3 className="font-semibold text-white mb-1 text-sm">🏪 Ventas por tienda <span className="text-gray-500 font-normal">({nombrePeriodo})</span></h3>
+            {/* ⚠️ Esta lista IGNORA el filtro de tienda a propósito (así se puede
+                saltar de una a otra), pero obedece a los demás. Sin decirlo se lee
+                como un descuadre contra las tarjetas de arriba. */}
+            <p className="text-xs text-gray-600 mb-3">
+              {filtro.vendedor ? `De ${filtro.vendedor} · toca una para acotar` : 'Toca una para ver solo esa'}
+            </p>
+            {tiendas.map((t) => {
+              const meta = TIENDAS[t.clave] || { label: t.clave, color: '#6B7280' }
+              const sel = filtro.tienda === t.clave
+              const pct = Math.round((t.monto / (totalTiendas || 1)) * 100)
+              return (
+                <button key={t.clave} type="button" aria-pressed={sel}
+                  onClick={() => alternar('tienda', t.clave)}
+                  className={`w-full text-left mb-2 px-2 py-1.5 -mx-2 rounded-lg transition-colors ${sel ? 'bg-mandarina-500/10 ring-1 ring-mandarina-500/40' : 'hover:bg-gray-800/50'}`}>
+                  <div className="flex justify-between text-sm mb-1 gap-2">
+                    <span className={`truncate ${sel ? 'text-mandarina-400 font-medium' : 'text-gray-400'}`}>{meta.label}</span>
+                    <span className="text-white flex-shrink-0 tabular-nums">{formatoUSD(t.monto, { decimales: 0 })}</span>
+                  </div>
+                  <div className="h-2 bg-gray-800 rounded-full overflow-hidden">
+                    <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: meta.color }} />
+                  </div>
+                </button>
+              )
+            })}
+            {!tiendas.length && <div className="text-gray-600 text-xs mb-2">{sinVentasAun}</div>}
+
+            <h3 className="font-semibold text-white mt-4 mb-1 text-sm">👥 Top vendedores <span className="text-gray-500 font-normal">({nombrePeriodo})</span></h3>
+            <p className="text-xs text-gray-600 mb-2">
+              {filtro.tienda ? `En ${filtro.tienda} · toca uno para acotar` : 'Toca uno para ver solo lo suyo'}
+            </p>
+            <div className="space-y-1">
+              {vendedores.map((v) => {
+                const sel = filtro.vendedor === v.clave
+                return (
+                  <button key={v.clave} type="button" aria-pressed={sel}
+                    onClick={() => alternar('vendedor', v.clave)}
+                    className={`w-full flex justify-between items-center text-xs gap-2 px-2 py-1.5 -mx-2 rounded-lg transition-colors ${sel ? 'bg-mandarina-500/10 ring-1 ring-mandarina-500/40' : 'hover:bg-gray-800/50'}`}>
+                    <span className={`font-mono truncate ${sel ? 'text-mandarina-400 font-medium' : 'text-gray-400'}`}>{v.clave}</span>
+                    <span className="text-white flex-shrink-0 tabular-nums">{formatoUSD(v.monto, { decimales: 0 })} · {v.pedidos} pedidos</span>
+                  </button>
+                )
+              })}
+              {!vendedores.length && <div className="text-gray-600 text-xs">{sinVentasAun}</div>}
+            </div>
+          </div>
+        </div>
+        {/* TAREA-7: reparto, top prendas y atrasados */}
+
+        <Link href="/dashboard/plan-fabrica" className="card p-4 mb-3 flex items-center gap-4 border-mandarina-500/30 hover:border-mandarina-500/60 transition-colors group">
+          <div className="w-11 h-11 rounded-xl bg-mandarina-500/20 flex items-center justify-center text-xl flex-shrink-0">🏭</div>
+          <div className="flex-1">
+            <div className="font-semibold text-white text-sm">Plan de fábrica</div>
+            <div className="text-xs text-gray-500">Corte · diseño · confección, y qué se hace hoy</div>
+          </div>
+          <span className="text-gray-600 group-hover:text-mandarina-400 text-xl">→</span>
+        </Link>
+        <Link href="/dashboard/tablero" className="card p-4 mb-3 flex items-center gap-4 border-mandarina-500/30 hover:border-mandarina-500/60 transition-colors group">
+          <div className="w-11 h-11 rounded-xl bg-mandarina-500/20 flex items-center justify-center text-xl flex-shrink-0">📊</div>
+          <div className="flex-1">
+            <div className="font-semibold text-white text-sm">Tablero de Producción</div>
+            <div className="text-xs text-gray-500">Dónde está cada pedido: corte · producción · despacho</div>
+          </div>
+          <span className="text-gray-600 group-hover:text-mandarina-400 text-xl">→</span>
+        </Link>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            { href: '/dashboard/nuevo-pedido', icon: '➕', label: 'Nueva Venta' },
+            { href: '/dashboard/link-pago', icon: '💳', label: 'Link de pago' },
+            { href: '/dashboard/reporte-pagos', icon: '💰', label: 'Reporte de pagos' },
+            { href: '/dashboard/impresion', icon: '🖨️', label: 'Imprimir' },
+            { href: '/dashboard/despacho', icon: '🚚', label: 'Despachos' },
+            { href: '/dashboard/guias', icon: '🔎', label: 'Consultar guías' },
+            { href: '/dashboard/usuarios', icon: '👥', label: 'Usuarios' },
+            { href: '/dashboard/producto-nuevo', icon: '🏷️', label: 'Subir producto' },
+            { href: '/dashboard/promo-seguimiento', icon: '🎁', label: 'Promo seguimiento' },
+            { href: '/dashboard/auto', icon: '🤖', label: 'AUTO' },
+            { href: '/dashboard/tareas', icon: '⏱️', label: 'Tareas automáticas' },
+          ].map((a) => (
+            <Link key={a.href} href={a.href} className="card p-4 flex flex-col items-center gap-2 hover:border-gray-600 transition-colors">
+              <span className="text-2xl">{a.icon}</span>
+              <span className="text-xs text-gray-400 text-center">{a.label}</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
