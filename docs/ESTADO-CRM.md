@@ -527,6 +527,29 @@ El detalle está en `wa-inbox-next/docs/HANDOFF-2026-11-23-fotos-pedido.md`.
   - ☠️ Un ADMIN que también es responsable ve «Mi caja / Control».
   - ⚠️ El CRM no valida en el servidor `foto_comprobante_url` de `/api/pagos` y `/api/pedidos`. La caja solo enlaza URLs `https://` (`urlSegura`).
 
+## INICIO de ADMIN (dic-2026)
+
+Plan: `docs/superpowers/plans/2026-12-01-inicio-tablero-admin.md`. **Solo ADMIN**; los demás roles
+siguen con `/api/inicio` + `crm.resumen_inicio`, sin cambios.
+
+- **Base:** `crm.tablero_admin(...)` (`docs/sql/2026-12-01-tablero-admin.sql`), solo `service_role`.
+  Agrega todo en la base (nada de traer `detalle_pedido` por PostgREST). **Excluye CANCELADO**:
+  noviembre da 472 pedidos / 1674 u. / $28.011,55 (con cancelados eran 475 / 1683 / $28.298).
+- **API:** `GET /api/inicio/tablero` (`requireAdmin`). Lo puro de fechas y comparaciones está en `lib/tablero.js`.
+- **Pantalla:** `components/inicio/TableroAdmin.js` + `BarraFiltrosInicio`, `TarjetasKpi`, `GraficoEvolutivo`
+  y `RepartoBarra`. El viejo `DashboardAdmin` de `app/dashboard/page.js` se borró.
+  - **Filtros:** período (atajos o fechas), comparar con (anterior / año pasado / nada), tienda, vendedor, origen, pago y ciudad.
+  - Cada lista ignora **su propio** filtro, para que lo elegido no desaparezca de ella.
+  - **No se guardan entre visitas.** El aviso ámbar «No estás viendo todo» sale con cualquier cosa distinta de la entrada.
+  - **Tocar un día** acota pedidos, unidades y monto a ese día y compara contra el día promedio del mes. **Tocar un mes** del evolutivo acota a ese mes.
+  - **Atrasados:** no dependen del período. Hoy son ~171; se ven los 10 más viejos con el celular completo.
+- **Pendiente (fuera de este plan):**
+  - meta mensual (Rodrigo: «sin meta por ahora»);
+  - que tocar un número abra la lista en el Historial (hoy solo acepta `?estado=`);
+  - comparar contra 2025 (el CRM empieza en jun-2026);
+  - reducir `origen = sin_rastro` (~32 %);
+  - la línea punteada del período comparado en el gráfico diario.
+
 ---
 
 ## Pendientes vivos
