@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { formatoUSD } from '@/lib/dinero'
+import { montoCorto } from '@/lib/grafico'
 import { serieEvolutivo, variacion } from '@/lib/tablero'
 
 // El evolutivo del año, mes a mes, apilado por tienda.
@@ -23,6 +24,15 @@ const MEDIDAS = [
 const MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const nombreMes = (ym) => MES_CORTO[Number(String(ym).slice(5, 7)) - 1] || ym
 const RAYADO = 'repeating-linear-gradient(135deg, rgba(107,114,128,.25) 0 4px, transparent 4px 8px)'
+
+// El número encima de cada barra (2-dic-2026: siempre visible). Corto, porque
+// en el celular cada mes mide ~25 px.
+const numeroCorto = (medida, n) => {
+  if (n == null) return ''
+  if (medida === 'monto' || medida === 'ticket') return montoCorto(n)
+  const v = Math.round(n)
+  return v >= 1000 ? `${(Math.round(v / 100) / 10).toFixed(1).replace(/\.0$/, '').replace('.', ',')}k` : String(v)
+}
 
 const formato = (medida, n) => {
   if (n == null) return '—'
@@ -65,7 +75,9 @@ export default function GraficoEvolutivo({ evolutivo, hoy, primerPedido, tiendas
           const sel = mesSeleccionado === f.mes
           const futuro = f.mes > String(hoy).slice(0, 7)
           const sinDatos = f.estado === 'sin_datos'
-          const alto = sinDatos ? 100 : Math.max(2, ((f.total || 0) / max) * 100)
+          // Tope 84 %: arriba queda lugar para el número de la barra.
+          const alto = sinDatos ? 100 : Math.max(2, ((f.total || 0) / max) * 84)
+          const numeroBarra = (x) => (x.estado === 'sin_datos' || !x.total ? '' : numeroCorto(medida, x.total))
           const resumen = sinDatos
             ? `${nombreMes(f.mes)}: ${futuro ? 'todavía no llega' : 'sin datos en el CRM'}`
             : `${nombreMes(f.mes)}: ${formato(medida, f.total)}${f.estado === 'en_curso' ? ' (en curso)' : ''}`
@@ -73,6 +85,11 @@ export default function GraficoEvolutivo({ evolutivo, hoy, primerPedido, tiendas
             <button key={f.mes} type="button" disabled={sinDatos} aria-pressed={sel} aria-label={resumen} title={resumen}
               onClick={() => onMes(f.mes)}
               className={`flex-1 h-full flex flex-col justify-end rounded-t-md transition-colors ${sinDatos ? 'cursor-default' : 'hover:bg-gray-800/40'} ${sel ? 'ring-1 ring-mandarina-500/60 bg-mandarina-500/10' : ''}`}>
+              {numeroBarra(f) && (
+                <span aria-hidden="true" className="block text-center text-[10px] leading-tight text-gray-300 tabular-nums whitespace-nowrap mb-0.5">
+                  {numeroBarra(f)}
+                </span>
+              )}
               {sinDatos ? (
                 <div className="w-full rounded-t-md" style={{ height: `${alto}%`, backgroundImage: futuro ? 'none' : RAYADO }} />
               ) : medida === 'ticket' || !nombresTiendas.length ? (

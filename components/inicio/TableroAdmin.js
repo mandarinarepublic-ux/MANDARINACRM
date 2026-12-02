@@ -214,7 +214,7 @@ export default function TableroAdmin({ user, propio = false }) {
             <GraficoBarras titulo="📅 Ventas por día"
               descripcion={modoDia ? 'Toca el día marcado para volver' : 'Toca un día para ver solo ese día'}
               serie={serieDiasDelPeriodo(data.porDia, hoy, periodo, modoDia)} onSeleccionar={elegirDia}
-              seleccionada={modoDia ? periodo.desde : null} />
+              seleccionada={modoDia ? periodo.desde : null} numeroEnCada />
           ) : (
             <p className="text-xs text-gray-500">El gráfico por día se pinta con rangos de hasta dos meses. Elige uno más corto para verlo.</p>
           )}

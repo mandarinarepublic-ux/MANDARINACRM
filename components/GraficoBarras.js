@@ -1,7 +1,7 @@
 'use client'
 import { useMemo, useRef, useState } from 'react'
 import {
-  alturaBarra, capitalizar, formatoMonto, indicesEje, indicesEtiquetados, maxSerie,
+  alturaBarra, capitalizar, formatoMonto, indicesEje, indicesEtiquetados, maxSerie, montoCorto,
   topeDeEscala, totalSerie,
 } from '@/lib/grafico'
 
@@ -35,6 +35,9 @@ export default function GraficoBarras({
   // en un grafico que no se puede clicar.
   onSeleccionar = null,
   seleccionada = null,
+  // El número de CADA barra siempre visible (tablero del INICIO). Con más de
+  // 12 barras va en vertical y en corto: horizontal no cabe en ~11 px.
+  numeroEnCada = false,
 }) {
   const [activo, setActivo] = useState(null)
   const [tabla, setTabla] = useState(false)
@@ -44,9 +47,12 @@ export default function GraficoBarras({
   const n = puntos.length
   const max = useMemo(() => maxSerie(puntos), [puntos])
   // Contra esto se miden las barras: el maximo mas la cabecera de su etiqueta.
-  const tope = useMemo(() => topeDeEscala(puntos), [puntos])
+  const vertical = n > 12
+  // Con números verticales la cabecera crece: si no, el de la barra más alta
+  // se sale por arriba de la tarjeta.
+  const tope = useMemo(() => topeDeEscala(puntos, numeroEnCada && vertical ? 0.74 : undefined), [puntos, numeroEnCada, vertical])
   const total = useMemo(() => totalSerie(puntos), [puntos])
-  const etiquetados = useMemo(() => new Set(indicesEtiquetados(puntos)), [puntos])
+  const etiquetados = useMemo(() => new Set(indicesEtiquetados(puntos, 6, numeroEnCada)), [puntos, numeroEnCada])
   const enEje = useMemo(() => new Set(indicesEje(n)), [n])
   const p = activo != null ? puntos[activo] : null
 
@@ -180,6 +186,20 @@ export default function GraficoBarras({
             {/* Etiquetas directas: el maximo (o todas, si son pocas barras). */}
             <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
               {puntos.map((d, i) => (etiquetados.has(i) ? (
+                numeroEnCada && vertical ? (
+                  <span
+                    key={d.clave}
+                    className="absolute text-[9px] leading-none text-gray-400 tabular-nums whitespace-nowrap"
+                    style={{
+                      left: `${centro(i)}%`,
+                      bottom: `calc(${alturaBarra(d.monto, tope)}% + 3px)`,
+                      writingMode: 'vertical-rl',
+                      transform: 'translateX(-50%) rotate(180deg)',
+                    }}
+                  >
+                    {montoCorto(d.monto)}
+                  </span>
+                ) : (
                 <span
                   key={d.clave}
                   className="absolute text-[10px] text-gray-400 tabular-nums whitespace-nowrap"
@@ -189,8 +209,9 @@ export default function GraficoBarras({
                     transform: `translateX(${alinear(i)})`,
                   }}
                 >
-                  {formatoMonto(d.monto)}
+                  {numeroEnCada ? montoCorto(d.monto) : formatoMonto(d.monto)}
                 </span>
+                )
               ) : null))}
             </div>
 
