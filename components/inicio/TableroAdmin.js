@@ -2,9 +2,11 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { formatoUSD } from '@/lib/dinero'
-import { filasSeleccionables, totalFilas } from '@/lib/grafico'
-import { etiquetaPeriodo } from '@/lib/tablero'
+import { filasSeleccionables, totalFilas, serieDias, etiquetaDiaLarga } from '@/lib/grafico'
+import { etiquetaPeriodo, promedioDiario } from '@/lib/tablero'
 import BarraFiltrosInicio from '@/components/inicio/BarraFiltrosInicio'
+import TarjetasKpi from '@/components/inicio/TarjetasKpi'
+import GraficoBarras from '@/components/GraficoBarras'
 
 // El panel de ADMIN del INICIO (dic-2026).
 //
@@ -31,6 +33,8 @@ export default function TableroAdmin({ user }) {
   const [errorTexto, setErrorTexto] = useState('')
   const [loading, setLoading] = useState(true)
   const [refrescando, setRefrescando] = useState(false)
+  // Lo que se miraba antes de tocar un día: volver a tocarlo regresa ahí.
+  const [periodoAntesDelDia, setPeriodoAntesDelDia] = useState(null)
 
   // Una sola puerta de entrada a los datos: la primera carga y cada cambio de
   // filtro pasan por aquí.
@@ -83,6 +87,24 @@ export default function TableroAdmin({ user }) {
     setFiltro((f) => ({ ...f, desde: periodo.desde, hasta: periodo.hasta, [clave]: f[clave] === valor ? null : valor }))
   const limpiar = () => setFiltro((f) => ({ ...FILTRO_DE_ENTRADA, comparar: f.comparar }))
 
+  // Tocar un día del gráfico diario acota TODO el panel a ese día (pedidos,
+  // unidades y monto). La serie diaria NO se recorta: es el mando, y sigue
+  // pintando el mes entero para poder saltar a otro día o volver.
+  const modoDia = periodo.desde === periodo.hasta
+  const elegirDia = (dia) => {
+    if (modoDia && periodo.desde === dia) {
+      const antes = periodoAntesDelDia || { desde: null, hasta: null }
+      setPeriodoAntesDelDia(null)
+      setFiltro((f) => ({ ...f, desde: antes.desde, hasta: antes.hasta }))
+      return
+    }
+    if (!modoDia) setPeriodoAntesDelDia({ desde: periodo.desde, hasta: periodo.hasta })
+    setFiltro((f) => ({ ...f, desde: dia, hasta: dia }))
+  }
+  const k = data.kpis || {}
+  const promedioDia = modoDia ? promedioDiario(data.porDia, hoy) : null
+  const etiquetaComparado = resp.comparado ? etiquetaPeriodo(resp.comparado.desde, resp.comparado.hasta) : ''
+
   // ⚠️ Las filas salen de los DATOS; TIENDAS solo aporta nombre y color.
   const tiendas = filasSeleccionables(data.porTienda, filtro.tienda)
   const totalTiendas = totalFilas(tiendas)
@@ -118,7 +140,25 @@ export default function TableroAdmin({ user }) {
       )}
 
       <div className={refrescando ? 'opacity-50 transition-opacity duration-150' : 'transition-opacity duration-150'}>
-        {/* TAREA-5: tarjetas y gráfico diario */}
+        <TarjetasKpi kpis={k} comparado={resp.comparado ? data.kpisComparado : null}
+          modoDia={modoDia} promedioDia={promedioDia} etiquetaComparado={etiquetaComparado} />
+
+        <div className="card p-4 mb-4">
+          {data.porDia?.length ? (
+            <GraficoBarras titulo="📅 Ventas por día"
+              descripcion={modoDia ? 'Toca el día marcado para volver' : 'Toca un día para ver solo ese día'}
+              serie={serieDias(data.porDia, hoy)} onSeleccionar={elegirDia}
+              seleccionada={modoDia ? periodo.desde : null} />
+          ) : (
+            <p className="text-xs text-gray-500">El gráfico por día se pinta con rangos de hasta dos meses. Elige uno más corto para verlo.</p>
+          )}
+          {modoDia && (
+            <p className="text-sm text-gray-300 mt-3 tabular-nums">
+              <span className="text-white font-medium">{etiquetaDiaLarga(periodo.desde)}</span>
+              {' · '}{k.pedidos || 0} pedidos · {k.unidades || 0} unidades · {formatoUSD(k.monto, { decimales: 0 })}
+            </p>
+          )}
+        </div>
         {/* TAREA-6: evolutivo */}
 
         <div className="grid md:grid-cols-2 gap-4 mb-4">

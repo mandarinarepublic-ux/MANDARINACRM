@@ -66,3 +66,32 @@ test('etiqueta del período: corta y sin ambigüedad', () => {
   assert.strictEqual(etiquetaPeriodo('2026-11-25', '2026-12-01'), '25 nov – 1 dic 2026')
   assert.strictEqual(etiquetaPeriodo('2025-12-20', '2026-01-05'), '20 dic 2025 – 5 ene 2026')
 })
+
+const tarjetas = leer('../components/inicio/TarjetasKpi.js')
+
+test('tocar un día pone desde = hasta = ese día y no recorta la serie', () => {
+  assert.match(tablero, /onSeleccionar=\{elegirDia\}/)
+  assert.match(tablero, /desde: dia, hasta: dia/)
+  // Volver a tocar el día marcado regresa a lo que se miraba antes.
+  assert.match(tablero, /periodoAntesDelDia/)
+  // El gráfico diario es el MANDO: pinta la serie de la base, no el período.
+  assert.match(tablero, /serieDias\(data\.porDia, hoy\)/)
+})
+
+test('sin base de comparación lo dice en palabras', () => {
+  assert.match(tarjetas, /sin datos para comparar/)
+})
+
+test('en modo día compara contra el día promedio', () => {
+  assert.match(tarjetas, /día promedio del mes/)
+  assert.match(tablero, /promedioDiario\(data\.porDia, hoy\)/)
+})
+
+test('seis tarjetas: monto, pedidos, unidades, ticket, cobrado y por cobrar', () => {
+  for (const t of ['Monto', 'Pedidos', 'Unidades', 'Ticket promedio', 'Cobrado', 'Por cobrar']) assert.match(tarjetas, new RegExp(`'${t}'`))
+})
+
+test('la línea del día dice pedidos, unidades y monto', () => {
+  assert.match(tablero, /pedidos · \{/)
+  assert.match(tablero, /unidades · \{/)
+})

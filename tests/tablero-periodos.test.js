@@ -92,3 +92,15 @@ test('variación: sin base no hay porcentaje', () => {
   assert.strictEqual(variacion(500, 0), null)
   assert.strictEqual(variacion(500, null), null)
 })
+
+test('promedio diario: solo los días que ya pasaron, y null sin días', async () => {
+  const { promedioDiario } = await import('../lib/tablero.js')
+  const porDia = [
+    { dia: '2026-12-01', monto: 100, pedidos: 2, unidades: 4 },
+    { dia: '2026-12-02', monto: 300, pedidos: 4, unidades: 8 },
+    { dia: '2026-12-03', monto: 0, pedidos: 0, unidades: 0 }, // mañana: no cuenta
+  ]
+  assert.deepStrictEqual(promedioDiario(porDia, '2026-12-02'), { monto: 200, pedidos: 3, unidades: 6 })
+  assert.strictEqual(promedioDiario([], '2026-12-02'), null)
+  assert.strictEqual(promedioDiario(null, '2026-12-02'), null)
+})
