@@ -24,3 +24,16 @@ where not eliminado and diseno_base_id is null
 group by 1, 2;
 revoke all on crm.biblioteca_franquicias from anon, authenticated;
 grant select on crm.biblioteca_franquicias to service_role;
+
+-- 2-dic (tarde): vistas previas de la carga masiva. La ruta /api/admin/biblioteca-muestras
+-- manda una tanda [{clave, url}] y esto la aplica en UN update.
+create or replace function crm.fijar_muestras(filas jsonb) returns integer
+language sql security invoker set search_path = crm, pg_temp as $$
+  with f as (select x.clave, x.url from jsonb_to_recordset(filas) as x(clave text, url text)
+             where x.url ~ '^/api/disenos/muestra/[0-9a-f]{32}$'),
+  u as (update crm.disenos d set muestra_url = f.url from f
+        where d.clave_carga = f.clave and d.muestra_url is distinct from f.url returning 1)
+  select count(*)::int from u
+$$;
+revoke all on function crm.fijar_muestras(jsonb) from public, anon, authenticated;
+grant execute on function crm.fijar_muestras(jsonb) to service_role;

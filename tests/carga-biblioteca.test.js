@@ -51,3 +51,24 @@ test('la ruta de carga exige ADMIN antes de leer nada', () => {
   assert.match(src, /esManifiestoValido\(/)
   assert.match(src, /\.limit\(/)
 })
+
+test('leerMuestras: solo las que tienen imagen, gana la última y la URL es la del CRM', async () => {
+  const { leerMuestras } = await import('../lib/cargaBiblioteca.js')
+  const filas = leerMuestras([
+    JSON.stringify({ clave: 'a', md5: MD5, fuente: 'puntadas' }),
+    JSON.stringify({ clave: 'b', error: 'sin formato con imagen' }),
+    JSON.stringify({ clave: 'c', md5: 'no-es-md5' }),
+    '{"clave":"d", roto',
+    JSON.stringify({ clave: 'e', md5: MD5 }),
+    JSON.stringify({ clave: 'e', error: 'falló al rehacer' }),
+  ].join('\n'))
+  assert.deepEqual(filas, [{ clave: 'a', url: `/api/disenos/muestra/${MD5}` }])
+})
+
+test('las rutas de muestras exigen sesión/ADMIN antes de firmar nada', () => {
+  const m = readFileSync(new URL('../app/api/admin/biblioteca-muestras/route.js', import.meta.url), 'utf8')
+  assert.ok(m.indexOf('requireAdmin(req)') > 0 && m.indexOf('requireAdmin(req)') < m.indexOf('urlDescarga('))
+  const g = readFileSync(new URL('../app/api/disenos/muestra/[md5]/route.js', import.meta.url), 'utf8')
+  assert.ok(g.indexOf('contextoDisenos()') > 0 && g.indexOf('contextoDisenos()') < g.indexOf('urlDescarga('))
+  assert.match(g, /MD5_RE\.test/)
+})

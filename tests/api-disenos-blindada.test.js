@@ -17,10 +17,10 @@ const rutas = []
   }
 })(raiz)
 
-test('existen las seis rutas de diseños', () => {
+test('existen las siete rutas de diseños', () => {
   const nombres = rutas.map((r) => r.p.split('\\').join('/').split('/api/disenos/')[1]).sort()
   assert.deepStrictEqual(nombres, [
-    '[id]/route.js', 'archivo/[id]/route.js', 'confirmar/route.js', 'prenda/route.js', 'route.js', 'subida/route.js',
+    '[id]/route.js', 'archivo/[id]/route.js', 'confirmar/route.js', 'muestra/[md5]/route.js', 'prenda/route.js', 'route.js', 'subida/route.js',
   ])
 })
 
