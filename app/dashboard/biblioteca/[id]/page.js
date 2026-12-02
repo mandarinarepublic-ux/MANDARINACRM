@@ -20,7 +20,9 @@ export default function FichaDisenoPage() {
   }, [router])
 
   useEffect(() => {
+    setFicha(null)
     if (!/^\d+$/.test(String(id))) { setEstado('noExiste'); return }
+    setEstado('cargando')
     let vivo = true
     fetch(`/api/disenos/${id}`, { cache: 'no-store' })
       .then(async (r) => {

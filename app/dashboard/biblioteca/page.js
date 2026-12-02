@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { pesoLegible } from '@/lib/subirDiseno'
-import { iconoExt, esBusqueda, esDeEstaSemana, ESPERA_BUSQUEDA_MS } from '@/lib/biblioteca'
+import { iconoExt, esBusqueda, esDeEstaSemana, ESPERA_BUSQUEDA_MS, MIN_BUSQUEDA } from '@/lib/biblioteca'
 
 /** Biblioteca de diseños: buscador + lista. Todos los roles; el servidor manda en los permisos. */
 export default function BibliotecaPage() {
@@ -73,6 +73,9 @@ export default function BibliotecaPage() {
         aria-label="Buscar diseños"
       />
 
+      {texto.trim().length > 0 && !buscando && (
+        <p className="text-xs text-gray-400">Escribe al menos {MIN_BUSQUEDA} letras para buscar.</p>
+      )}
       {estado === 'cargando' && <div className="card p-6 text-center text-sm text-gray-400">Buscando…</div>}
       {estado === 'error' && (
         <div className="card p-6 text-center text-sm text-red-300" role="alert">
