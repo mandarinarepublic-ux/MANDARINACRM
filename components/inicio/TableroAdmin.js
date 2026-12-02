@@ -6,6 +6,7 @@ import { filasSeleccionables, totalFilas, serieDias, etiquetaDiaLarga } from '@/
 import { etiquetaPeriodo, promedioDiario } from '@/lib/tablero'
 import BarraFiltrosInicio from '@/components/inicio/BarraFiltrosInicio'
 import TarjetasKpi from '@/components/inicio/TarjetasKpi'
+import GraficoEvolutivo from '@/components/inicio/GraficoEvolutivo'
 import GraficoBarras from '@/components/GraficoBarras'
 
 // El panel de ADMIN del INICIO (dic-2026).
@@ -101,6 +102,24 @@ export default function TableroAdmin({ user }) {
     if (!modoDia) setPeriodoAntesDelDia({ desde: periodo.desde, hasta: periodo.hasta })
     setFiltro((f) => ({ ...f, desde: dia, hasta: dia }))
   }
+  // Tocar un mes del evolutivo acota el panel a ese mes (hasta hoy si es el
+  // mes en curso). Volver a tocarlo regresa a la entrada.
+  const rangoDeMes = (ym) => {
+    const [y, m] = ym.split('-').map(Number)
+    const fin = `${ym}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`
+    return { desde: `${ym}-01`, hasta: fin > hoy ? hoy : fin }
+  }
+  const mesSeleccionado = (() => {
+    const ym = periodo.desde.slice(0, 7)
+    const r = rangoDeMes(ym)
+    return periodo.desde === r.desde && periodo.hasta === r.hasta ? ym : null
+  })()
+  const elegirMes = (ym) => {
+    setPeriodoAntesDelDia(null)
+    if (mesSeleccionado === ym) { setFiltro((f) => ({ ...f, desde: null, hasta: null })); return }
+    const r = rangoDeMes(ym)
+    setFiltro((f) => ({ ...f, desde: r.desde, hasta: r.hasta }))
+  }
   const k = data.kpis || {}
   const promedioDia = modoDia ? promedioDiario(data.porDia, hoy) : null
   const etiquetaComparado = resp.comparado ? etiquetaPeriodo(resp.comparado.desde, resp.comparado.hasta) : ''
@@ -159,7 +178,8 @@ export default function TableroAdmin({ user }) {
             </p>
           )}
         </div>
-        {/* TAREA-6: evolutivo */}
+        <GraficoEvolutivo evolutivo={data.evolutivo} hoy={hoy} primerPedido={data.primerPedido}
+          tiendas={TIENDAS} onMes={elegirMes} mesSeleccionado={mesSeleccionado} />
 
         <div className="grid md:grid-cols-2 gap-4 mb-4">
           <div className="card p-4">
