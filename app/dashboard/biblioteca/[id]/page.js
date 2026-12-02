@@ -76,6 +76,9 @@ export default function FichaDisenoPage() {
         </div>
         <div className="min-w-0">
           <h1 className="text-xl font-display font-bold text-white break-words">{ficha.nombre}</h1>
+          {(ficha.franquicia || ficha.personaje) && (
+            <div className="text-sm text-mandarina-300 mt-1">{[ficha.franquicia, ficha.personaje].filter(Boolean).join(' · ')}</div>
+          )}
           <div className="text-sm text-gray-400 mt-1">
             {[ficha.area, ficha.origen, ficha.creado_en && `Agregado ${fecha(ficha.creado_en)}`].filter(Boolean).join(' · ')}
           </div>
@@ -94,12 +97,12 @@ export default function FichaDisenoPage() {
         <h2 className="text-sm font-semibold text-white mb-2">Archivos</h2>
         {ficha.archivos.length === 0 && <p className="text-sm text-gray-400">Este diseño no tiene archivos disponibles.</p>}
         <ul className="divide-y divide-gray-700">
-          {ficha.archivos.map((a) => (
+          {[...ficha.archivos].sort(porTalla).map((a) => (
             <li key={a.id} className="py-3 flex flex-wrap items-center gap-2">
               <span className="text-[11px] uppercase font-semibold bg-gray-700 text-gray-100 rounded px-1.5 py-0.5">{a.ext}</span>
               <div className="min-w-0 flex-1 basis-40">
                 <div className="text-sm text-white truncate">{a.nombre_original}</div>
-                <div className="text-xs text-gray-400">v{a.version} · {pesoLegible(a.bytes)}{a.estado === 'aprobada' ? ' · aprobada' : ''}</div>
+                <div className="text-xs text-gray-400">{a.talla ? `${a.talla} · ` : ''}v{a.version} · {pesoLegible(a.bytes)}{a.estado === 'aprobada' ? ' · aprobada' : ''}</div>
               </div>
               <a href={`/api/disenos/archivo/${a.id}`} className="btn-primary min-h-[44px] px-4 inline-flex items-center text-sm">Descargar</a>
               {esBordado(a.ext) && (
@@ -139,4 +142,10 @@ export default function FichaDisenoPage() {
       )}
     </div>
   )
+}
+
+// Archivos de la carga masiva: ordenados por talla (3.8in, 4.8in…) y luego por formato.
+function porTalla(a, b) {
+  const n = (t) => (t ? parseFloat(t) : Infinity)
+  return n(a.talla) - n(b.talla) || String(a.ext).localeCompare(String(b.ext)) || a.version - b.version
 }

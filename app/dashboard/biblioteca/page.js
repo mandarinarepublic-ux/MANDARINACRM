@@ -5,14 +5,28 @@ import Link from 'next/link'
 import { pesoLegible } from '@/lib/subirDiseno'
 import { iconoExt, esBusqueda, esDeEstaSemana, ESPERA_BUSQUEDA_MS, MIN_BUSQUEDA } from '@/lib/biblioteca'
 
-/** Biblioteca de diseños: buscador + lista. Todos los roles; el servidor manda en los permisos. */
+// Las colecciones de la biblioteca (crm.disenos.coleccion). 'pedidos' = subido desde un pedido.
+const COLECCIONES = [
+  { id: '', nombre: 'Todo' },
+  { id: 'mandarina', nombre: 'Mandarina' },
+  { id: 'anime', nombre: 'Anime y personajes' },
+  { id: 'bordados_propios', nombre: 'Bordados propios' },
+  { id: 'otras', nombre: 'Otras carpetas' },
+  { id: 'pedidos', nombre: 'De pedidos' },
+]
+
+/** Biblioteca de diseños: buscador + colección + franquicia + lista. Todos los roles; el servidor manda en los permisos. */
 export default function BibliotecaPage() {
   const router = useRouter()
   const [rol, setRol] = useState(null)
   const [texto, setTexto] = useState('')
+  const [coleccion, setColeccion] = useState('')
+  const [franquicia, setFranquicia] = useState('')
   const [intento, setIntento] = useState(0)
   const [estado, setEstado] = useState('cargando') // cargando | ok | error
-  const [datos, setDatos] = useState({ disenos: [], limite: 0 })
+  const [datos, setDatos] = useState({ disenos: [], limite: 0, hayMas: false })
+  const [resumen, setResumen] = useState([])
+  const [cargandoMas, setCargandoMas] = useState(false)
   const seq = useRef(0)
 
   useEffect(() => {
@@ -23,6 +37,16 @@ export default function BibliotecaPage() {
     } catch { router.push('/') }
   }, [router])
 
+  const url = (desde, conResumen) => {
+    const p = new URLSearchParams()
+    if (esBusqueda(texto)) p.set('q', texto.trim())
+    if (coleccion) p.set('coleccion', coleccion)
+    if (franquicia) p.set('franquicia', franquicia)
+    if (desde) p.set('desde', String(desde))
+    if (conResumen) p.set('resumen', '1')
+    return `/api/disenos?${p}`
+  }
+
   // Espera de 300 ms antes de pedir; con menos de 3 letras se piden los más recientes.
   useEffect(() => {
     if (rol === null) return
@@ -30,48 +54,103 @@ export default function BibliotecaPage() {
     setEstado('cargando')
     const t = setTimeout(async () => {
       try {
-        const q = esBusqueda(texto) ? `?q=${encodeURIComponent(texto.trim())}` : ''
-        const res = await fetch(`/api/disenos${q}`, { cache: 'no-store' })
+        const res = await fetch(url(0, resumen.length === 0), { cache: 'no-store' })
         const j = await res.json().catch(() => ({}))
         if (mia !== seq.current) return
         if (!res.ok) throw new Error(j.error || 'No se pudo buscar')
-        setDatos({ disenos: j.disenos || [], limite: j.limite || 0 })
+        const lista = j.disenos || []
+        setDatos({ disenos: lista, limite: j.limite || 0, hayMas: lista.length >= (j.limite || Infinity) })
+        if (j.resumen) setResumen(j.resumen)
         setEstado('ok')
       } catch {
         if (mia === seq.current) setEstado('error')
       }
     }, ESPERA_BUSQUEDA_MS)
     return () => clearTimeout(t)
-  }, [texto, rol, intento])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [texto, coleccion, franquicia, rol, intento])
+
+  async function verMas() {
+    const mia = seq.current
+    setCargandoMas(true)
+    try {
+      const res = await fetch(url(datos.disenos.length, false), { cache: 'no-store' })
+      const j = await res.json().catch(() => ({}))
+      if (mia !== seq.current || !res.ok) return
+      const mas = j.disenos || []
+      setDatos((d) => ({ ...d, disenos: [...d.disenos, ...mas], hayMas: mas.length >= (j.limite || Infinity) }))
+    } finally {
+      setCargandoMas(false)
+    }
+  }
+
+  // Cuántos hay por colección, y las franquicias de la colección elegida (de más a menos).
+  const { porColeccion, franquicias } = useMemo(() => {
+    const porColeccion = {}
+    const fr = {}
+    for (const r of resumen) {
+      porColeccion[r.coleccion] = (porColeccion[r.coleccion] || 0) + r.n
+      if (!coleccion || r.coleccion === coleccion) fr[r.franquicia] = (fr[r.franquicia] || 0) + r.n
+    }
+    const franquicias = Object.entries(fr).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    return { porColeccion, franquicias }
+  }, [resumen, coleccion])
+  const total = Object.values(porColeccion).reduce((s, n) => s + n, 0)
 
   const buscando = esBusqueda(texto)
+  const filtrando = !!(coleccion || franquicia)
   const esAdmin = rol === 'ADMIN'
   const { nuevos, resto } = useMemo(() => {
-    if (!esAdmin || buscando) return { nuevos: [], resto: datos.disenos }
+    if (!esAdmin || buscando || filtrando) return { nuevos: [], resto: datos.disenos }
     return {
       nuevos: datos.disenos.filter((d) => esDeEstaSemana(d.creado_en)),
       resto: datos.disenos.filter((d) => !esDeEstaSemana(d.creado_en)),
     }
-  }, [datos, esAdmin, buscando])
+  }, [datos, esAdmin, buscando, filtrando])
 
   if (rol === null) return <div className="p-4 text-sm text-gray-400">Cargando…</div>
-  const llegoAlTope = estado === 'ok' && datos.limite > 0 && datos.disenos.length >= datos.limite
 
   return (
     <div className="max-w-5xl mx-auto p-3 sm:p-4 space-y-4">
       <div>
         <h1 className="text-xl font-display font-bold text-white">🎨 Biblioteca de diseños</h1>
-        <p className="text-sm text-gray-400">Busca por nombre, archivo o número de pedido.</p>
+        <p className="text-sm text-gray-400">
+          Busca por nombre, personaje, franquicia, archivo o número de pedido{total > 0 ? ` · ${total.toLocaleString('es-EC')} diseños` : ''}.
+        </p>
       </div>
       <input
         className="input w-full min-h-[44px]"
         type="search"
         inputMode="search"
-        placeholder="Ej.: Goku, escudo, MAN-AND-7028"
+        placeholder="Ej.: Goku, Itachi, escudo, MAN-AND-7028"
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
         aria-label="Buscar diseños"
       />
+
+      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Colección">
+        {COLECCIONES.filter((c) => !c.id || porColeccion[c.id]).map((c) => (
+          <button key={c.id || 'todo'} type="button"
+            onClick={() => { setColeccion(c.id); setFranquicia('') }}
+            aria-pressed={coleccion === c.id}
+            className={`whitespace-nowrap rounded-full px-3 min-h-[40px] text-sm font-semibold border transition-colors ${coleccion === c.id
+              ? 'bg-mandarina-500 border-mandarina-500 text-white'
+              : 'bg-gray-800 border-gray-700 text-gray-200 hover:border-gray-500'}`}>
+            {c.nombre}
+            {c.id && porColeccion[c.id] ? <span className="ml-1 opacity-75">{porColeccion[c.id].toLocaleString('es-EC')}</span> : null}
+          </button>
+        ))}
+      </div>
+
+      {franquicias.length > 1 && (
+        <label className="flex items-center gap-2 text-sm text-gray-300">
+          <span className="whitespace-nowrap">Franquicia</span>
+          <select className="input flex-1 min-h-[44px]" value={franquicia} onChange={(e) => setFranquicia(e.target.value)}>
+            <option value="">Todas</option>
+            {franquicias.map(([f, n]) => <option key={f} value={f}>{f} ({n})</option>)}
+          </select>
+        </label>
+      )}
 
       {texto.trim().length > 0 && !buscando && (
         <p className="text-xs text-gray-400">Escribe al menos {MIN_BUSQUEDA} letras para buscar.</p>
@@ -85,7 +164,7 @@ export default function BibliotecaPage() {
       )}
       {estado === 'ok' && datos.disenos.length === 0 && (
         <div className="card p-6 text-center text-sm text-gray-400">
-          {buscando ? `No hay diseños que coincidan con «${texto.trim()}».` : 'Todavía no hay diseños en la biblioteca.'}
+          {buscando ? `No hay diseños que coincidan con «${texto.trim()}».` : filtrando ? 'No hay diseños con ese filtro.' : 'Todavía no hay diseños en la biblioteca.'}
         </div>
       )}
 
@@ -101,8 +180,12 @@ export default function BibliotecaPage() {
           <Lista items={resto} />
         </section>
       )}
-      {llegoAlTope && (
-        <p className="text-xs text-gray-400 text-center">Mostrando los {datos.disenos.length} más recientes; afina la búsqueda.</p>
+      {estado === 'ok' && datos.hayMas && (
+        <div className="text-center">
+          <button type="button" className="btn-secondary min-h-[44px] px-6" onClick={verMas} disabled={cargandoMas}>
+            {cargandoMas ? 'Cargando…' : `Ver más (van ${datos.disenos.length})`}
+          </button>
+        </div>
       )}
     </div>
   )
@@ -117,14 +200,18 @@ function Lista({ items }) {
             <div className="w-16 h-16 rounded-lg bg-gray-900 flex items-center justify-center overflow-hidden flex-shrink-0 text-3xl">
               {d.muestra_url
                 // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={d.muestra_url} alt={d.nombre} loading="lazy" className="w-full h-full object-cover" />
+                ? <img src={d.muestra_url} alt={d.nombre} loading="lazy" className="w-full h-full object-contain" />
                 : <span aria-hidden="true">{iconoExt(d.archivo?.ext)}</span>}
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-white font-semibold text-sm truncate">{d.nombre}</div>
+              {(d.franquicia || d.personaje) && (
+                <div className="text-xs text-mandarina-300 truncate">{[d.franquicia, d.personaje].filter(Boolean).join(' · ')}</div>
+              )}
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
                 {d.archivo?.ext && <span className="text-[11px] uppercase font-semibold bg-gray-700 text-gray-100 rounded px-1.5 py-0.5">{d.archivo.ext}</span>}
-                {d.archivo?.bytes != null && <span className="text-xs text-gray-400">{pesoLegible(d.archivo.bytes)}</span>}
+                {d.archivos > 1 && <span className="text-xs text-gray-400">{d.archivos} archivos</span>}
+                {d.archivos <= 1 && d.archivo?.bytes != null && <span className="text-xs text-gray-400">{pesoLegible(d.archivo.bytes)}</span>}
                 {d.variantes > 0 && <span className="text-xs text-gray-400">{d.variantes} {d.variantes === 1 ? 'variante' : 'variantes'}</span>}
               </div>
             </div>
