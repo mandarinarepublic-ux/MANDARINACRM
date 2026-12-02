@@ -3,8 +3,9 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { formatoUSD } from '@/lib/dinero'
 import { filasSeleccionables, totalFilas, serieDias, etiquetaDiaLarga } from '@/lib/grafico'
-import { etiquetaPeriodo, promedioDiario } from '@/lib/tablero'
-import BarraFiltrosInicio from '@/components/inicio/BarraFiltrosInicio'
+import { etiquetaPeriodo, promedioDiario, diasDeAtraso } from '@/lib/tablero'
+import BarraFiltrosInicio, { ETIQUETAS_ORIGEN } from '@/components/inicio/BarraFiltrosInicio'
+import RepartoBarra from '@/components/inicio/RepartoBarra'
 import TarjetasKpi from '@/components/inicio/TarjetasKpi'
 import GraficoEvolutivo from '@/components/inicio/GraficoEvolutivo'
 import GraficoBarras from '@/components/GraficoBarras'
@@ -121,6 +122,9 @@ export default function TableroAdmin({ user }) {
     setFiltro((f) => ({ ...f, desde: r.desde, hasta: r.hasta }))
   }
   const k = data.kpis || {}
+  const colorTiendas = Object.fromEntries(Object.entries(TIENDAS).map(([t, v]) => [t, v.color]))
+  const nombreTiendas = Object.fromEntries(Object.entries(TIENDAS).map(([t, v]) => [t, v.label]))
+  const atrasados = data.atrasados || []
   const promedioDia = modoDia ? promedioDiario(data.porDia, hoy) : null
   const etiquetaComparado = resp.comparado ? etiquetaPeriodo(resp.comparado.desde, resp.comparado.hasta) : ''
 
@@ -248,7 +252,62 @@ export default function TableroAdmin({ user }) {
             </div>
           </div>
         </div>
-        {/* TAREA-7: reparto, top prendas y atrasados */}
+        <div className="grid md:grid-cols-2 gap-4 mb-4">
+          <RepartoBarra titulo={`🏪 Reparto por tienda (${nombrePeriodo})`} mapa={data.porTienda} colores={colorTiendas}
+            etiquetas={nombreTiendas} onElegir={(v) => alternar('tienda', v)} seleccionada={filtro.tienda} />
+          <RepartoBarra titulo={`🧭 Reparto por origen (${nombrePeriodo})`} mapa={data.porOrigen}
+            etiquetas={ETIQUETAS_ORIGEN} onElegir={(v) => alternar('origen', v)} seleccionada={filtro.origen} />
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-4 mb-4">
+          <div className="card p-4">
+            <h3 className="font-semibold text-white text-sm mb-3">👕 Prendas que más se venden <span className="text-gray-500 font-normal">({nombrePeriodo})</span></h3>
+            {(data.topPrendas || []).length ? (
+              <table className="w-full text-xs tabular-nums">
+                <thead><tr className="text-gray-500 text-left">
+                  <th className="py-1 font-normal">Prenda</th>
+                  <th className="py-1 font-normal text-right">Unidades</th>
+                  <th className="py-1 font-normal text-right">Monto</th>
+                </tr></thead>
+                <tbody>
+                  {data.topPrendas.map((p) => (
+                    <tr key={p.producto} className="border-t border-gray-800 text-gray-300">
+                      <td className="py-1.5 pr-2 truncate max-w-[12rem]">{p.producto}</td>
+                      <td className="py-1.5 text-right text-white">{Number(p.unidades || 0).toLocaleString('es-EC')}</td>
+                      <td className="py-1.5 text-right">{formatoUSD(p.monto, { decimales: 0 })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <p className="text-xs text-gray-600">{sinVentasAun}</p>}
+          </div>
+
+          <div className="card p-4">
+            {/* Los atrasados NO dependen del período: un pedido prometido hace dos
+                meses sigue atrasado aunque se mire noviembre. Sí obedecen a
+                tienda, vendedor, origen, pago y ciudad. */}
+            <h3 className="font-semibold text-white text-sm mb-1">⏰ Atrasados <span className="text-gray-500 font-normal">({atrasados.length})</span></h3>
+            <p className="text-xs text-gray-600 mb-2">Entrega prometida vencida y sin despachar · los más viejos primero</p>
+            {atrasados.length ? (
+              <div className="space-y-1">
+                {atrasados.slice(0, 10).map((a) => (
+                  <Link key={a.PEDIDO_ID} href={`/dashboard/pedido/${a.PEDIDO_ID}`}
+                    className="flex items-center gap-2 text-xs px-2 py-1.5 -mx-2 rounded-lg hover:bg-gray-800/50 transition-colors">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-mono text-gray-300">{a.PEDIDO_ID}</span>
+                      <span className="block text-gray-500 truncate">{a.CLIENTE || 'Sin nombre'} · <span className="tabular-nums">{a.CELULAR || 'sin celular'}</span></span>
+                    </span>
+                    <span className="text-red-400 tabular-nums whitespace-nowrap">{diasDeAtraso(a.FECHA_ENTREGA_PROMETIDA, hoy)} d</span>
+                    <span className="text-white tabular-nums w-16 text-right">{formatoUSD(a.MONTO_TOTAL, { decimales: 0 })}</span>
+                  </Link>
+                ))}
+                {atrasados.length > 10 && (
+                  <Link href="/dashboard/historial" className="block text-xs text-mandarina-400 hover:underline pt-1">{`y ${atrasados.length - 10} más`} →</Link>
+                )}
+              </div>
+            ) : <p className="text-xs text-gray-600">Nada atrasado 🎉</p>}
+          </div>
+        </div>
 
         <Link href="/dashboard/plan-fabrica" className="card p-4 mb-3 flex items-center gap-4 border-mandarina-500/30 hover:border-mandarina-500/60 transition-colors group">
           <div className="w-11 h-11 rounded-xl bg-mandarina-500/20 flex items-center justify-center text-xl flex-shrink-0">🏭</div>

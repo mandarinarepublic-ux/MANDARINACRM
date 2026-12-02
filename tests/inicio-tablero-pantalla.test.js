@@ -95,3 +95,36 @@ test('la línea del día dice pedidos, unidades y monto', () => {
   assert.match(tablero, /pedidos · \{/)
   assert.match(tablero, /unidades · \{/)
 })
+
+const reparto = leer('../components/inicio/RepartoBarra.js')
+
+test('los atrasados muestran el celular completo, los días y el monto', () => {
+  assert.match(tablero, /\.CELULAR/)
+  assert.match(tablero, /diasDeAtraso\(/)
+  // Son ~170: se ven los 10 más viejos y se dice cuántos quedan.
+  assert.match(tablero, /atrasados\.slice\(0, 10\)/)
+  assert.match(tablero, /y \$\{atrasados\.length - 10\} más/)
+})
+
+test('sin_rastro se nombra, no se esconde', () => {
+  assert.match(reparto + leer('../components/inicio/BarraFiltrosInicio.js'), /Sin rastro \(no se registró\)/)
+  assert.match(tablero, /ETIQUETAS_ORIGEN/)
+})
+
+test('tocar un segmento del reparto aplica ese filtro', () => {
+  assert.match(reparto, /aria-pressed=\{sel\}/)
+  assert.match(tablero, /<RepartoBarra[^>]*onElegir=\{\(v\) => alternar\('tienda', v\)\}/)
+  assert.match(tablero, /<RepartoBarra[^>]*onElegir=\{\(v\) => alternar\('origen', v\)\}/)
+})
+
+test('las prendas que más se venden', () => {
+  assert.match(tablero, /Prendas que más se venden/)
+  assert.match(tablero, /data\.topPrendas/)
+})
+
+test('días de atraso: diferencia de calendario, sin zona horaria', async () => {
+  const { diasDeAtraso } = await import('../lib/tablero.js')
+  assert.strictEqual(diasDeAtraso('2026-11-29', '2026-12-01'), 2)
+  assert.strictEqual(diasDeAtraso('2026-11-29T00:00:00', '2026-12-01'), 2)
+  assert.strictEqual(diasDeAtraso(null, '2026-12-01'), null)
+})
