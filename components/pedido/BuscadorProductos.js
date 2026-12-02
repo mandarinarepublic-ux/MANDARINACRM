@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef, useId } from 'react'
-import { subirFoto, subirArchivo } from '@/lib/subirImagen'
+import { subirFoto } from '@/lib/subirImagen'
+import ZonaSubida from '@/components/diseno/ZonaSubida'
 import SelectorTipoPrenda from '@/components/pedido/SelectorTipoPrenda'
 import { imagenAncho } from '@/lib/imagenes'
 import { faltantesShopify, faltantesPersonalizado, personalizadoTocado } from '@/lib/productoPendiente'
@@ -157,60 +158,32 @@ export default function BuscadorProductos({ tienda, onAdd, soloPersonalizado = f
   )
 }
 
-function ArchivoCloudinary({ fotos, onChange }) {
-  const [uploading, setUploading] = useState(false)
-  const [error, setError] = useState('')
-
-  async function handleFile(file) {
-    if (!file) return
-    setUploading(true); setError('')
-    try {
-      const url = await subirArchivo(file, 'diseno')
-      onChange({ ...fotos, archivoDiseno: url })
-    } catch(e) {
-      setError(e.message)
-    } finally {
-      setUploading(false)
-    }
-  }
-
+// Archivo del diseño del vendedor: va a la biblioteca (R2), no a Cloudinary.
+// Sin `itemId`, ZonaSubida solo crea o reutiliza el archivo y devuelve su id;
+// el servidor lo fija en la prenda al crear el pedido.
+function ArchivoDelDiseno({ fotos, onChange }) {
+  const listo = Number(fotos.archivoDisenoId) > 0
   return (
     <div>
-      {/* `sr-only` y no `hidden`: con `hidden` el teclado no llegaba al input. */}
-      <label className={`flex items-center gap-3 border border-dashed rounded-xl p-3 cursor-pointer transition-colors
-        focus-within:ring-2 focus-within:ring-mandarina-500
-        ${fotos.archivoDiseno ? 'border-mandarina-500 bg-mandarina-500/5' : 'border-gray-700 hover:border-gray-500'}
-        ${uploading ? 'opacity-50 pointer-events-none' : ''}`}>
-        <input type="file" accept=".ai,.psd,.pdf,.jpg,.png,.eps,.svg" className="sr-only"
-          onChange={e => handleFile(e.target.files[0])} />
-        {uploading ? (
-          <div className="flex items-center gap-2 w-full">
-            <div className="w-4 h-4 border-2 border-mandarina-500 border-t-transparent rounded-full animate-spin flex-shrink-0" aria-hidden="true" />
-            <span className="text-gray-400 text-sm" role="status">Subiendo a Cloudinary…</span>
+      {listo ? (
+        <div className="flex items-center gap-3 border border-mandarina-500 bg-mandarina-500/5 rounded-xl p-3">
+          <span className="text-2xl" aria-hidden="true">📎</span>
+          <div className="flex-1 min-w-0">
+            <div className="text-mandarina-400 text-sm font-medium">✓ Archivo guardado en la biblioteca</div>
+            <div className="text-xs text-gray-300 truncate">{fotos.archivoDisenoNombre || `Archivo ${fotos.archivoDisenoId}`}</div>
           </div>
-        ) : fotos.archivoDiseno ? (
-          <div className="flex items-center gap-3 w-full">
-            <span className="text-2xl">📎</span>
-            <div className="flex-1 min-w-0">
-              <div className="text-mandarina-400 text-sm font-medium">✓ Archivo listo en Cloudinary</div>
-              <div className="text-xs text-gray-500 truncate">{fotos.archivoDiseno.split('/').pop()}</div>
-            </div>
-            <a href={fotos.archivoDiseno} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}
-              className="text-xs text-blue-400 hover:underline flex-shrink-0">Ver ↗</a>
-          </div>
-        ) : (
-          <div className="flex items-center gap-3">
-            <span className="text-2xl">📎</span>
-            <div>
-              <div className="text-gray-300 text-sm">Subir archivo de diseño</div>
-              <div className="text-xs text-gray-600">AI / PSD / PDF / PNG — sube a Cloudinary al instante</div>
-            </div>
-          </div>
-        )}
-      </label>
-      {error && <div className="text-red-400 text-xs mt-1" role="alert">⚠️ {error}</div>}
-      {fotos.archivoDiseno && (
-        <button type="button" onClick={() => onChange({ ...fotos, archivoDiseno: null })}
+        </div>
+      ) : (
+        <ZonaSubida texto="Archivo del diseño (opcional)"
+          onListo={({ archivo }) => onChange({
+            ...fotos,
+            archivoDisenoId: archivo?.id ?? null,
+            archivoDisenoNombre: archivo?.nombre_original || '',
+          })} />
+      )}
+      {listo && (
+        <button type="button"
+          onClick={() => onChange({ ...fotos, archivoDisenoId: null, archivoDisenoNombre: null })}
           className="text-xs text-red-400 mt-1 hover:underline min-h-[40px]"><span aria-hidden="true">✕ </span>Quitar archivo</button>
       )}
     </div>
@@ -278,7 +251,7 @@ function FotoUploader({ fotos, onChange }) {
         ))}
       </div>
       {error && <div className="text-red-400 text-xs" role="alert">⚠️ {error}</div>}
-      <ArchivoCloudinary fotos={fotos} onChange={onChange} />
+      <ArchivoDelDiseno fotos={fotos} onChange={onChange} />
     </div>
   )
 }

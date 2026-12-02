@@ -2,7 +2,7 @@ import { fechaAhora } from '@/lib/sheets'
 import { generateItemId, subestadoInicial, logCambio } from '@/lib/pedidos'
 import { estadoInicialPedido } from '@/lib/estadoInicialPedido'
 import { DIAS_ENTREGA, resolverFechaEntrega } from '@/lib/plazoEntrega'
-import { uploadToCloudinary, uploadFileToCloudinary } from '@/lib/cloudinary'
+import { uploadToCloudinary } from '@/lib/cloudinary'
 import { listPedidos, createPedido, generatePedidoId, siguienteNumeroPedido } from '@/lib/db/pedidos'
 import { crearPedidoConReintento } from '@/lib/reintento-pedido'
 import { upsertClienteByCedula, findClienteByCedula, updateCliente } from '@/lib/db/clientes'
@@ -16,6 +16,8 @@ import { sesionActual } from '@/lib/auth'
 import { getUsuarioById } from '@/lib/db/usuarios'
 import { puedeVerTienda } from '@/lib/tiendasUsuario'
 import { notificarVenta } from '@/lib/telegram'
+import { archivoPorId, fijarEnPrendas } from '@/lib/db/disenos'
+import { areasDe } from '@/lib/disenos'
 
 export const dynamic = 'force-dynamic'
 
@@ -250,7 +252,7 @@ export async function POST(req) {
       const itemId = await generateItemId(pedidoId, i + 1)
       const cloudFolder = `mandarina-pro/pedidos/${pedidoId}`
 
-      let fotoPecho = '', fotoEspalda = '', fotoMangaD = '', fotoMangaI = '', archivoDiseno = ''
+      let fotoPecho = '', fotoEspalda = '', fotoMangaD = '', fotoMangaI = ''
 
       try {
         async function processPhoto(data, name) {
@@ -266,10 +268,6 @@ export async function POST(req) {
         fotoEspalda = await processPhoto(item.fotoEspalda, `${itemId}_espalda.jpg`)
         fotoMangaD  = await processPhoto(item.fotoMangaD,  `${itemId}_manga_d.jpg`)
         fotoMangaI  = await processPhoto(item.fotoMangaI,  `${itemId}_manga_i.jpg`)
-        if (item.archivoDiseno) {
-          const r = await uploadFileToCloudinary(item.archivoDiseno, `${itemId}_diseno`, cloudFolder)
-          archivoDiseno = r.url
-        }
       } catch (uploadErr) {
         console.error('Photo upload error:', uploadErr.message)
         if (item.fotoPecho?.startsWith('http')) fotoPecho = item.fotoPecho
@@ -288,9 +286,41 @@ export async function POST(req) {
         area: item.area || '',
         subestado: subestadoInicial(item.area),
         fotoPecho, fotoEspalda, fotoMangaD, fotoMangaI,
-        archivoDiseno,
         shopifyVariantId: item.shopifyVariantId || '',
       })
+
+      // 📎 Archivo del diseño que adjuntó el vendedor: ya está en la biblioteca
+      // (R2) y llega solo como id. Se fija en cada área de diseño de la prenda.
+      // ☠️ Antes se subía a Cloudinary pasando una URL donde se esperaba base64:
+      // fallaba, el catch lo tragaba y el archivo se perdía (0 de 4.323 prendas
+      // lo tenían). Un fallo AQUÍ nunca debe impedir que el pedido se cree.
+      const archivoDisenoId = Number(item.archivoDisenoId)
+      if (Number.isInteger(archivoDisenoId) && archivoDisenoId > 0) {
+        try {
+          const archivo = await archivoPorId(archivoDisenoId)
+          if (!archivo || archivo.eliminado) {
+            await registrarEvento({
+              fuente: 'disenos', nivel: 'warn',
+              mensaje: 'POST /api/pedidos: el archivo del vendedor no existe o está eliminado',
+              detalle: { pedidoId, itemId, archivoId: archivoDisenoId },
+            })
+          } else {
+            // Prenda sin áreas de diseño (p. ej. ENTREGA EN TIENDA): no se fija nada.
+            for (const area of areasDe(item.area)) {
+              await fijarEnPrendas({
+                itemIds: [itemId], area, pedidoId, archivoId: archivoDisenoId,
+                origenEleccion: 'vendedor', llevaCambios: false, usuarioId: vendedorId,
+              })
+            }
+          }
+        } catch (e) {
+          await registrarEvento({
+            fuente: 'disenos', nivel: 'error',
+            mensaje: 'POST /api/pedidos: no se pudo fijar el archivo del vendedor en la prenda',
+            detalle: { pedidoId, itemId, archivoId: archivoDisenoId, error: e?.message },
+          })
+        }
+      }
     }
 
     // Pagos (dual-write). El comprobante se sube a Cloudinary (solo URL).

@@ -1,6 +1,7 @@
 'use client'
 import { useState, useId } from 'react'
-import { subirFoto, subirArchivo } from '@/lib/subirImagen'
+import { subirFoto } from '@/lib/subirImagen'
+import ZonaSubida from '@/components/diseno/ZonaSubida'
 import { imagenAncho } from '@/lib/imagenes'
 import { nacePlegado } from '@/lib/itemPlegado'
 import { AREAS, TALLAS_ADULTO, TALLAS_NINO, TALLAS, opcionesConValor, valorFueraDeLista, areaSinFotos } from '@/lib/catalogo-pedido'
@@ -38,9 +39,7 @@ export default function ItemProducto({ item, index, onChange, onRemove, onDuplic
     if (!file) return
     setUploading(u => ({ ...u, [key]: true })); setUploadError('')
     try {
-      const url = key === 'archivoDiseno'
-        ? await subirArchivo(file, 'diseno')
-        : await subirFoto(file, 'diseno')
+      const url = await subirFoto(file, 'diseno')
       onChange({ ...item, [key]: url })
     } catch (e) {
       setUploadError(e.message)
@@ -210,15 +209,24 @@ export default function ItemProducto({ item, index, onChange, onRemove, onDuplic
                   </div>
                 ))}
               </div>
-              <label className={`mt-2 flex items-center gap-2 border border-dashed border-gray-700 rounded-xl p-3 cursor-pointer hover:border-gray-500 transition-colors
-                focus-within:ring-2 focus-within:ring-mandarina-500
-                ${uploading.archivoDiseno ? 'opacity-60 pointer-events-none' : ''}`}>
-                <input type="file" accept=".ai,.psd,.pdf,.jpg,.png,.eps,.svg" className="sr-only"
-                  onChange={e => handleFoto('archivoDiseno', e.target.files[0])} />
-                <span className="text-gray-500 text-sm">
-                  {uploading.archivoDiseno ? 'Subiendo a Cloudinary…' : item.archivoDiseno ? '✓ Archivo — toca para cambiar' : '📎 Subir archivo AI/PSD/PDF'}
-                </span>
-              </label>
+              <div className="mt-2">
+                {Number(item.archivoDisenoId) > 0 ? (
+                  <div className="flex items-center gap-2 border border-mandarina-500 bg-mandarina-500/5 rounded-xl p-3 text-sm">
+                    <span className="text-mandarina-400">✓ Archivo en la biblioteca</span>
+                    <span className="text-xs text-gray-300 truncate flex-1">{item.archivoDisenoNombre}</span>
+                    <button type="button"
+                      onClick={() => onChange({ ...item, archivoDisenoId: null, archivoDisenoNombre: null })}
+                      className="text-xs text-red-400 hover:underline min-h-[40px]">Quitar</button>
+                  </div>
+                ) : (
+                  <ZonaSubida texto="Archivo del diseño (opcional)"
+                    onListo={({ archivo }) => onChange({
+                      ...item,
+                      archivoDisenoId: archivo?.id ?? null,
+                      archivoDisenoNombre: archivo?.nombre_original || '',
+                    })} />
+                )}
+              </div>
               {uploadError && <div className="text-red-400 text-xs mt-1" role="alert">⚠️ {uploadError}</div>}
             </div>
           )}
