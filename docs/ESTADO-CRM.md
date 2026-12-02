@@ -559,6 +559,33 @@ siguen con `/api/inicio` + `crm.resumen_inicio`, sin cambios.
   - reducir `origen = sin_rastro` (~32 %);
   - la línea punteada del período comparado en el gráfico diario.
 
+## BIBLIOTECA de diseños, fase 1 (EN PROD 2-dic-2026)
+
+Spec `docs/superpowers/specs/2026-12-01-biblioteca-disenos-design.md`, plan
+`docs/superpowers/plans/2026-12-02-biblioteca-disenos-fase1.md`, SQL `docs/sql/2026-12-02-biblioteca-disenos.sql`.
+
+- **Archivos en Cloudflare R2**, bucket `crm-disenos`, clave inmutable `disenos/<md5>.<ext>`. El navegador sube
+  directo con URL firmada (15 min) y `/api/disenos/confirmar` exige que el HEAD de R2 traiga ETag = md5 y el
+  tamaño exacto. Variables en Vercel (Production): `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
+  `R2_BUCKET_DISENOS`. ☠️ Sin ellas la pantalla se ve pero subir/bajar falla (pasó de 05:27 a ~07:00 del 2-dic).
+- **Tablas:** `crm.disenos`, `crm.diseno_archivos` (md5 UNIQUE → un archivo repetido no se sube dos veces),
+  `crm.prenda_diseno` (PK `item_id, area`: el archivo FIJADO a cada prenda y área), `crm.descargas_diseno`.
+  "Borrar" = `eliminado`; volver a subir un md5 eliminado lo restaura.
+- **Producción:** bloque por prenda y área 🟢/🟡/⚪, «Descargar», BORDADO «Descargar para USB» (nombre corto
+  `P<num><item>.<EXT>`, p. ej. `P000101.PES`). Subir en una prenda fija el archivo también en las prendas del
+  mismo producto sin diseño. Solo el área (o ADMIN) sube; CORTE/DESPACHO solo descargan.
+- **LISTO** aprueba el archivo (`archivo_aprobado_id`); salir de LISTO hacia atrás lo deshace.
+- **Nuevo/Editar pedido:** el archivo del vendedor va a la biblioteca y `detalle_pedido.archivo_diseno` =
+  `/api/disenos/archivo/<id>` (antes se perdía: 0 de 4.323 prendas lo tenían).
+- **Pantalla `/dashboard/biblioteca`:** busca desde 3 letras; ficha con archivos y pedidos. Bajar desde la ficha
+  sin prenda: solo ADMIN.
+- **Probado en prod el 2-dic** con un pedido de prueba (`MAN-PRB-0001`, ya borrado): subir, repetido, USB,
+  LISTO/deshacer, archivo del vendedor y búsqueda; 0 eventos de error. Quedaron 3 archivos de prueba de
+  ~100 B en R2 (`pruebas/`, `disenos/5eb61ca8…pdf`, `disenos/41b59dea…pes`), inofensivos.
+- **Pendiente:** fase 2 (qué cargar de los discos, etiquetas con IA), cambiar la llave de R2 (quedó en un chat),
+  modelo de la bordadora y su límite de nombre, y los menores del ledger (carrera de dos `confirmar` con el
+  mismo md5, «Failed to fetch» en inglés, descargas muestran el id y no el nombre, `SUBLIMADO` sin bloque).
+
 ---
 
 ## Pendientes vivos
