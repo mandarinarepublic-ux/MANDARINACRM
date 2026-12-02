@@ -2,9 +2,9 @@
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { formatoUSD } from '@/lib/dinero'
-import { filasSeleccionables, totalFilas, serieDias, etiquetaDiaLarga } from '@/lib/grafico'
-import { etiquetaPeriodo, promedioDiario, diasDeAtraso } from '@/lib/tablero'
-import BarraFiltrosInicio, { ETIQUETAS_ORIGEN } from '@/components/inicio/BarraFiltrosInicio'
+import { filasSeleccionables, totalFilas, etiquetaDiaLarga } from '@/lib/grafico'
+import { etiquetaPeriodo, promedioDiario, diasDeAtraso, comparacionParcial, serieDiasDelPeriodo } from '@/lib/tablero'
+import BarraFiltrosInicio, { ETIQUETAS_ORIGEN, ETIQUETAS_PAGO } from '@/components/inicio/BarraFiltrosInicio'
 import RepartoBarra from '@/components/inicio/RepartoBarra'
 import TarjetasKpi from '@/components/inicio/TarjetasKpi'
 import GraficoEvolutivo from '@/components/inicio/GraficoEvolutivo'
@@ -12,8 +12,10 @@ import GraficoBarras from '@/components/GraficoBarras'
 
 // El panel de ADMIN del INICIO (dic-2026).
 //
-// Lee de /api/inicio/tablero (solo ADMIN → crm.tablero_admin). Los demás roles
-// siguen con /api/inicio y crm.resumen_inicio, sin cambios.
+// Lee de /api/inicio/tablero (→ crm.tablero_admin). Lo ven ADMIN (todo) y
+// quien tiene el permiso MI_TABLERO (`propio`: solo SUS ventas; el recorte lo
+// hace el SERVIDOR, esta pantalla solo esconde lo que ahí no aplica). Los demás
+// roles siguen con /api/inicio y crm.resumen_inicio, sin cambios.
 //
 // ☠️ Los filtros NO se guardan entre visitas, igual que antes: Inicio es la
 // pantalla que todos miran de reojo, y devolverle a alguien un filtro que no
@@ -29,7 +31,7 @@ export const TIENDAS = {
 
 const FILTRO_DE_ENTRADA = { desde: null, hasta: null, comparar: 'anterior', tienda: null, vendedor: null, origen: null, pago: null, ciudad: null }
 
-export default function TableroAdmin({ user }) {
+export default function TableroAdmin({ user, propio = false }) {
   const [filtro, setFiltro] = useState(FILTRO_DE_ENTRADA)
   const [resp, setResp] = useState(null)
   const [errorTexto, setErrorTexto] = useState('')
@@ -96,7 +98,20 @@ export default function TableroAdmin({ user }) {
   // Volver a tocar lo marcado lo quita: el mismo botón pone y saca.
   const alternar = (clave, valor) =>
     setFiltro((f) => ({ ...f, desde: f.desde ?? periodo.desde, hasta: f.hasta ?? periodo.hasta, [clave]: f[clave] === valor ? null : valor }))
-  const limpiar = () => setFiltro((f) => ({ ...FILTRO_DE_ENTRADA, comparar: f.comparar }))
+  const limpiar = () => { setPeriodoAntesDelDia(null); setDiaTocado(null); setFiltro((f) => ({ ...FILTRO_DE_ENTRADA, comparar: f.comparar })) }
+  // Lo que se cambia desde la barra: si cambia el PERÍODO, se olvida el día
+  // tocado y adónde volvía (si no, destocar el día regresaba a un período que
+  // ya no se estaba mirando).
+  const cambiarDesdeBarra = (f) => {
+    if (f.desde !== periodo.desde || f.hasta !== periodo.hasta) { setPeriodoAntesDelDia(null); setDiaTocado(null) }
+    setFiltro(f)
+  }
+  // El aviso ámbar habla en nombres, no en claves de la base.
+  const nombreDeFiltro = (clave, valor) =>
+    clave === 'tienda' ? (TIENDAS[valor]?.label || valor)
+      : clave === 'origen' ? (ETIQUETAS_ORIGEN[valor] || valor)
+      : clave === 'pago' ? (ETIQUETAS_PAGO[valor] || valor)
+      : valor
 
   // Tocar un día del gráfico diario acota TODO el panel a ese día (pedidos,
   // unidades y monto). La serie diaria NO se recorta: es el mando, y sigue
@@ -128,6 +143,7 @@ export default function TableroAdmin({ user }) {
   })()
   const elegirMes = (ym) => {
     setPeriodoAntesDelDia(null)
+    setDiaTocado(null)
     if (mesSeleccionado === ym) { setFiltro((f) => ({ ...f, desde: null, hasta: null })); return }
     const r = rangoDeMes(ym)
     setFiltro((f) => ({ ...f, desde: r.desde, hasta: r.hasta }))
@@ -136,7 +152,11 @@ export default function TableroAdmin({ user }) {
   const colorTiendas = Object.fromEntries(Object.entries(TIENDAS).map(([t, v]) => [t, v.color]))
   const nombreTiendas = Object.fromEntries(Object.entries(TIENDAS).map(([t, v]) => [t, v.label]))
   const atrasados = data.atrasados || []
-  const promedioDia = modoDia ? promedioDiario(data.porDia, hoy, periodo.desde) : null
+  const noComparar = resp.comparar === 'ninguno'
+  const promedioDia = modoDia && !noComparar ? promedioDiario(data.porDia, hoy, periodo.desde) : null
+  const avisoParcial = comparacionParcial(resp.comparado, data.primerPedido)
+    ? `La comparación arranca antes del primer pedido del CRM (${data.primerPedido.split('-').reverse().join('/')}): esa base va a medias y la flecha sale inflada.`
+    : ''
   const etiquetaComparado = resp.comparado ? etiquetaPeriodo(resp.comparado.desde, resp.comparado.hasta) : ''
 
   // ⚠️ Las filas salen de los DATOS; TIENDAS solo aporta nombre y color.
@@ -148,11 +168,22 @@ export default function TableroAdmin({ user }) {
   return (
     <div className="p-4 max-w-5xl mx-auto">
       <div className="mb-3 pt-2">
-        <h1 className="text-2xl font-display font-bold text-white">Panel de administración</h1>
-        <p className="text-gray-500 text-sm">Mirando <span className="text-gray-300">{nombrePeriodo}</span></p>
+        <h1 className="text-2xl font-display font-bold text-white">
+          {propio ? `Tus ventas, ${String(user?.nombre || '').split(' ')[0]}` : 'Panel de administración'}
+        </h1>
+        <p className="text-gray-500 text-sm">
+          {propio && <span className="text-mandarina-400">Solo tus ventas · </span>}
+          Mirando <span className="text-gray-300">{nombrePeriodo}</span>
+        </p>
       </div>
 
-      <BarraFiltrosInicio filtro={filtro} periodo={periodo} opciones={data} hoy={hoy} onCambiar={setFiltro} />
+      <BarraFiltrosInicio filtro={filtro} periodo={periodo} opciones={data} hoy={hoy} onCambiar={cambiarDesdeBarra} sinVendedor={propio} />
+
+      {resp.ajuste === 'rango_largo' && (
+        <p role="status" className="text-xs text-amber-300/90 mb-3">
+          El rango pedido pasaba de 400 días y se volvió al mes en curso. Para ver más de un año, usa «Este año» y el evolutivo.
+        </p>
+      )}
 
       {/* ☠️ ESTE AVISO ES OBLIGATORIO, no decorativo. Un panel filtrado se ve
           EXACTAMENTE igual de sano que uno completo. Va FUERA del bloque que se
@@ -164,7 +195,7 @@ export default function TableroAdmin({ user }) {
             <div className="text-amber-300 font-semibold text-sm">No estás viendo todo</div>
             <div className="text-xs text-gray-400">
               Todo el panel está acotado a {nombrePeriodo}
-              {['tienda', 'vendedor', 'origen', 'pago', 'ciudad'].filter((k) => filtro[k]).map((k) => ` · ${filtro[k]}`).join('')}.
+              {['tienda', 'vendedor', 'origen', 'pago', 'ciudad'].filter((k) => filtro[k]).map((k) => ` · ${nombreDeFiltro(k, filtro[k])}`).join('')}.
             </div>
           </div>
           <button type="button" onClick={limpiar} className="btn-secondary text-xs px-3 py-1.5 flex-shrink-0">
@@ -175,13 +206,14 @@ export default function TableroAdmin({ user }) {
 
       <div className={refrescando ? 'opacity-50 transition-opacity duration-150' : 'transition-opacity duration-150'}>
         <TarjetasKpi kpis={k} comparado={resp.comparado ? data.kpisComparado : null}
-          modoDia={modoDia} promedioDia={promedioDia} etiquetaComparado={etiquetaComparado} />
+          modoDia={modoDia} promedioDia={promedioDia} etiquetaComparado={etiquetaComparado}
+          noComparar={noComparar} avisoParcial={avisoParcial} />
 
         <div className="card p-4 mb-4">
           {data.porDia?.length ? (
             <GraficoBarras titulo="📅 Ventas por día"
               descripcion={modoDia ? 'Toca el día marcado para volver' : 'Toca un día para ver solo ese día'}
-              serie={serieDias(data.porDia, hoy)} onSeleccionar={elegirDia}
+              serie={serieDiasDelPeriodo(data.porDia, hoy, periodo, modoDia)} onSeleccionar={elegirDia}
               seleccionada={modoDia ? periodo.desde : null} />
           ) : (
             <p className="text-xs text-gray-500">El gráfico por día se pinta con rangos de hasta dos meses. Elige uno más corto para verlo.</p>
@@ -207,7 +239,7 @@ export default function TableroAdmin({ user }) {
                 { label: 'Entregados',             key: 'ENTREGADO',         color: 'bg-green-500',  href: '/dashboard/historial' },
                 { label: 'Completados',            key: 'COMPLETADO',        color: 'bg-gray-500',   href: '/dashboard/historial' },
               ].map((e) => (
-                <Link key={e.key} href={e.href} className="flex items-center gap-3 hover:bg-gray-800/50 px-2 py-1.5 rounded-lg transition-colors">
+                <Link key={e.key} href={propio ? '/dashboard/historial' : e.href} className="flex items-center gap-3 hover:bg-gray-800/50 px-2 py-1.5 rounded-lg transition-colors">
                   <div className={`w-2 h-2 rounded-full ${e.color}`} />
                   <span className="text-gray-400 text-xs flex-1">{e.label}</span>
                   <span className="text-white font-bold tabular-nums">{data.porEstado?.[e.key] || 0}</span>
@@ -243,6 +275,7 @@ export default function TableroAdmin({ user }) {
             })}
             {!tiendas.length && <div className="text-gray-600 text-xs mb-2">{sinVentasAun}</div>}
 
+            {!propio && (<>
             <h3 className="font-semibold text-white mt-4 mb-1 text-sm">👥 Top vendedores <span className="text-gray-500 font-normal">({nombrePeriodo})</span></h3>
             <p className="text-xs text-gray-600 mb-2">
               {filtro.tienda ? `En ${filtro.tienda} · toca uno para acotar` : 'Toca uno para ver solo lo suyo'}
@@ -261,6 +294,7 @@ export default function TableroAdmin({ user }) {
               })}
               {!vendedores.length && <div className="text-gray-600 text-xs">{sinVentasAun}</div>}
             </div>
+            </>)}
           </div>
         </div>
         <div className="grid md:grid-cols-2 gap-4 mb-4">
@@ -320,6 +354,7 @@ export default function TableroAdmin({ user }) {
           </div>
         </div>
 
+        {!propio && (<>
         <Link href="/dashboard/plan-fabrica" className="card p-4 mb-3 flex items-center gap-4 border-mandarina-500/30 hover:border-mandarina-500/60 transition-colors group">
           <div className="w-11 h-11 rounded-xl bg-mandarina-500/20 flex items-center justify-center text-xl flex-shrink-0">🏭</div>
           <div className="flex-1">
@@ -357,6 +392,22 @@ export default function TableroAdmin({ user }) {
             </Link>
           ))}
         </div>
+        </>)}
+        {propio && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {[
+              { href: '/dashboard/nuevo-pedido', icon: '➕', label: 'Nueva Venta' },
+              { href: '/dashboard/link-pago', icon: '💳', label: 'Link de pago' },
+              { href: '/dashboard/mis-pedidos', icon: '📋', label: 'Mis pedidos' },
+              { href: '/dashboard/biblioteca', icon: '🎨', label: 'Biblioteca' },
+            ].map((a) => (
+              <Link key={a.href} href={a.href} className="card p-4 flex flex-col items-center gap-2 hover:border-gray-600 transition-colors">
+                <span className="text-2xl">{a.icon}</span>
+                <span className="text-xs text-gray-400 text-center">{a.label}</span>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

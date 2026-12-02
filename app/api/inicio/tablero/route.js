@@ -1,17 +1,24 @@
 export const dynamic = 'force-dynamic'
 
-import { requireAdmin } from '@/lib/auth'
+import { usuarioDeSesion } from '@/lib/auth'
+import { tieneTableroPropio } from '@/lib/tiendasUsuario'
 import { getSupabase } from '@/lib/supabase'
 import { registrarEvento } from '@/lib/eventos'
 import { contextoDeError } from '@/lib/detalle-evento'
 import { hoyEcuador } from '@/lib/parseFecha'
-import { parsearFiltros, rangoComparado, tramoSerieDiaria } from '@/lib/tablero'
+import { parsearFiltros, rangoComparado, tramoSerieDiaria, recortarTableroPropio } from '@/lib/tablero'
 
 // El tablero de ADMIN del INICIO (dic-2026).
 //
-// ☠️ SOLO ADMIN, verificado contra la BASE (`requireAdmin`), no contra la
-// cookie: aquí están los números de toda la casa. Los demás roles siguen con
-// /api/inicio y `crm.resumen_inicio`, que no se tocaron.
+// ☠️ Quién entra se verifica contra la BASE (`usuarioDeSesion`), no contra la
+// cookie: aquí están los números de toda la casa.
+//   · ADMIN ve todo.
+//   · Quien tiene el permiso MI_TABLERO (2-dic-2026, Jackeline) ve SOLO sus
+//     ventas: el vendedor lo pone esta ruta con el NOMBRE de la base (es lo que
+//     guarda `pedidos.vendedor_id`) y el `?vendedor=` del navegador se borra.
+//     Además `porVendedor`, que ignora el filtro de vendedor a propósito, se
+//     recorta a lo suyo (`recortarTableroPropio`).
+//   · Los demás: 403. Siguen con /api/inicio y `crm.resumen_inicio`.
 //
 // Las fechas no se arman aquí: `lib/tablero.js` decide el período, contra qué
 // se compara y qué tramo pinta el gráfico diario (tiene pruebas). La base
@@ -20,12 +27,19 @@ export async function GET(request) {
   const params = Object.fromEntries(new URL(request.url).searchParams)
   let usuario = null
   try {
-    const admin = await requireAdmin(request)
-    if (!admin.ok) return Response.json({ error: admin.error }, { status: admin.status })
-    usuario = admin.usuario
+    const sesion = await usuarioDeSesion()
+    if (!sesion.ok) return Response.json({ error: sesion.error }, { status: sesion.status })
+    usuario = sesion.usuario
+    const esAdmin = usuario.ROL === 'ADMIN'
+    if (!esAdmin && !tieneTableroPropio(usuario)) {
+      return Response.json({ error: 'Este panel no está habilitado para tu usuario' }, { status: 403 })
+    }
+    const propio = !esAdmin
 
     const hoy = hoyEcuador()
-    const f = parsearFiltros(new URL(request.url).searchParams, hoy)
+    const searchParams = new URL(request.url).searchParams
+    if (propio) searchParams.delete('vendedor')
+    const f = parsearFiltros(searchParams, hoy)
     const comparado = rangoComparado(f.desde, f.hasta, f.comparar)
     const serie = tramoSerieDiaria(f.desde, f.hasta, hoy)
 
@@ -37,7 +51,7 @@ export async function GET(request) {
       p_serie_desde: serie?.desde ?? null,
       p_serie_hasta: serie?.hasta ?? null,
       p_tienda: f.tienda,
-      p_vendedor: f.vendedor,
+      p_vendedor: propio ? usuario.NOMBRE : f.vendedor,
       p_origen: f.origen,
       p_pago: f.pago,
       p_ciudad: f.ciudad,
@@ -45,7 +59,9 @@ export async function GET(request) {
     if (error) throw error
 
     return Response.json({
-      tablero: data,
+      tablero: propio ? recortarTableroPropio(data, usuario.NOMBRE) : data,
+      propio,
+      ajuste: f.ajuste,
       periodo: { desde: f.desde, hasta: f.hasta },
       comparado,
       comparar: f.comparar,
@@ -55,7 +71,7 @@ export async function GET(request) {
     console.error('GET /api/inicio/tablero:', e)
     await registrarEvento({
       fuente: 'supabase', nivel: 'error',
-      mensaje: `El tablero de ADMIN del Inicio falló al cargar: ${e.message}`,
+      mensaje: `El tablero del Inicio falló al cargar: ${e.message}`,
       detalle: contextoDeError({ error: e, ruta: '/api/inicio/tablero', usuario, params }),
     })
     return Response.json({ error: e.message }, { status: 500 })

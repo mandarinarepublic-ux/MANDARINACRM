@@ -3,7 +3,8 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ESTADO_LABELS, ESTADO_COLORS } from '@/lib/labels'
-import { parseFecha, fechaISOEcuador, hoyEcuador, formatFechaDia } from '@/lib/parseFecha'
+import { formatFechaDia } from '@/lib/parseFecha'
+import { tieneTableroPropio } from '@/lib/tiendasUsuario'
 import GraficosVentas from '@/components/GraficosVentas'
 import TableroAdmin from '@/components/inicio/TableroAdmin'
 import { etiquetaMesLarga } from '@/lib/grafico'
@@ -36,7 +37,7 @@ export default function DashboardPage() {
   // Una sola puerta de entrada a los datos: la primera carga y cada cambio de
   // filtro pasan por aquí, así no hay dos caminos que puedan desincronizarse.
   useEffect(() => {
-    if (!user || user.rol === 'ADMIN') return
+    if (!user || user.rol === 'ADMIN' || tieneTableroPropio(user)) return
     loadData(filtro)
   }, [user, filtro])
 
@@ -75,6 +76,9 @@ export default function DashboardPage() {
   // ADMIN tiene su propio tablero (/api/inicio/tablero, crm.tablero_admin), con
   // su carga y sus filtros: no paga la consulta vieja que ya no usa.
   if (user && user.rol === 'ADMIN') return <TableroAdmin user={user} />
+  // Con el permiso MI_TABLERO (por persona, 2-dic-2026) el mismo tablero, con
+  // SUS ventas: el recorte lo hace la ruta con el usuario de la base.
+  if (user && tieneTableroPropio(user)) return <TableroAdmin user={user} propio />
 
   // role="status" + texto oculto: sin esto un lector de pantalla no anuncia
   // nada mientras carga y la pantalla parece vacía.

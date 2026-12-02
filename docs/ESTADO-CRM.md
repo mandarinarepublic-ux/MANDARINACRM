@@ -535,7 +535,7 @@ siguen con `/api/inicio` + `crm.resumen_inicio`, sin cambios.
 - **Base:** `crm.tablero_admin(...)` (`docs/sql/2026-12-01-tablero-admin.sql`), solo `service_role`.
   Agrega todo en la base (nada de traer `detalle_pedido` por PostgREST). **Excluye CANCELADO**:
   noviembre da 472 pedidos / 1674 u. / $28.011,55 (con cancelados eran 475 / 1683 / $28.298).
-- **API:** `GET /api/inicio/tablero` (`requireAdmin`). Lo puro de fechas y comparaciones está en `lib/tablero.js`.
+- **API:** `GET /api/inicio/tablero` (ADMIN o `MI_TABLERO`, contra la base). Lo puro de fechas y comparaciones está en `lib/tablero.js`.
 - **Pantalla:** `components/inicio/TableroAdmin.js` + `BarraFiltrosInicio`, `TarjetasKpi`, `GraficoEvolutivo`
   y `RepartoBarra`. El viejo `DashboardAdmin` de `app/dashboard/page.js` se borró.
   - **Filtros:** período (atajos o fechas), comparar con (anterior / año pasado / nada), tienda, vendedor, origen, pago y ciudad.
@@ -543,6 +543,15 @@ siguen con `/api/inicio` + `crm.resumen_inicio`, sin cambios.
   - **No se guardan entre visitas.** El aviso ámbar «No estás viendo todo» sale con cualquier cosa distinta de la entrada.
   - **Tocar un día** acota pedidos, unidades y monto a ese día y compara contra el día promedio del mes. **Tocar un mes** del evolutivo acota a ese mes.
   - **Atrasados:** no dependen del período. Hoy son ~171; se ven los 10 más viejos con el celular completo.
+- **2-dic: permiso `MI_TABLERO` (por persona, en Usuarios: «📊 Su tablero de ventas»).** Su INICIO pasa a ser
+  este tablero con **solo sus ventas**. La ruta usa `usuarioDeSesion` y fija `p_vendedor` = `NOMBRE` de la base
+  (es lo que guarda `pedidos.vendedor_id`); el `?vendedor=` del navegador se borra. ☠️ `porVendedor` ignora
+  el filtro de vendedor a propósito: **la ruta lo recorta** (`recortarTableroPropio`); sin eso ve los 8
+  vendedores. Dado a JACKELINE (nov: 87 pedidos / 234 u. / $5.038,92).
+- **2-dic, menores cerrados:** aviso de base parcial (antes del 18-jun), «Por cobrar» sin flecha, «No comparar»
+  manda también en modo día, cambiar el período olvida el día tocado, el aviso ámbar dice nombres, un rango
+  de >400 días avisa, prendas ordenadas dentro del `jsonb_agg`, fuera el comparado día a día, días fuera de
+  un rango a mitad de mes apagados.
 - **Pendiente (fuera de este plan):**
   - meta mensual (Rodrigo: «sin meta por ahora»);
   - que tocar un número abra la lista en el Historial (hoy solo acepta `?estado=`);

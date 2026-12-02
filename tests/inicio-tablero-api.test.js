@@ -15,8 +15,9 @@ const api = readFileSync(new URL('../app/api/inicio/tablero/route.js', import.me
 const sinComentarios = (t) => t.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n')
 const codigo = sinComentarios(api)
 
-test('solo ADMIN y la identidad por cookie', () => {
-  assert.match(codigo, /await requireAdmin\(/)
+test('ADMIN o MI_TABLERO, verificado contra la base; la identidad por cookie', () => {
+  assert.match(codigo, /await usuarioDeSesion\(/)
+  assert.match(codigo, /usuario\.ROL === 'ADMIN'/)
   assert.doesNotMatch(codigo, /searchParams\.get\('rol'\)/)
 })
 

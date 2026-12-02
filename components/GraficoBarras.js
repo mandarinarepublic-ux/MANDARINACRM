@@ -167,7 +167,9 @@ export default function GraficoBarras({
                         // Sin ella, "no vendi nada" y "ese dia no existe" se ven
                         // exactamente igual.
                         backgroundColor: d.monto > 0 ? color : '#374151',
-                        opacity: apagada ? 0.35 : d.parcial ? 0.55 : 1,
+                        // `fuera`: el día está en el gráfico pero NO en el
+                        // período mirado (un rango a mitad de mes).
+                        opacity: apagada ? 0.35 : d.fuera ? 0.25 : d.parcial ? 0.55 : 1,
                       }}
                     />
                   </Columna>

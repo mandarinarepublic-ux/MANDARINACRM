@@ -20,7 +20,7 @@ export const ETIQUETAS_ORIGEN = {
   digital_a_fisico: 'Digital a físico',
   sin_rastro: 'Sin rastro (no se registró)',
 }
-const ETIQUETAS_PAGO = { PAGADO: 'Pagado', ABONO: 'Abono', PENDIENTE: 'Pendiente' }
+export const ETIQUETAS_PAGO = { PAGADO: 'Pagado', ABONO: 'Abono', PENDIENTE: 'Pendiente' }
 
 const LISTAS = [
   { clave: 'tienda',   campo: 'porTienda',   nombre: 'Tienda' },
@@ -58,8 +58,11 @@ const pastilla = 'text-xs bg-gray-800 hover:bg-gray-700 text-white rounded-full 
  *   `filtro` = lo que pidió la pantalla; `periodo` = lo que la BASE confirma que
  *   aplicó (es lo que se pinta: si se pidió basura, cae al mes en curso).
  */
-export default function BarraFiltrosInicio({ filtro, periodo, opciones, hoy, onCambiar }) {
+export default function BarraFiltrosInicio({ filtro, periodo, opciones, hoy, onCambiar, sinVendedor = false }) {
   const a = atajos(hoy)
+  // Con MI_TABLERO el vendedor lo fija el servidor: un selector que no hace
+  // nada (o que ofrece nombres ajenos) sobra.
+  const listas = sinVendedor ? LISTAS.filter((l) => l.clave !== 'vendedor') : LISTAS
   // Las fechas viajan SIEMPRE en pareja: mandar solo `desde` con el `hasta`
   // viejo puede dejar un rango al revés, y la base lo tiraría al mes en curso
   // sin que se entienda por qué. Si quedan cruzadas, se igualan.
@@ -84,7 +87,7 @@ export default function BarraFiltrosInicio({ filtro, periodo, opciones, hoy, onC
     return filas
   }
 
-  const activos = LISTAS.filter((l) => filtro[l.clave])
+  const activos = listas.filter((l) => filtro[l.clave])
   const periodoDeEntrada = esAtajo('mes')
 
   return (
@@ -120,7 +123,7 @@ export default function BarraFiltrosInicio({ filtro, periodo, opciones, hoy, onC
             {COMPARAR.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
           </select>
         </label>
-        {LISTAS.map((l) => (
+        {listas.map((l) => (
           <label key={l.clave} className="text-xs text-gray-400 flex items-center gap-1.5">
             <span className="sr-only">{l.nombre}</span>
             <select id={`tablero-${l.clave}`} className="input text-sm py-1 max-w-[11rem]"

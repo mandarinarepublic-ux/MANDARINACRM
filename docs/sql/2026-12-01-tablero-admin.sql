@@ -18,6 +18,11 @@
 -- Si se filtrara a sí misma, al elegir YAW se quedaría con YAW sola y no
 -- habría cómo saltar a otra tienda.
 --
+-- 2-dic-2026: también la usa un vendedor con MI_TABLERO. La ruta le fija
+-- p_vendedor con su nombre y recorta `porVendedor` (que ignora ese filtro).
+-- Se quitó el comparado día a día (nadie lo pintaba) y el orden de las prendas va
+-- DENTRO del jsonb_agg: el ORDER BY del CTE no garantiza el del agregado.
+--
 -- ⚠️ El evolutivo ignora el PERÍODO (es el mando con el que se elige el mes) y
 -- los atrasados también (son de HOY, no del período mirado).
 create or replace function crm.tablero_admin(
@@ -97,19 +102,6 @@ por_dia as (
   where p_serie_desde is not null and f.dia between p_serie_desde and p_serie_hasta
   group by 1
 ),
--- El comparado, alineado día a día con la serie: el día i de la serie contra
--- el día i desde p_cmp_desde.
-serie_cmp as (
-  select s.dia, (p_cmp_desde + (s.dia - p_serie_desde))::date as dia_cmp
-  from serie s
-  where p_cmp_desde is not null
-),
-por_dia_cmp as (
-  select f.dia, sum(coalesce(f.monto_total,0)) as monto
-  from filtrado f
-  where p_cmp_desde is not null
-  group by 1
-),
 meses as (
   select generate_series(
            make_date(extract(year from p_hasta)::int, 1, 1),
@@ -153,10 +145,6 @@ select jsonb_build_object(
         'monto', coalesce(v.monto, 0), 'pedidos', coalesce(v.n, 0), 'unidades', coalesce(v.unidades, 0))
       order by s.dia), '[]'::jsonb)
       from serie s left join por_dia v on v.dia = s.dia),
-  'porDiaComparado', (select coalesce(jsonb_agg(jsonb_build_object(
-        'dia', to_char(sc.dia_cmp, 'YYYY-MM-DD'), 'monto', coalesce(v.monto, 0))
-      order by sc.dia), '[]'::jsonb)
-      from serie_cmp sc left join por_dia_cmp v on v.dia = sc.dia_cmp),
   'evolutivo', (select jsonb_agg(jsonb_build_object(
         'mes', to_char(m.mes, 'YYYY-MM'),
         'monto',    coalesce((select sum(monto)    from evo e where e.mes = m.mes), 0),
@@ -181,7 +169,7 @@ select jsonb_build_object(
   'porCiudad', (select coalesce(jsonb_object_agg(k, jsonb_build_object('monto', monto, 'pedidos', n)), '{}'::jsonb) from (
       select k_ciudad k, sum(coalesce(monto_total,0)) monto, count(*) n from marcado
       where en_periodo and ok_t and ok_v and ok_o and ok_p group by 1) x),
-  'topPrendas', (select coalesce(jsonb_agg(jsonb_build_object('producto', producto, 'unidades', unidades, 'monto', monto)), '[]'::jsonb) from prendas),
+  'topPrendas', (select coalesce(jsonb_agg(jsonb_build_object('producto', producto, 'unidades', unidades, 'monto', monto) order by unidades desc, monto desc), '[]'::jsonb) from prendas),
   'atrasados', (select coalesce(jsonb_agg(jsonb_build_object(
         'PEDIDO_ID', pedido_id, 'FECHA_ENTREGA_PROMETIDA', fecha_entrega_prometida,
         'MONTO_TOTAL', monto_total, 'ESTADO_PEDIDO', estado_pedido,

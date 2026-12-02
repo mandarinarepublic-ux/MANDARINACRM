@@ -74,8 +74,9 @@ test('tocar un día pone desde = hasta = ese día y no recorta la serie', () => 
   assert.match(tablero, /desde: dia, hasta: dia/)
   // Volver a tocar el día marcado regresa a lo que se miraba antes.
   assert.match(tablero, /periodoAntesDelDia/)
-  // El gráfico diario es el MANDO: pinta la serie de la base, no el período.
-  assert.match(tablero, /serieDias\(data\.porDia, hoy\)/)
+  // El gráfico diario es el MANDO: pinta la serie de la base, no el período
+  // (los días fuera de un rango a mitad de mes solo se apagan, 2-dic-2026).
+  assert.match(tablero, /serieDiasDelPeriodo\(data\.porDia, hoy, periodo, modoDia\)/)
 })
 
 test('sin base de comparación lo dice en palabras', () => {

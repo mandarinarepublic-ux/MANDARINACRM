@@ -224,6 +224,9 @@ export default function UsuariosPage() {
         // Levanta el filtro por vendedor del Historial: ve las ventas de todos,
         // pero SOLO en las tiendas que tenga asignadas arriba. No toca Mis Pedidos.
         ['VER_TODAS_LAS_VENTAS', '👁️ Ve las ventas de todos'],
+        // Su INICIO pasa a ser el tablero (filtros, evolutivo, tocar un día…)
+        // con SOLO sus ventas. El servidor fija el vendedor: no ve lo de nadie más.
+        ['MI_TABLERO', '📊 Su tablero de ventas'],
         // Panel del club de premios de ESA marca (premios.apps.mandarinaec.com/admin).
         // No da ningún poder en el CRM. Un ADMIN ya ve los dos clubes sin marcar nada.
         ['CLUB_MANDARINA', '🎁 Club Mandarina'],

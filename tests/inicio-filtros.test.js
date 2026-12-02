@@ -233,7 +233,8 @@ test('«Ver todo» borra TAMBIÉN el mes', () => {
   // Si alguien vuelve a sacarlo de aquí, que sea decidiéndolo, no por inercia.
   // En el tablero de ADMIN «Ver todo» vuelve a la ENTRADA completa: período,
   // tienda, vendedor, origen, pago y ciudad (solo se conserva contra qué comparar).
-  assert.ok(/limpiar = \(\) => setFiltro\(\(f\) => \(\{ \.\.\.FILTRO_DE_ENTRADA, comparar: f\.comparar \}\)\)/.test(tablero),
+  // (2-dic-2026) Además olvida el día tocado: si no, destocarlo volvía a un período viejo.
+  assert.ok(/limpiar = \(\) => \{ setPeriodoAntesDelDia\(null\); setDiaTocado\(null\); setFiltro\(\(f\) => \(\{ \.\.\.FILTRO_DE_ENTRADA, comparar: f\.comparar \}\)\) \}/.test(tablero),
     '«Ver todo» tiene que limpiarlo todo')
   assert.ok(/const FILTRO_DE_ENTRADA = \{ desde: null, hasta: null, comparar: 'anterior', tienda: null, vendedor: null, origen: null, pago: null, ciudad: null \}/.test(tablero))
 })
