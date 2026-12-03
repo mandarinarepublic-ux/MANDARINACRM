@@ -8,7 +8,7 @@ import { NotifContainer, useNotifs } from '@/components/NotifToast'
 import ConnectionBanner from '@/components/ConnectionBanner'
 import ToastHost from '@/components/ToastHost'
 // Qué opciones ve cada quien, sus grupos y el buscador: lib/menu.js (con tests).
-import { getNavItems, agruparMenu, buscarEnMenu, pareceBusquedaDePedido, MAX_PEDIDOS_MENU } from '@/lib/menu'
+import { getNavItems, agruparMenu, buscarEnMenu, pareceBusquedaDePedido, pedidosParaMenu, MAX_PEDIDOS_MENU } from '@/lib/menu'
 // Permisos al día desde la base y aviso de versión nueva: lib/sesionCliente.js.
 import { refrescarUsuario, hayVersionNueva } from '@/lib/sesionCliente'
 
@@ -248,7 +248,7 @@ function DashboardChrome({ children }) {
         const j = await r.json().catch(() => ({}))
         if (!vivo) return
         if (!r.ok) throw new Error(j.error || `Error ${r.status}`)
-        setPedidosMenu({ texto: t, buscando: false, lista: (j.resultados || []).slice(0, MAX_PEDIDOS_MENU), error: '' })
+        setPedidosMenu({ texto: t, buscando: false, lista: pedidosParaMenu(j.resultados, t).slice(0, MAX_PEDIDOS_MENU), error: '' })
       } catch (e) {
         if (vivo) setPedidosMenu({ texto: t, buscando: false, lista: [], error: e.message })
       }

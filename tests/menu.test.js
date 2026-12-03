@@ -78,3 +78,25 @@ test('Biblioteca de diseños la ven todos los roles, en el grupo Taller', () => 
   // Un DISEÑO con áreas (el rol es lo que manda; las áreas no la esconden).
   assert.ok(labels(getNavItems({ rol: 'DISEÑO', areas: ['BORDADO'], accesos: [] })).includes('Biblioteca'))
 })
+
+// 2-dic-2026: «6949» abría 3 pedidos. Dos guías llevan «6949» en el medio
+// (903769490 5 / 903769491 4) y la consulta de guías las sumaba. Si el número
+// coincide EXACTO con un pedido, el menú muestra solo ese.
+test('pedidosParaMenu: el pedido exacto gana a las guías que solo contienen el número', async () => {
+  const { pedidosParaMenu } = await import('../lib/menu.js')
+  const res = [
+    { pedido_id: 'MAN-AND-6746', razones: ['🚚 número de guía'] },
+    { pedido_id: 'MAN-AND-6949', razones: ['🧾 pedido'] },
+    { pedido_id: 'MAN-AND-6754', razones: ['🚚 número de guía'] },
+  ]
+  assert.deepEqual(pedidosParaMenu(res, '6949').map(p => p.pedido_id), ['MAN-AND-6949'])
+  assert.deepEqual(pedidosParaMenu(res, ' man-and-6949 ').map(p => p.pedido_id), ['MAN-AND-6949'])
+  assert.deepEqual(pedidosParaMenu(res, 'and-6949').map(p => p.pedido_id), ['MAN-AND-6949'])
+  // El mismo número en dos tiendas: salen los dos, son exactos.
+  const dos = [...res, { pedido_id: 'IND-XAV-6949', razones: ['🧾 pedido'] }]
+  assert.deepEqual(pedidosParaMenu(dos, '6949').map(p => p.pedido_id), ['MAN-AND-6949', 'IND-XAV-6949'])
+  // Sin coincidencia exacta (una guía o un celular): todo, como antes.
+  const guias = res.filter(p => p.pedido_id !== 'MAN-AND-6949')
+  assert.equal(pedidosParaMenu(guias, '90376949').length, 2)
+  assert.deepEqual(pedidosParaMenu(undefined, '6949'), [])
+})
