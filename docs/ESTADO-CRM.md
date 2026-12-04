@@ -579,6 +579,13 @@ Spec `docs/superpowers/specs/2026-12-01-biblioteca-disenos-design.md`, plan
   `/api/disenos/archivo/<id>` (antes se perdía: 0 de 4.323 prendas lo tenían).
 - **Pantalla `/dashboard/biblioteca`:** busca desde 3 letras; ficha con archivos y pedidos. Bajar desde la ficha
   sin prenda: solo ADMIN.
+- **Subir diseños desde la pantalla (4-dic-2026, `0acdca0c`):** botón «⬆️ Subir diseños» en la Biblioteca y
+  «➕ Agregar archivos» en la ficha, solo ADMIN y DISEÑO (`puedeSubirBiblioteca`). Uno, muchos o una carpeta
+  entera (máx. 2.000 archivos por tanda, 3 diseños en paralelo). Junta formatos con el mismo nombre en la misma
+  carpeta (`agruparArchivos` en `lib/biblioteca.js`). La foto sale en el navegador del PNG/JPG/SVG del grupo →
+  `muestras/<md5>.webp`; AI/PDF/PSD/bordados SIN imagen quedan con ícono (la foto de esos la saca
+  `REVISION-DISCOS\biblioteca\muestras.py`). Ruta `POST /api/disenos/biblioteca` (HEAD en R2 de cada archivo);
+  un md5 que ya estaba NO se mueve de diseño, se avisa. Lo subido no lleva etiquetas IA todavía.
 - **Probado en prod el 2-dic** con un pedido de prueba (`MAN-PRB-0001`, ya borrado): subir, repetido, USB,
   LISTO/deshacer, archivo del vendedor y búsqueda; 0 eventos de error. Quedaron 3 archivos de prueba de
   ~100 B en R2 (`pruebas/`, `disenos/5eb61ca8…pdf`, `disenos/41b59dea…pes`), inofensivos.
