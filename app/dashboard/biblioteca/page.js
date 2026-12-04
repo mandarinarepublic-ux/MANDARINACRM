@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { pesoLegible } from '@/lib/subirDiseno'
 import { iconoExt, esBusqueda, esDeEstaSemana, ESPERA_BUSQUEDA_MS, MIN_BUSQUEDA } from '@/lib/biblioteca'
+import { puedeSubirBiblioteca } from '@/lib/disenos'
+import SubirBiblioteca from '@/components/SubirBiblioteca'
 
 // Las colecciones de la biblioteca (crm.disenos.coleccion). 'pedidos' = subido desde un pedido.
 const COLECCIONES = [
@@ -27,6 +29,8 @@ export default function BibliotecaPage() {
   const [datos, setDatos] = useState({ disenos: [], limite: 0, hayMas: false })
   const [resumen, setResumen] = useState([])
   const [cargandoMas, setCargandoMas] = useState(false)
+  const [subiendo, setSubiendo] = useState(false)
+  const [aviso, setAviso] = useState('')
   const seq = useRef(0)
 
   useEffect(() => {
@@ -100,6 +104,10 @@ export default function BibliotecaPage() {
   const buscando = esBusqueda(texto)
   const filtrando = !!(coleccion || franquicia)
   const esAdmin = rol === 'ADMIN'
+  const puedeSubir = puedeSubirBiblioteca({ rol })
+  const nombresFranquicias = useMemo(
+    () => [...new Set(resumen.map((r) => r.franquicia).filter((f) => f && f !== 'Sin identificar'))].sort((a, b) => a.localeCompare(b)),
+    [resumen])
   const { nuevos, resto } = useMemo(() => {
     if (!esAdmin || buscando || filtrando) return { nuevos: [], resto: datos.disenos }
     return {
@@ -112,12 +120,31 @@ export default function BibliotecaPage() {
 
   return (
     <div className="max-w-5xl mx-auto p-3 sm:p-4 space-y-4">
-      <div>
-        <h1 className="text-xl font-display font-bold text-white">🎨 Biblioteca de diseños</h1>
-        <p className="text-sm text-gray-400">
-          Busca por nombre, personaje, franquicia, archivo o número de pedido{total > 0 ? ` · ${total.toLocaleString('es-EC')} diseños` : ''}.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-display font-bold text-white">🎨 Biblioteca de diseños</h1>
+          <p className="text-sm text-gray-400">
+            Busca por nombre, personaje, franquicia, archivo o número de pedido{total > 0 ? ` · ${total.toLocaleString('es-EC')} diseños` : ''}.
+          </p>
+        </div>
+        {puedeSubir && (
+          <button type="button" className="btn-primary min-h-[44px] px-4 whitespace-nowrap" onClick={() => { setAviso(''); setSubiendo(true) }}>
+            ⬆️ Subir diseños
+          </button>
+        )}
       </div>
+      {aviso && <div className="rounded-lg border border-emerald-600/50 bg-emerald-500/10 p-3 text-sm text-emerald-200" role="status">{aviso}</div>}
+      {subiendo && (
+        <SubirBiblioteca
+          franquicias={nombresFranquicias}
+          cerrar={() => setSubiendo(false)}
+          alTerminar={({ creados, errores }) => {
+            setAviso(`Se agregaron ${creados} ${creados === 1 ? 'diseño' : 'diseños'} a la biblioteca${errores ? ` · ${errores} con error (puedes reintentarlos)` : ''}.`)
+            setResumen([])
+            setIntento((n) => n + 1)
+          }}
+        />
+      )}
       <input
         className="input w-full min-h-[44px]"
         type="search"

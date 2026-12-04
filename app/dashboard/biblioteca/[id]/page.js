@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { pesoLegible } from '@/lib/subirDiseno'
 import { formatFechaCorta, parseFecha } from '@/lib/parseFecha'
 import { iconoExt, esBordado } from '@/lib/biblioteca'
+import { puedeSubirBiblioteca } from '@/lib/disenos'
+import SubirBiblioteca from '@/components/SubirBiblioteca'
 
 const fecha = (v) => formatFechaCorta(parseFecha(v))
 
@@ -15,15 +17,22 @@ export default function FichaDisenoPage() {
   const [estado, setEstado] = useState('cargando') // cargando | ok | noExiste | error
   const [ficha, setFicha] = useState(null)
   const [verFoto, setVerFoto] = useState(false) // visor a pantalla completa
+  const [rol, setRol] = useState('')
+  const [agregando, setAgregando] = useState(false)
+  const [recargar, setRecargar] = useState(0)
 
   useEffect(() => {
-    try { if (!localStorage.getItem('mp_user')) router.push('/') } catch { router.push('/') }
+    try {
+      const u = JSON.parse(localStorage.getItem('mp_user') || 'null')
+      if (!u) router.push('/')
+      else setRol(u.rol || '')
+    } catch { router.push('/') }
   }, [router])
 
   useEffect(() => {
-    setFicha(null)
+    if (recargar === 0) setFicha(null)
     if (!/^\d+$/.test(String(id))) { setEstado('noExiste'); return }
-    setEstado('cargando')
+    if (recargar === 0) setEstado('cargando')
     let vivo = true
     fetch(`/api/disenos/${id}`, { cache: 'no-store' })
       .then(async (r) => {
@@ -36,7 +45,7 @@ export default function FichaDisenoPage() {
       })
       .catch(() => vivo && setEstado('error'))
     return () => { vivo = false }
-  }, [id])
+  }, [id, recargar])
 
   const volver = <Link href="/dashboard/biblioteca" className="text-mandarina-400 text-sm hover:underline inline-block min-h-[40px] leading-[40px]">← Volver a la biblioteca</Link>
 
@@ -101,7 +110,15 @@ export default function FichaDisenoPage() {
       </div>
 
       <section className="card p-4">
-        <h2 className="text-sm font-semibold text-white mb-2">Archivos</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 className="text-sm font-semibold text-white">Archivos</h2>
+          {puedeSubirBiblioteca({ rol }) && (
+            <button type="button" className="btn-secondary min-h-[44px] px-4 text-sm" onClick={() => setAgregando(true)}>➕ Agregar archivos</button>
+          )}
+        </div>
+        {agregando && (
+          <SubirBiblioteca disenoId={ficha.id} cerrar={() => setAgregando(false)} alTerminar={() => setRecargar((n) => n + 1)} />
+        )}
         {ficha.archivos.length === 0 && <p className="text-sm text-gray-400">Este diseño no tiene archivos disponibles.</p>}
         <ul className="divide-y divide-gray-700">
           {[...ficha.archivos].sort(porTalla).map((a) => (
