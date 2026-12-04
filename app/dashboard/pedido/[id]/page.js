@@ -1120,7 +1120,7 @@ export default function PedidoDetailPage() {
             <div className="card overflow-hidden">
               <button onClick={()=>setShowConversacion(true)} className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-800/30 transition-colors">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-white">💬 Conversación de WhatsApp</span>
+                  <span className="text-sm font-semibold text-white">💬 Conversación (WhatsApp · Instagram)</span>
                 </div>
                 <span className="text-gray-500">›</span>
               </button>
@@ -1394,6 +1394,7 @@ export default function PedidoDetailPage() {
       {showConversacion && (
         <ConversacionPanel
           celular={cliente?.CELULAR}
+          pedidoId={pedido?.PEDIDO_ID || params.id}
           nombreCliente={cliente?.NOMBRE}
           onClose={()=>setShowConversacion(false)}
         />

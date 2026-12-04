@@ -1,6 +1,7 @@
 'use client'
-// Panel de solo lectura con la conversación de WhatsApp del cliente (MANDI e IND),
-// leída de Supabase (schema inbox). Drawer lateral en desktop, pantalla completa en
+// Panel de solo lectura con la conversación del cliente: WhatsApp (MANDI e IND) y
+// los DMs de Instagram/Facebook atados a su celular o al pedido (4-dic-2026),
+// leídos de Supabase (schema inbox). Drawer lateral en desktop, pantalla completa en
 // mobile. Las fotos se muestran directo desde media_url (bucket inbox-media), sin Meta.
 import { useState, useEffect, useId } from 'react'
 import { useDialogo } from '@/lib/useDialogo'
@@ -61,10 +62,14 @@ function Burbuja({ m }) {
   )
 }
 
-export default function ConversacionPanel({ celular, nombreCliente, onClose }) {
+const CANALES = ['MANDI', 'IND', 'IG', 'FB']
+const ETIQUETA = { MANDI: 'WhatsApp MANDI', IND: 'WhatsApp IND', IG: 'Instagram', FB: 'Facebook' }
+const VACIA = { MANDI: [], IND: [], IG: [], FB: [] }
+
+export default function ConversacionPanel({ celular, pedidoId, nombreCliente, onClose }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [conv, setConv] = useState({ MANDI: [], IND: [] })
+  const [conv, setConv] = useState(VACIA)
   const [tab, setTab] = useState('MANDI')
   // Es un diálogo a pantalla completa: Escape lo cierra y el foco entra al ✕.
   const cajaRef = useDialogo(true, onClose)
@@ -73,23 +78,23 @@ export default function ConversacionPanel({ celular, nombreCliente, onClose }) {
   useEffect(() => {
     let cancel = false
     setLoading(true); setError('')
-    fetch(`/api/conversacion?celular=${encodeURIComponent(celular || '')}`)
+    fetch(`/api/conversacion?celular=${encodeURIComponent(celular || '')}&pedido=${encodeURIComponent(pedidoId || '')}`)
       .then((r) => r.json())
       .then((d) => {
         if (cancel) return
         if (d.error) { setError(d.error); return }
-        const c = { MANDI: d.MANDI || [], IND: d.IND || [] }
+        const c = Object.fromEntries(CANALES.map((k) => [k, d[k] || []]))
         setConv(c)
-        setTab(c.MANDI.length ? 'MANDI' : (c.IND.length ? 'IND' : 'MANDI'))
+        setTab(CANALES.find((k) => c[k].length) || 'MANDI')
       })
       .catch((e) => { if (!cancel) setError(e.message) })
       .finally(() => { if (!cancel) setLoading(false) })
     return () => { cancel = true }
-  }, [celular])
+  }, [celular, pedidoId])
 
-  const ambos = conv.MANDI.length > 0 && conv.IND.length > 0
+  const conMensajes = CANALES.filter((k) => conv[k].length > 0)
   const msgs = conv[tab] || []
-  const vacio = !loading && !error && conv.MANDI.length === 0 && conv.IND.length === 0
+  const vacio = !loading && !error && conMensajes.length === 0
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/70"
@@ -108,13 +113,13 @@ export default function ConversacionPanel({ celular, nombreCliente, onClose }) {
           </div>
         </div>
 
-        {/* Pestañas (solo si hay en ambas cuentas) */}
-        {ambos && (
+        {/* Pestañas (solo si hay en más de un canal) */}
+        {conMensajes.length > 1 && (
           <div className="flex border-b border-gray-800">
-            {['MANDI', 'IND'].map((c) => (
+            {conMensajes.map((c) => (
               <button key={c} type="button" onClick={() => setTab(c)} aria-pressed={tab === c}
                 className={`flex-1 py-2 min-h-[44px] text-xs font-semibold ${tab === c ? 'text-green-400 border-b-2 border-green-400' : 'text-gray-500'}`}>
-                {c} ({conv[c].length})
+                {ETIQUETA[c]} ({conv[c].length})
               </button>
             ))}
           </div>
@@ -124,7 +129,7 @@ export default function ConversacionPanel({ celular, nombreCliente, onClose }) {
         <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3">
           {loading && <div className="text-center text-gray-500 text-sm py-8">Cargando conversación…</div>}
           {error && <div className="text-center text-red-400 text-sm py-8">Error: {error}</div>}
-          {vacio && <div className="text-center text-gray-500 text-sm py-10">Este cliente no tiene conversación de WhatsApp registrada.</div>}
+          {vacio && <div className="text-center text-gray-500 text-sm py-10">Este cliente no tiene conversación registrada (ni WhatsApp ni Instagram/Facebook atado en el inbox).</div>}
           {!loading && !error && msgs.map((m, i) => {
             const prev = msgs[i - 1]
             const showDay = !prev || diaCorto(prev.timestamp) !== diaCorto(m.timestamp)
