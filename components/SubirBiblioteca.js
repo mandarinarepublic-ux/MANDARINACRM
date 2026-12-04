@@ -146,8 +146,8 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
           const foto = await fotoDeImagen(f)
           if (foto) {
             try {
-              const { url } = await postJson('/api/disenos/biblioteca/muestra', { md5 })
-              await subirBlob(url, foto)
+              const m = await postJson('/api/disenos/biblioteca/muestra', { md5 })
+              if (!m.existe) await subirBlob(m.url, foto)
               muestraMd5 = md5
             } catch { /* sin foto no se cae la subida */ }
           }

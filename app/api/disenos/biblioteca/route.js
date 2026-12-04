@@ -64,7 +64,8 @@ export async function POST(req) {
 
     // 3) La foto de muestra (la subió el navegador a muestras/<md5>.webp).
     let muestraUrl = null
-    if (d.muestraMd5) {
+    // Solo la foto de una imagen que viene EN este mismo envío (no la de otro diseño).
+    if (d.muestraMd5 && d.archivos.some((a) => a.md5 === d.muestraMd5)) {
       const cab = await cabecera(`muestras/${d.muestraMd5}.webp`)
       if (cab.existe && cab.bytes > 0) muestraUrl = `/api/disenos/muestra/${d.muestraMd5}`
     }
