@@ -72,10 +72,15 @@ const CHIP_D = {
   busqueda:   (v) => `🔍 ${v}`,
   fechaDesde: (v) => `Desde ${v}`,
   fechaHasta: (v) => `Hasta ${v}`,
+  tienda:     (v) => `${ICONO_TIENDA[v] || ''} ${v}`,
 }
 
+// Las tres tiendas que despachan (crm.pedidos.tienda_id). 4-dic-2026.
+const TIENDAS_D = ['MANDARINA', 'INDSTORE', 'YAW']
+const ICONO_TIENDA = { MANDARINA: '🍊', INDSTORE: '🏪', YAW: '🟣' }
+
 const POR_DEFECTO_D = {
-  busqueda: '', fechaDesde: '', fechaHasta: '',
+  busqueda: '', fechaDesde: '', fechaHasta: '', tienda: '',
   visibles: 20, scroll: 0, expandidos: [], panelAbierto: false,
 }
 
@@ -99,10 +104,11 @@ export default function DespachosPage() {
           quitarFiltro, chipsDe } =
     useEstadoPantalla('despacho', POR_DEFECTO_D,
       { alFiltrar: { visibles: PAGE_SIZE_D, scroll: 0 }, noSonFiltro: ['visibles', 'scroll', 'expandidos', 'panelAbierto'] })
-  const { busqueda, fechaDesde, fechaHasta, visibles } = valores
+  const { busqueda, fechaDesde, fechaHasta, tienda, visibles } = valores
   const setBusqueda   = (v) => setFiltro('busqueda', v)
   const setFechaDesde = (v) => setFiltro('fechaDesde', v)
   const setFechaHasta = (v) => setFiltro('fechaHasta', v)
+  const setTienda     = (v) => setFiltro('tienda', v)
   const setVisibles   = (v) => set('visibles', v)
   // Set adentro, lista afuera: un Set no sobrevive a JSON.stringify.
   const expandedPedidos = useMemo(() => new Set(valores.expandidos), [valores.expandidos])
@@ -155,11 +161,16 @@ export default function DespachosPage() {
   const hayFecha = fechaDesde || fechaHasta
 
   const filtered = pedidos.filter(p => {
+    if (tienda && p.TIENDA_ID !== tienda) return false
     if (busqueda && !coincideBusqueda(p, busqueda)) return false
     if (fechaDesde) { const f = parseFecha(p.FECHA_PEDIDO), d = inicioDiaEcuador(fechaDesde); if (!f || (d && f < d)) return false }
     if (fechaHasta) { const f = parseFecha(p.FECHA_PEDIDO), h = finDiaEcuador(fechaHasta); if (!f || (h && f > h)) return false }
     return true
   })
+
+  // Cuántos pedidos tiene cada tienda en la bandeja (sin el filtro de tienda).
+  const porTienda = {}
+  for (const p of pedidos) porTienda[p.TIENDA_ID] = (porTienda[p.TIENDA_ID] || 0) + 1
 
   const paginados = filtered.slice(0, visibles)
   const hayMas = filtered.length > visibles
@@ -298,6 +309,22 @@ export default function DespachosPage() {
                 value={fechaHasta} onChange={e => setFechaHasta(e.target.value)} />
             </div>
           </div>
+          <div className="flex flex-col gap-1 mt-2">
+            <span id="despacho-tienda" className="text-[11px] text-gray-400 uppercase tracking-wider px-1">Tienda</span>
+            <div role="group" aria-labelledby="despacho-tienda" className="grid grid-cols-4 gap-2">
+              {['', ...TIENDAS_D].map(t => {
+                const activo = tienda === t
+                return (
+                  <button key={t || 'todas'} type="button" aria-pressed={activo} onClick={() => setTienda(t)}
+                    className={`min-h-[44px] rounded-xl border px-2 py-2 text-xs font-semibold transition-colors outline-none focus:ring-2 focus:ring-mandarina-500/60
+                      ${activo ? 'border-mandarina-500 bg-mandarina-500/15 text-mandarina-400' : 'border-gray-700 bg-gray-800 text-gray-300 hover:border-gray-500'}`}>
+                    {t ? `${ICONO_TIENDA[t]} ${t}` : 'Todas'}
+                    <span className="block text-[11px] font-normal text-gray-400">{t ? (porTienda[t] || 0) : pedidos.length}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
       </BarraFiltros>
 
       <div ref={contenedorRef} className="flex-1 overflow-y-auto">
@@ -394,7 +421,7 @@ export default function DespachosPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
                           <span className="font-mono font-bold text-white">{p.PEDIDO_ID}</span>
-                          <span className="text-sm">{p.TIENDA_ID === 'MANDARINA' ? '🍊' : '🏪'}</span>
+                          <span className="text-sm">{ICONO_TIENDA[p.TIENDA_ID] || '🏪'}</span>
                           {/* El estado REAL, no "listo/completado": el chico de
                               despacho necesita distinguir lo que sigue en la
                               fábrica de lo que ya está para salir. */}
