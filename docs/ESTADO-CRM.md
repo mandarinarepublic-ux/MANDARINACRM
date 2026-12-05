@@ -1,4 +1,4 @@
-# ESTADO DEL CRM · al 20-oct-2026
+# ESTADO DEL CRM · al 5-dic-2026
 
 **Qué es esto:** el único documento que dice en qué punto está el CRM **hoy**.
 Los `HANDOFF-*.md` cuentan lo que pasó en una sesión y no se tocan más; este se
@@ -27,7 +27,7 @@ puedas comprobar contra el código o la base en 30 segundos** — y arregla el o
 | Dominio | `crm.apps.mandarinaec.com` (el viejo `mandarina-pro-sales.vercel.app` sigue vivo) |
 | Supabase | `piingkecjgoisnxccvaa` (mandarina-DATA), schema `crm`, `service_role` |
 | Backend | `DATA_BACKEND=supabase` · Sheets **apagado** desde el 19-ago |
-| Pruebas | `npm test` → **891, todas pasan** (medido 20-oct, tras el pedido web sin pagar) |
+| Pruebas | `npm test` → **1.344, todas pasan** (medido 4-dic-2026) |
 
 ---
 
@@ -609,7 +609,45 @@ y desde ahora `createItem` (`lib/db/detalle.js`, único punto donde nace una pre
 
 - **Causa:** al crear, el `finally` de `crearPedido` reactivaba el botón mientras cargaba la ficha; el vendedor volvía a apretar. Sin freno en el servidor. Casos: MAN-JAC-6838…6841 (4 en 54 s), 6583/6584, 6771/6772 (mismo comprobante). Cancelados con respaldo en `crm.respaldo_duplicados_20261204`; sus pagos quedaron `RECHAZADO` con nota DUPLICADO.
 - **Arreglo:** `crm.pedidos.clave_envio` (índice único parcial). El formulario manda un UUID por formulario; `POST /api/pedidos` devuelve el pedido existente (`repetido: true`) sin crear ítems, pagos, Telegram ni Purchase. Candado `enviandoRef` + el botón queda en «Guardando…» hasta navegar. `esNumeroOcupado` ignora la clave repetida. Pruebas: `tests/pedido-no-duplicado.test.js`.
-- **Pendiente:** IND-XAV-6731 / 6934 (Jericoh, $198,50 cargado 2 veces con 15 días) — decidir cuál queda (6731 va más avanzado; el pago Payphone real está en 6934).
+- **Verificado en prod (5-dic):** `MAN-JAC-7147` y `7148` (Jackeline, 4-dic 23:18 y 23:38) ya nacieron con `clave_envio`.
+  ⚠️ Los pedidos de IND-XAV de esa noche (20:59–22:00) salieron **sin** clave: o fueron antes del deploy o la pestaña
+  tenía el código viejo cargado. **Una pestaña abierta sigue con el código viejo hasta que se recarga.**
+  Los que crea la API (agentes, `ronda-inbox`, tienda web) no mandan clave: es opcional y siguen igual que antes.
+- **Barrido de lo pendiente (5-dic, 471 abiertos):** sin más duplicados entre pedidos; prendas repetidas dentro de un
+  pedido solo en `IND-XAV-7072` y `IND-YAW-7045`, y cuadran con el monto (son legítimas); pagos repetidos en
+  `MAN-AND-6747`, `MAN-AND-6947`, `IND-XAV-7061`, con comprobantes distintos o abono + saldo (legítimos); ningún comprobante
+  en dos pedidos. 5 pedidos tienen `monto_abonado` sin filas en `crm.pagos` (`IND-XAV-6636`, `6684`, `6731`, `6808`,
+  `MAN-JAC-6994`): es un hueco de datos, no un duplicado.
+- **Pendiente:** IND-XAV-6731 / 6934 (Jericoh, $198,50 cargado 2 veces con 15 días). Recomendado: dejar 6731 (más
+  avanzado), pasarle el pago Payphone real de 6934 y cancelar 6934. **Espera a Rodrigo.**
+
+---
+
+## Despacho: filtro por TIENDA (4-dic-2026)
+
+En ⚙ Filtros: Todas · 🍊 MANDARINA · 🏪 INDSTORE · 🟣 YAW, con conteos (`app/dashboard/despacho/page.js`,
+`tienda` en `POR_DEFECTO_D` → sale como chip y se guarda como los otros filtros). YAW tiene su propio ícono en la
+tarjeta. Commit `93bfee56`.
+
+---
+
+## Diseños: descarga SOLO desde la computadora (4-dic-2026)
+
+`/api/disenos/archivo/[id]` responde 403 con una página legible si la petición es de un celular o tablet
+(`lib/dispositivo.js`: `sec-ch-ua-mobile` o user-agent). La biblioteca y el bloque de Producción
+(`BloqueDiseno.js`) cambian el botón por «📵 Solo desde la computadora» (`lib/useEsCelular.js`; el iPad que dice
+«Macintosh» se detecta por la pantalla táctil). Aplica a **Producción también**, porque es la misma ruta.
+⚠️ Es una barrera, no una caja fuerte: «versión de escritorio» en el navegador del celular la salta.
+No se probó con un celular real (hace falta sesión). Commit `3b4c5400`.
+
+---
+
+## Reporte de pendientes de Sublimación (4-dic-2026, a mano)
+
+PDF «Pedido de X» por diseño, con tallas y número de pedido en cada talla, para imprimir y confeccionar en masa
+(`Desktop\Pendientes-Sublimacion-4dic.pdf`). Se armó con SQL por el MCP (la service key de `.env.local` viene
+vacía) + un script en el scratchpad + Chrome `--print-to-pdf`, con las fotos en JPEG de 260 px incrustadas
+(si no, pesa 58 MB). **No es una pantalla del CRM.** Si lo piden seguido, conviene volverlo una.
 
 ## Pendientes vivos
 
@@ -634,6 +672,10 @@ y desde ahora `createItem` (`lib/db/detalle.js`, único punto donde nace una pre
 | 17 | **El aviso de pedido web sin pagar no ha visto un pedido real** (20-oct) | Al primero: `select * from crm.shopify_sin_pagar order by creado_en desc limit 3` → `aviso_inbox='ok'` y el chat en Pendientes con el recuadro ámbar |
 | 18 | **dLocal en efectivo** nace sin pagar y se confirma SOLO días después: con la regla nueva NO entra solo | Depende de que el vendedor vea el Telegram «marcado PAGADO». Si se pierden ventas, reabrir la regla para esa pasarela |
 | 19 | #1190 (18-oct, dLocal efectivo) es anterior al cambio: sin marca ni aviso | Rodrigo lo dejó así; si se paga, entra solo como antes |
+| 20 | **Jericoh IND-XAV-6731 / 6934 duplicado** (5-dic) | Rodrigo decide; recomendado dejar 6731 + mover el pago de 6934 + cancelar 6934 |
+| 21 | Bloqueo de descargas en celular sin probar con un celular real | Abrir un diseño desde el celular con sesión: debe salir 📵 y no el botón |
+| 22 | El taller pudo empezar prendas de los duplicados cancelados (6584, 6772, 6839-6841) | Avisar: ya estaban impresos |
+| 23 | 5 pedidos con `monto_abonado` sin filas en `crm.pagos` | `IND-XAV-6636/6684/6731/6808`, `MAN-JAC-6994`. Hueco de datos; mirar si el Reporte de pagos los pierde |
 
 ---
 
