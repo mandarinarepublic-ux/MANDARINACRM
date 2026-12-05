@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react'
 import ZonaSubida from './ZonaSubida'
 import { bloquesDePedido, bloquesVisibles, prendasQueCubre, puedeFijarDiseno } from '../../lib/disenos.js'
 import { pesoLegible } from '../../lib/subirDiseno.js'
+import { useEsCelular } from '../../lib/useEsCelular.js'
 
 const EVENTO = 'disenos:actualizado'
 
@@ -24,6 +25,7 @@ export default function BloqueDiseno({ item, itemsDelPedido = [], user }) {
   const [confirmando, setConfirmando] = useState(null) // clave del bloque
   const [marcando, setMarcando] = useState(false)
   const [error, setError] = useState('')
+  const celular = useEsCelular()
 
   const vinculos = useMemo(() => {
     const mapa = new Map()
@@ -122,10 +124,12 @@ export default function BloqueDiseno({ item, itemsDelPedido = [], user }) {
             {b.estado === 'listo' && (
               <>
                 <div className="flex flex-wrap gap-2">
+                  {celular ? <span className="text-xs text-gray-300">📵 Descarga solo desde la computadora</span> : <>
                   <a href={urlDescarga(b.archivoId, item.ITEM_ID, false)} className={BTN}>⬇️ Descargar</a>
                   {b.area === 'BORDADO' && (
                     <a href={urlDescarga(b.archivoId, item.ITEM_ID, true)} className={BTN}>💾 Descargar para USB</a>
                   )}
+                  </>}
                 </div>
                 {!puedeFijar ? null : confirmando === b.clave ? (
                   <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-200">
@@ -147,7 +151,8 @@ export default function BloqueDiseno({ item, itemsDelPedido = [], user }) {
             {b.estado === 'cambios' && (
               <>
                 <div className="flex flex-wrap gap-2 mb-2">
-                  <a href={urlDescarga(b.archivoId, item.ITEM_ID, false)} className={BTN}>⬇️ Descargar base</a>
+                  {celular ? <span className="text-xs text-gray-300">📵 Descarga solo desde la computadora</span>
+                    : <a href={urlDescarga(b.archivoId, item.ITEM_ID, false)} className={BTN}>⬇️ Descargar base</a>}
                 </div>
                 {puedeFijar && <ZonaSubida
                   texto="Subir el archivo con los cambios"
