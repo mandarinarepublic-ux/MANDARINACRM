@@ -595,6 +595,16 @@ Spec `docs/superpowers/specs/2026-12-01-biblioteca-disenos-design.md`, plan
 
 ---
 
+## Ugly Sweater → SUBLIMACION solos (4-dic-2026)
+
+48 prendas de Ugly Sweater (26 pedidos) estaban en `PRODUCTO SIN DISEÑO` (los de la web lo traen fijo) o en
+`ESTAMPADO`, y Sublimación no las veía. Se pasaron a mano (respaldo `crm.respaldo_ugly_sin_diseno_20261204`)
+y desde ahora `createItem` (`lib/db/detalle.js`, único punto donde nace una prenda) llama a
+`areaAlCrear` (`lib/areaAutomatica.js`): nombre con «ugly» + área vacía / sin diseño / ESTAMPADO →
+`SUBLIMACION`. Solo al crear; BORDADO, combinaciones y cambios a mano posteriores se respetan.
+
+---
+
 ## Pendientes vivos
 
 | # | qué | cómo se cierra |
