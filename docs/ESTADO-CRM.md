@@ -605,6 +605,12 @@ y desde ahora `createItem` (`lib/db/detalle.js`, único punto donde nace una pre
 
 ---
 
+## Pedidos duplicados por re-clic: clave de envío (4-dic-2026)
+
+- **Causa:** al crear, el `finally` de `crearPedido` reactivaba el botón mientras cargaba la ficha; el vendedor volvía a apretar. Sin freno en el servidor. Casos: MAN-JAC-6838…6841 (4 en 54 s), 6583/6584, 6771/6772 (mismo comprobante). Cancelados con respaldo en `crm.respaldo_duplicados_20261204`; sus pagos quedaron `RECHAZADO` con nota DUPLICADO.
+- **Arreglo:** `crm.pedidos.clave_envio` (índice único parcial). El formulario manda un UUID por formulario; `POST /api/pedidos` devuelve el pedido existente (`repetido: true`) sin crear ítems, pagos, Telegram ni Purchase. Candado `enviandoRef` + el botón queda en «Guardando…» hasta navegar. `esNumeroOcupado` ignora la clave repetida. Pruebas: `tests/pedido-no-duplicado.test.js`.
+- **Pendiente:** IND-XAV-6731 / 6934 (Jericoh, $198,50 cargado 2 veces con 15 días) — decidir cuál queda (6731 va más avanzado; el pago Payphone real está en 6934).
+
 ## Pendientes vivos
 
 | # | qué | cómo se cierra |

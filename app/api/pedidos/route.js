@@ -3,8 +3,8 @@ import { generateItemId, subestadoInicial, logCambio } from '@/lib/pedidos'
 import { estadoInicialPedido } from '@/lib/estadoInicialPedido'
 import { DIAS_ENTREGA, resolverFechaEntrega } from '@/lib/plazoEntrega'
 import { uploadToCloudinary } from '@/lib/cloudinary'
-import { listPedidos, createPedido, generatePedidoId, siguienteNumeroPedido } from '@/lib/db/pedidos'
-import { crearPedidoConReintento } from '@/lib/reintento-pedido'
+import { listPedidos, createPedido, generatePedidoId, siguienteNumeroPedido, pedidoPorClaveEnvio } from '@/lib/db/pedidos'
+import { crearPedidoConReintento, esClaveRepetida, claveEnvioValida } from '@/lib/reintento-pedido'
 import { upsertClienteByCedula, findClienteByCedula, updateCliente } from '@/lib/db/clientes'
 import { decidirClienteWeb } from '@/lib/clienteTiendaWeb'
 import { createItem } from '@/lib/db/detalle'
@@ -77,6 +77,19 @@ export async function POST(req) {
       retenerTransferencia,
     } = body
 
+    // 🔁 El mismo formulario enviado dos veces NO crea dos pedidos (4-dic-2026).
+    // Pasó: el botón volvía a quedar activo mientras se abría la ficha y el
+    // vendedor apretaba otra vez (MAN-JAC-6838…6841: 4 pedidos en 54 s, con 4
+    // Purchase a Meta). Si la clave ya creó un pedido, se devuelve ESE, sin
+    // volver a crear ítems, pagos, avisos ni Purchase.
+    const claveEnvio = claveEnvioValida(body.claveEnvio)
+    const yaCreado = (p) => Response.json({
+      pedidoId: p.pedido_id,
+      montoTotal: Number(p.monto_total),
+      fechaEntregaPrometida: p.fecha_entrega_prometida,
+      repetido: true,
+    })
+
     // ☠️ QUIÉN VENDE Y EN QUÉ TIENDA NO LO DECIDE EL NAVEGADOR.
     //
     // Antes `vendedorId`, `vendedorNombre` y `vendedorCodigo` venían del cuerpo
@@ -91,6 +104,11 @@ export async function POST(req) {
     const usuario = await getUsuarioById(sesion.id)
     if (!usuario) return Response.json({ error: 'Sesion invalida, vuelve a entrar' }, { status: 401 })
     if (usuario.ACTIVO !== 'TRUE') return Response.json({ error: 'Usuario desactivado' }, { status: 403 })
+
+    if (claveEnvio) {
+      const previo = await pedidoPorClaveEnvio(claveEnvio)
+      if (previo) return yaCreado(previo)
+    }
 
     const vendedorId     = usuario.USUARIO_ID
     const vendedorNombre = usuario.NOMBRE
@@ -213,7 +231,9 @@ export async function POST(req) {
     // Ver la migración crm_2026_08_02_origen_trigger.
 
     // Fila del pedido (dual-write). Mismo orden de columnas que el append previo.
-    const creado = await crearPedidoConReintento(pedidoId, uniqueId, (pid, uid) => createPedido({
+    let creado
+    try {
+    creado = await crearPedidoConReintento(pedidoId, uniqueId, (pid, uid) => createPedido({
       pedidoId: pid,
       uniqueId: uid,
       tiendaId,
@@ -237,7 +257,16 @@ export async function POST(req) {
       ciudadPedido: String(ciudadPedido || cliente.ciudad || '').trim(),
       latitud: latitud || null,
       longitud: longitud || null,
+      claveEnvio,
     }), siguienteNumeroPedido)
+    } catch (e) {
+      // Dos envíos en el mismo instante: el otro ganó. Se responde el suyo.
+      if (claveEnvio && esClaveRepetida(e)) {
+        const previo = await pedidoPorClaveEnvio(claveEnvio)
+        if (previo) return yaCreado(previo)
+      }
+      throw e
+    }
     // Si hubo choque, el pedido quedó con OTRO número: todo lo que viene después
     // (items, pagos, bitácora, factura, CAPI) tiene que usar el bueno.
     pedidoId = creado.pedidoId

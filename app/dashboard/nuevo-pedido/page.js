@@ -174,6 +174,17 @@ function NuevoPedidoContenido() {
   const [listoParaGuardar, setListoParaGuardar] = useState(false)
   const [avisoComprobante, setAvisoComprobante] = useState(false)
   const creadoRef = useRef(false)
+  // 🔁 Una clave por formulario (4-dic-2026): si el pedido llega dos veces al
+  // servidor, la base devuelve el primero en vez de crear otro.
+  const claveEnvioRef = useRef(null)
+  if (claveEnvioRef.current === null) {
+    claveEnvioRef.current = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`
+  }
+  // Candado síncrono: `loading` es estado de React y tarda un render en llegar
+  // al botón; dos toques seguidos pasaban los dos.
+  const enviandoRef = useRef(false)
 
   // 📌 Fotos del chat (lib/fotoDesdeInbox.js): PAGO → comprobante, PRODUCTO →
   // foto de pecho de un personalizado. `fotoFrente` = { url, n } hasta que el
@@ -717,6 +728,9 @@ function NuevoPedidoContenido() {
   }
 
   async function crearPedido() {
+    // Ya se está creando, o ya se creó: nunca un segundo pedido desde este formulario.
+    if (enviandoRef.current || creadoRef.current) return
+    enviandoRef.current = true
     setLoading(true); setError('')
 
     // Una sola fuente para la dirección: la misma que se muestra en el preview y
@@ -725,7 +739,10 @@ function NuevoPedidoContenido() {
     const clienteDireccion = usarMapa ? direccionTexto : direccionSinCiudad(cliente.direccion)
 
     // Para YAW no actualizamos el cliente (es un cliente compartido de tienda)
+    // Si esto falla (sin internet), se suelta el candado: si no, el botón quedaría
+    // en «Guardando…» para siempre.
     if (clienteId && !isYAW) {
+      try {
       await fetch(`/api/clientes/${clienteId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -738,6 +755,12 @@ function NuevoPedidoContenido() {
           DIRECCION: clienteDireccion,
         }),
       })
+      } catch (e) {
+        enviandoRef.current = false
+        setError('No hay conexión. Revisa el internet y vuelve a intentar.')
+        setLoading(false)
+        return
+      }
     }
 
     try {
@@ -759,6 +782,7 @@ function NuevoPedidoContenido() {
           direccionTexto: direccionFinal,
           ciudadPedido: (cliente.ciudad || '').trim(),
           latitud, longitud,
+          claveEnvio: claveEnvioRef.current,
         }),
       })
       const data = await res.json()
@@ -770,8 +794,12 @@ function NuevoPedidoContenido() {
       creadoRef.current = true
       borrarBorrador()
 
+      // Repetido = el servidor devolvió el pedido que este formulario YA creó:
+      // stock y factura ya se hicieron la primera vez. Solo se navega.
+      const repetido = data.repetido === true
+
       // Descontar stock de sucursal si hay items de sucursal
-      const itemsSucursal = items.filter(i => i.tipo === 'SUCURSAL' && i.sucursalId)
+      const itemsSucursal = repetido ? [] : items.filter(i => i.tipo === 'SUCURSAL' && i.sucursalId)
       for (const item of itemsSucursal) {
         try {
           await fetch('/api/sucursal', {
@@ -788,7 +816,7 @@ function NuevoPedidoContenido() {
         }
       }
 
-      if (emitirFactura) {
+      if (emitirFactura && !repetido) {
         dispararFactura(data.pedidoId, { ...cliente, cedula: String(cliente.cedula), celular: String(cliente.celular), tipoCodigo: tipoIdMeta(tipoId).codigo }, montoTotal)
       }
       // El inbox necesita el número para dejar su nota y marcar la venta. Se
@@ -817,10 +845,15 @@ function NuevoPedidoContenido() {
       }
       // Se conserva el embed al navegar: si no, el pedido recién creado
       // aparecería con el menú entero dentro del panel del inbox.
+      // ☠️ El botón se queda en «Guardando…» hasta que la ficha nueva reemplace
+      // esta pantalla. Antes un `finally` lo reactivaba en el acto y, mientras
+      // cargaba la ficha, el formulario lleno invitaba a apretar otra vez.
       router.push(`/dashboard/pedido/${data.pedidoId}?nuevo=1${esEmbed ? '&embed=1' : ''}`)
     } catch (e) {
+      // Falló de verdad: se puede reintentar, y con la MISMA clave, así que si
+      // el pedido sí alcanzó a crearse el servidor devuelve ese.
+      enviandoRef.current = false
       setError(e.message)
-    } finally {
       setLoading(false)
     }
   }
