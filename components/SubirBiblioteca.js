@@ -197,6 +197,9 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
     alTerminar?.({
       creados: resultados.filter((r) => r.nuevo).length,
       errores: resultados.filter((r) => !r.ok).length,
+      // Archivos idénticos (mismo md5) que ya estaban: no se duplican, pero hay que decirlo
+      // o el «0 diseños» parece una falla.
+      yaEstaban: resultados.reduce((s, r) => s + (r.yaEstaban?.length || 0), 0),
     })
   }
 

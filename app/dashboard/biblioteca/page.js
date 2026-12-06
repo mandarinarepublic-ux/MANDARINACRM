@@ -24,6 +24,7 @@ export default function BibliotecaPage() {
   const [texto, setTexto] = useState('')
   const [coleccion, setColeccion] = useState('')
   const [franquicia, setFranquicia] = useState('')
+  const [orden, setOrden] = useState('reciente') // reciente | antiguo (por fecha de carga)
   const [intento, setIntento] = useState(0)
   const [estado, setEstado] = useState('cargando') // cargando | ok | error
   const [datos, setDatos] = useState({ disenos: [], limite: 0, hayMas: false })
@@ -46,6 +47,7 @@ export default function BibliotecaPage() {
     if (esBusqueda(texto)) p.set('q', texto.trim())
     if (coleccion) p.set('coleccion', coleccion)
     if (franquicia) p.set('franquicia', franquicia)
+    if (orden === 'antiguo') p.set('orden', 'antiguo')
     if (desde) p.set('desde', String(desde))
     if (conResumen) p.set('resumen', '1')
     return `/api/disenos?${p}`
@@ -72,7 +74,7 @@ export default function BibliotecaPage() {
     }, ESPERA_BUSQUEDA_MS)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [texto, coleccion, franquicia, rol, intento])
+  }, [texto, coleccion, franquicia, orden, rol, intento])
 
   async function verMas() {
     const mia = seq.current
@@ -109,12 +111,12 @@ export default function BibliotecaPage() {
     () => [...new Set(resumen.map((r) => r.franquicia).filter((f) => f && f !== 'Sin identificar'))].sort((a, b) => a.localeCompare(b)),
     [resumen])
   const { nuevos, resto } = useMemo(() => {
-    if (!esAdmin || buscando || filtrando) return { nuevos: [], resto: datos.disenos }
+    if (!esAdmin || buscando || filtrando || orden === 'antiguo') return { nuevos: [], resto: datos.disenos }
     return {
       nuevos: datos.disenos.filter((d) => esDeEstaSemana(d.creado_en)),
       resto: datos.disenos.filter((d) => !esDeEstaSemana(d.creado_en)),
     }
-  }, [datos, esAdmin, buscando, filtrando])
+  }, [datos, esAdmin, buscando, filtrando, orden])
 
   if (rol === null) return <div className="p-4 text-sm text-gray-400">Cargando…</div>
 
@@ -138,8 +140,11 @@ export default function BibliotecaPage() {
         <SubirBiblioteca
           franquicias={nombresFranquicias}
           cerrar={() => setSubiendo(false)}
-          alTerminar={({ creados, errores }) => {
-            setAviso(`Se agregaron ${creados} ${creados === 1 ? 'diseño' : 'diseños'} a la biblioteca${errores ? ` · ${errores} con error (puedes reintentarlos)` : ''}.`)
+          alTerminar={({ creados, errores, yaEstaban = 0 }) => {
+            const repetidos = yaEstaban
+              ? ` · ${yaEstaban === 1 ? '1 archivo ya estaba' : `${yaEstaban} archivos ya estaban`} en la biblioteca (no se duplican; búscalo por su nombre)`
+              : ''
+            setAviso(`Se agregaron ${creados} ${creados === 1 ? 'diseño' : 'diseños'} a la biblioteca${repetidos}${errores ? ` · ${errores} con error (puedes reintentarlos)` : ''}.`)
             setResumen([])
             setIntento((n) => n + 1)
           }}
@@ -167,6 +172,16 @@ export default function BibliotecaPage() {
             {c.id && porColeccion[c.id] ? <span className="ml-1 opacity-75">{porColeccion[c.id].toLocaleString('es-EC')}</span> : null}
           </button>
         ))}
+      </div>
+
+      <div className="flex items-center justify-end">
+        <button type="button"
+          onClick={() => setOrden((o) => (o === 'reciente' ? 'antiguo' : 'reciente'))}
+          className="btn-secondary min-h-[40px] px-3 text-sm whitespace-nowrap"
+          aria-label={`Orden: ${orden === 'reciente' ? 'más recientes primero' : 'más antiguos primero'}. Toca para invertir`}
+          title="Cambiar el orden por fecha de carga">
+          {orden === 'reciente' ? '⬇️ Más recientes primero' : '⬆️ Más antiguos primero'}
+        </button>
       </div>
 
       {franquicias.length > 1 && (
