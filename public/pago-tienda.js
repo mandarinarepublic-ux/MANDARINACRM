@@ -110,8 +110,30 @@
   //     MISMO event_id que manda el CAPI (lib/metaCapi.js) → Meta deduplica.
   // Si gtag/fbq no existen o fallan, no pasa nada: medir nunca rompe el pago.
   var compra = null // { valor, items, metodo, total }
+  // ☠️ (6-dic) Un gtag('event') SIN send_to le llegaba a Google Ads y Merchant
+  // Center pero NO a GA4: el G-… lo carga la app de Google de Shopify y solo toma
+  // lo que va dirigido a él. Por eso se manda a cada G-/AW- configurado en la página
+  // (así sirve igual en IND, que tiene otros ids). Probado en vivo con el Network.
+  function destinosGoogle() {
+    var ids = []
+    try {
+      var dl = window.dataLayer || []
+      for (var i = 0; i < dl.length; i++) {
+        var e = dl[i]
+        if (e && e[0] === 'config' && /^(G|AW)-/.test(String(e[1])) && ids.indexOf(e[1]) < 0) ids.push(e[1])
+      }
+    } catch (e) {}
+    return ids
+  }
   function medirGA(evento, datos) {
-    try { if (typeof window.gtag === 'function') window.gtag('event', evento, datos) } catch (e) {}
+    try {
+      if (typeof window.gtag !== 'function') return
+      var ids = destinosGoogle()
+      var d = {}
+      for (var k in datos) d[k] = datos[k]
+      if (ids.length) d.send_to = ids
+      window.gtag('event', evento, d)
+    } catch (e) {}
   }
   function medirMeta(evento, datos, eventID) {
     try {
