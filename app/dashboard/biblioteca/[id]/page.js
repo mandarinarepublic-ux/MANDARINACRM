@@ -150,10 +150,11 @@ export default function FichaDisenoPage() {
         <h2 className="text-sm font-semibold text-white mb-2">Dónde se usó</h2>
         {ficha.prendas.length === 0 && <p className="text-sm text-gray-400">Todavía no se ha usado en ninguna prenda.</p>}
         <ul className="divide-y divide-gray-700">
-          {ficha.prendas.map((p) => (
-            <li key={`${p.item_id}-${p.area}`} className="py-2 flex flex-wrap items-center gap-2 text-sm">
+          {usosPorPedido(ficha.prendas).map((p) => (
+            <li key={`${p.pedido_id || p.item_id}-${p.area}-${p.archivo_id}`} className="py-2 flex flex-wrap items-center gap-2 text-sm">
               <Link href={`/dashboard/historial?q=${encodeURIComponent(p.pedido_id || '')}`} className="text-mandarina-400 hover:underline min-h-[40px] inline-flex items-center">{p.pedido_id || p.item_id}</Link>
               <span className="text-gray-300">{p.area}</span>
+              {p.n > 1 && <span className="text-xs text-gray-200 bg-gray-700 rounded px-1.5 py-0.5">{p.n} prendas</span>}
               <span className="text-xs text-gray-400">v{archivoDe.get(p.archivo_id)?.version ?? '?'}{p.lleva_cambios ? ' · lleva cambios' : ''} · {fecha(p.fijado_en)}</span>
             </li>
           ))}
@@ -208,6 +209,23 @@ export default function FichaDisenoPage() {
       )}
     </div>
   )
+}
+
+// «Dónde se usó»: una fila por pedido + área + versión, no una por prenda (un pedido de
+// 6 buzos con el mismo diseño se veía 6 veces igual y parecía repetido).
+function usosPorPedido(prendas) {
+  const grupos = new Map()
+  for (const p of prendas) {
+    const k = `${p.pedido_id || p.item_id}|${p.area}|${p.archivo_id}`
+    const g = grupos.get(k)
+    if (!g) grupos.set(k, { ...p, n: 1 })
+    else {
+      g.n += 1
+      g.lleva_cambios = g.lleva_cambios || p.lleva_cambios
+      if (String(p.fijado_en) > String(g.fijado_en)) g.fijado_en = p.fijado_en
+    }
+  }
+  return [...grupos.values()]
 }
 
 // Archivos de la carga masiva: ordenados por talla (3.8in, 4.8in…) y luego por formato.
