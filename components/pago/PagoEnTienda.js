@@ -228,7 +228,7 @@ export default function PagoEnTienda({ carrito, modo = 'tarjeta', tienda = 'MAND
             total={resumen.total}
             cuentas={cuentasDe(tienda)}
             tienda={tienda}
-            onRecibido={(ped) => { setPedido(ped); setFase('recibido'); avisarTienda({ evento: 'resultado', estado: 'PAGADO' }) }}
+            onRecibido={(ped) => { setPedido(ped); setFase('recibido'); avisarTienda({ evento: 'resultado', estado: 'PAGADO', metodo: 'transferencia', pedido: ped || null, total: resumen.total }) }}
           />
           <button onClick={() => { setMetodo('tarjeta'); cajitaLista.current = false; setErrorGeneral(''); setFase('pagar') }}
             style={{ width: '100%', marginTop: 14, padding: 13, fontSize: 15, fontWeight: 700, background: '#fff3ea', color: '#c2410c', border: '2px solid #f26a1b', borderRadius: 10, cursor: 'pointer' }}>

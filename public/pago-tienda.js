@@ -98,6 +98,43 @@
 
   var pagado = false
 
+  // ── Medición (6-dic-2026) ──────────────────────────────────────────────────
+  // Antes de esto, quien tocaba Tarjeta/Transferencia se volvía INVISIBLE para
+  // Google Analytics y el píxel de Meta: GA veía 112 carritos y 9 "inicios de
+  // pago" al mes, y las compras llegaban sin origen ("unassigned").
+  //   - begin_checkout / InitiateCheckout al abrir el recuadro.
+  //   - add_payment_info / AddPaymentInfo cuando manda el comprobante.
+  //   - Compra con tarjeta: en GA va como `compra_pasarela` (NO `purchase`: la app
+  //     de Google de Shopify ya manda un `purchase` del servidor con otro id y se
+  //     contaría doble). En Meta va como Purchase con eventID = pedido del CRM, el
+  //     MISMO event_id que manda el CAPI (lib/metaCapi.js) → Meta deduplica.
+  // Si gtag/fbq no existen o fallan, no pasa nada: medir nunca rompe el pago.
+  var compra = null // { valor, items, metodo, total }
+  function medirGA(evento, datos) {
+    try { if (typeof window.gtag === 'function') window.gtag('event', evento, datos) } catch (e) {}
+  }
+  function medirMeta(evento, datos, eventID) {
+    try {
+      if (typeof window.fbq !== 'function') return
+      if (eventID) window.fbq('track', evento, datos, { eventID: eventID })
+      else window.fbq('track', evento, datos)
+    } catch (e) {}
+  }
+  function datosCompra(c, extra) {
+    var d = { currency: 'USD', value: c.total || c.valor, items: c.items }
+    for (var k in extra) d[k] = extra[k]
+    return d
+  }
+  function datosMeta(c) {
+    return {
+      currency: 'USD', value: c.total || c.valor,
+      content_type: 'product',
+      content_ids: c.items.map(function (i) { return String(i.item_id) }),
+      contents: c.items.map(function (i) { return { id: String(i.item_id), quantity: i.quantity } }),
+      num_items: c.items.reduce(function (s, i) { return s + i.quantity }, 0),
+    }
+  }
+
   function abrirTarjeta() { return abrirRecuadro('tarjeta') }
 
   function abrirRecuadro(modo) {
@@ -106,6 +143,18 @@
       .then(function (cart) {
         var lineas = (cart.items || []).map(function (i) { return i.variant_id + ':' + i.quantity })
         if (!lineas.length) { alert('Tu carrito está vacío'); return }
+        compra = {
+          metodo: modo, total: null,
+          valor: (cart.total_price || 0) / 100,
+          items: (cart.items || []).map(function (i) {
+            return {
+              item_id: String(i.product_id), item_variant: i.variant_title || undefined,
+              item_name: i.product_title, price: (i.final_price || i.price || 0) / 100, quantity: i.quantity,
+            }
+          }),
+        }
+        medirGA('begin_checkout', datosCompra(compra, { payment_type: modo }))
+        medirMeta('InitiateCheckout', datosMeta(compra))
         var abierta = document.querySelector('cart-notification.active, cart-notification [aria-modal]')
         if (abierta && abierta.close) try { abierta.close() } catch (e) {}
         // La bolsa lateral de Dawn (IND la usa) se queda abierta detrás del recuadro.
@@ -143,8 +192,24 @@
 
   window.addEventListener('message', function (e) {
     if (e.origin !== CRM || !e.data || e.data.origen !== 'mandarina-pago') return
+    // El recuadro ya calculó envío y descuentos: ese es el total real.
+    if (e.data.evento === 'datos_listos' && compra && Number(e.data.total) > 0) compra.total = Number(e.data.total)
     if (e.data.evento === 'resultado' && e.data.estado === 'PAGADO' && !pagado) {
       pagado = true
+      if (compra) {
+        if (Number(e.data.total) > 0) compra.total = Number(e.data.total)
+        var ped = e.data.pedido ? String(e.data.pedido) : undefined
+        if (e.data.metodo === 'transferencia') {
+          // Aún no es venta: la confirma un ADMIN y ahí sale el Purchase por CAPI.
+          medirGA('add_payment_info', datosCompra(compra, { payment_type: 'transferencia', transaction_id: ped }))
+          medirMeta('AddPaymentInfo', datosMeta(compra))
+        } else {
+          medirGA('compra_pasarela', datosCompra(compra, { payment_type: 'tarjeta', transaction_id: ped }))
+          // Sin número de pedido no hay con qué deduplicar contra el CAPI: mejor
+          // no mandar nada que contar la venta dos veces.
+          if (ped) medirMeta('Purchase', datosMeta(compra), ped)
+        }
+      }
       fetch('/cart/clear.js', { method: 'POST', credentials: 'same-origin' }).catch(function () {})
     }
     if (e.data.evento === 'cerrar') {
