@@ -22,6 +22,7 @@ export default function FichaDisenoPage() {
   const [rol, setRol] = useState('')
   const [agregando, setAgregando] = useState(false)
   const [recargar, setRecargar] = useState(0)
+  const [quitar, setQuitar] = useState('') // '' | confirmar | quitando | error
   const celular = useEsCelular()
 
   useEffect(() => {
@@ -158,6 +159,39 @@ export default function FichaDisenoPage() {
           ))}
         </ul>
       </section>
+
+      {rol === 'ADMIN' && (
+        <section className="card p-4 border-red-900/60">
+          <h2 className="text-sm font-semibold text-white mb-1">Quitar de la biblioteca</h2>
+          <p className="text-xs text-gray-400 mb-3">
+            Para basura o archivos subidos por error. Deja de salir en la biblioteca y en las búsquedas
+            {ficha.variantes.length > 0 ? ` (junto con sus ${ficha.variantes.length} variantes)` : ''}.
+            No se borra el archivo: si alguien lo vuelve a subir, regresa.
+            {ficha.prendas.length > 0 ? ` Ojo: se usó en ${ficha.prendas.length} ${ficha.prendas.length === 1 ? 'prenda' : 'prendas'}; Producción lo sigue viendo ahí.` : ''}
+          </p>
+          {quitar === 'confirmar' || quitar === 'quitando' ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={quitar === 'quitando'}
+                className="min-h-[44px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold disabled:opacity-60"
+                onClick={async () => {
+                  setQuitar('quitando')
+                  try {
+                    const r = await fetch(`/api/disenos/${ficha.id}`, { method: 'DELETE' })
+                    if (!r.ok) throw new Error()
+                    router.push('/dashboard/biblioteca')
+                  } catch { setQuitar('error') }
+                }}>
+                {quitar === 'quitando' ? 'Quitando…' : 'Sí, quitar este diseño'}
+              </button>
+              <button type="button" className="btn-secondary min-h-[44px] px-4 text-sm" disabled={quitar === 'quitando'} onClick={() => setQuitar('')}>Cancelar</button>
+            </div>
+          ) : (
+            <button type="button" className="min-h-[44px] px-4 rounded-lg border border-red-700 text-red-300 hover:bg-red-900/30 text-sm font-semibold"
+              onClick={() => setQuitar('confirmar')}>🗑️ Quitar de la biblioteca</button>
+          )}
+          {quitar === 'error' && <p className="text-xs text-red-300 mt-2" role="alert">No se pudo quitar. Vuelve a intentar.</p>}
+        </section>
+      )}
 
       {Array.isArray(ficha.descargas) && (
         <section className="card p-4">

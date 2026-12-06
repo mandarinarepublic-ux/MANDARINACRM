@@ -8,7 +8,7 @@
 // ya tenía (mismo md5) NO se mueve de su diseño: vuelve en `yaEstaban`.
 // Responde { diseno, archivos, yaEstaban: [{ nombre, disenoId, disenoNombre }] }.
 import { contextoDisenos, errorDisenos, falla, MD5_RE, MAX_BYTES } from '@/lib/disenosRuta'
-import { archivosPorMd5s, guardarDisenoBiblioteca, restaurarArchivo } from '@/lib/db/disenos'
+import { archivosPorMd5s, guardarDisenoBiblioteca, restaurarArchivo, restaurarDiseno } from '@/lib/db/disenos'
 import { cabecera } from '@/lib/r2'
 import { registrarEvento } from '@/lib/eventos'
 import { claveR2, puedeSubirBiblioteca, validarSubidaBiblioteca, veredictoSubida } from '@/lib/disenos'
@@ -38,6 +38,8 @@ export async function POST(req) {
       const ex = existentes.get(a.md5)
       if (ex) {
         if (ex.eliminado) await restaurarArchivo(ex.id)
+        // Su diseño lo había quitado un ADMIN: subirlo otra vez lo devuelve a la biblioteca.
+        if (ex.diseno?.eliminado) await restaurarDiseno(ex.diseno_id)
         yaEstaban.push({ nombre: a.nombre, disenoId: ex.diseno_id, disenoNombre: ex.diseno?.nombre || '' })
       } else {
         nuevos.push(a)
