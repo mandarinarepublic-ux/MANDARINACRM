@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { coincideBusqueda } from '@/lib/buscarPedido'
-import { parseFecha, diasHastaEntrega, formatFechaDia, inicioDiaEcuador, finDiaEcuador } from '@/lib/parseFecha'
+import { parseFecha, diasHastaEntrega, formatFechaDia, formatFechaCorta, hoyEcuador, inicioDiaEcuador, finDiaEcuador } from '@/lib/parseFecha'
 import { PdfConfeccion, PdfConfeccionPagina, paginarItems } from '@/components/pedido/PdfPedido'
 import PdfScaler from '@/components/pedido/PdfScaler'
 import { imagenAncho } from '@/lib/imagenes'
@@ -15,7 +15,8 @@ import BarraFiltros from '@/components/BarraFiltros'
 import { ESTADO_LABELS } from '@/lib/labels'
 import { showToast } from '@/components/ToastHost'
 import { pideConfirmacion, visibleEnTodos, MS_DESHACER_LISTO } from '@/lib/estados-finales'
-import { comparadorUrgencia, contarEntregas, pasaFiltroEntrega, plural, textoEntrega,
+import { descargarPdfPendientes } from '@/lib/pdf-pendientes'
+import { comparadorOrden, siguienteOrden, contarEntregas, pasaFiltroEntrega, plural, textoEntrega,
          textoConteo, haceCuanto } from '@/lib/orden-produccion'
 
 const AVISO_NO_GUARDO = '⚠️ No se guardó. Revisa la conexión e intenta otra vez.'
@@ -518,7 +519,31 @@ const POR_DEFECTO_P = {
   // 'TODOS' | 'ATRASADOS' | 'PRONTO'. Lo ponen los botones del aviso de entregas;
   // como cualquier otro filtro, se restaura, enciende AvisoFiltros y sale de chip.
   filtroEntrega: 'TODOS',
-  visibles: PAGE_SIZE_P, scroll: 0, expandidos: [], panelAbierto: false,
+  // No esconde nada, así que no es filtro: ni chip, ni aviso, ni lo borra «Limpiar».
+  orden: 'URGENCIA',
+  visibles: PAGE_SIZE_P, scroll: 0, expandidos: [],
+}
+
+const ORDEN_BOTON = {
+  URGENCIA: { icono: '↕', corto: 'Urgencia', largo: 'por urgencia de entrega' },
+  ANTIGUOS: { icono: '↑', corto: 'Antiguos', largo: 'del más antiguo al más nuevo' },
+  NUEVOS:   { icono: '↓', corto: 'Nuevos',   largo: 'del más nuevo al más antiguo' },
+}
+
+// Un filtro como pastilla bajita, siempre a la vista (7-dic-2026). El control de
+// verdad va encima, transparente: así la pastilla dice «Estado» o el valor puesto
+// en 80px, y al tocarla se abre el selector nativo con los nombres completos.
+const CONTROL_PASTILLA = 'absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-gray-800 text-gray-200 text-base'
+function PastillaFiltro({ nombre, valor, children }) {
+  return (
+    <div className={`relative flex-1 min-w-0 h-10 flex items-center justify-center gap-1 px-1.5 rounded-lg border transition-colors focus-within:ring-2 focus-within:ring-mandarina-500
+      ${valor ? 'border-mandarina-500 text-mandarina-400 bg-mandarina-500/10 font-semibold text-[11px] sm:text-xs' : 'border-gray-700 text-gray-300 bg-gray-800 text-xs'}`}>
+      <span aria-hidden="true" className="truncate">{valor || nombre}</span>
+      {/* Con un valor puesto, la flecha cede su sitio: lo que importa es leerlo entero. */}
+      <span aria-hidden="true" className={`opacity-60 flex-shrink-0 ${valor ? 'hidden sm:inline' : ''}`}>▾</span>
+      {children}
+    </div>
+  )
 }
 
 export default function ProduccionPage() {
@@ -527,18 +552,22 @@ export default function ProduccionPage() {
   const [pedidos, setPedidos] = useState([])
   const [loading, setLoading] = useState(true)
   const [generandoPdf, setGenerandoPdf] = useState(null)
+  const [avancePdf, setAvancePdf] = useState(null)   // null = quieto · 0..100 = armando el PDF de la lista
   const [pdfPreviewPedido, setPdfPreviewPedido] = useState(null)
   useCerrarConEscape(!!pdfPreviewPedido, () => setPdfPreviewPedido(null))
 
   // Filtros, paginacion, tarjetas abiertas y scroll sobreviven a que la pantalla
   // se remonte (salir y volver, descarte de pestana, arranque en frio de la PWA).
-  const { valores, set, setFiltro, restaurado, avisoFiltro, ocultarAviso, limpiarFiltros,
+  const { valores, set, setFiltro, restaurado, avisoFiltro, ocultarAviso, limpiarFiltros: limpiarTodo,
           quitarFiltro, chipsDe } =
     useEstadoPantalla('produccion', POR_DEFECTO_P,
-      { alFiltrar: { visibles: PAGE_SIZE_P, scroll: 0 }, noSonFiltro: ['visibles', 'scroll', 'expandidos', 'panelAbierto'] })
+      { alFiltrar: { visibles: PAGE_SIZE_P, scroll: 0 }, noSonFiltro: ['visibles', 'scroll', 'expandidos', 'orden'] })
   const { busqueda, filtroSubestado, filtroArea, filtroTienda, fechaDesde, fechaHasta, visibles } = valores
   // Un estado guardado antes de que existiera este filtro no lo trae: vale 'TODOS'.
   const filtroEntrega = valores.filtroEntrega || 'TODOS'
+  const orden = ORDEN_BOTON[valores.orden] ? valores.orden : 'URGENCIA'
+  // Quitar los filtros no cambia el orden elegido: son cosas distintas.
+  const limpiarFiltros = () => { limpiarTodo(); set('orden', orden) }
   const setFiltroEntrega  = (v) => setFiltro('filtroEntrega', v)
   const setBusqueda       = (v) => setFiltro('busqueda', v)
   const setFiltroSubestado = (v) => setFiltro('filtroSubestado', v)
@@ -605,11 +634,8 @@ export default function ProduccionPage() {
         return
       }
       const data = await res.json()
-      // Por URGENCIA: lo atrasado arriba, después lo que vence antes. Antes iba
-      // por fecha de pedido y lo que vencía hoy podía quedar en la página 3.
-      // El comparador vive en lib/orden-produccion.js, probado aparte.
+      // El orden se aplica al pintar (pedidosOrdenados), no aquí.
       const lista = (data.pedidos || [])
-        .sort(comparadorUrgencia())
         .map(p => ({ ...p, itemsFiltrados: p.items || [] }))
       setPedidos(lista)
       setEstado(estadoBandeja({ ok: true, completo: data.meta?.completo, pedidos: lista }))
@@ -715,7 +741,11 @@ export default function ProduccionPage() {
     return AREAS_BASE_P.filter(a => areasU.includes(a))
   })()
 
-  const filtradoBase = pedidos
+  // Arranca por URGENCIA (lo atrasado arriba); el botón lo cambia a más antiguo o
+  // más nuevo. Los comparadores viven en lib/orden-produccion.js, probados aparte.
+  const pedidosOrdenados = useMemo(() => [...pedidos].sort(comparadorOrden(orden)), [pedidos, orden])
+
+  const filtradoBase = pedidosOrdenados
     .map(p => ({
       ...p,
       itemsFiltrados: p.itemsFiltrados.filter(item => {
@@ -778,6 +808,15 @@ export default function ProduccionPage() {
   const verAtrasados = conteoEntrega.atrasados > 0 || filtroEntrega === 'ATRASADOS'
   const verPronto = conteoEntrega.pronto > 0 || filtroEntrega === 'PRONTO'
   const chipsActivos = chipsDe(CHIP_P)
+  // Los filtros están siempre a la vista con su valor, así que no repiten chip.
+  // ☠️ Pero el que NO tenga control en pantalla sí lo conserva (uno nuevo, o el de
+  // área guardado para quien no puede cambiarla): si no, filtraría a escondidas.
+  const conControl = ['busqueda', 'filtroSubestado', 'filtroTienda', 'fechaDesde', 'filtroEntrega',
+    ...(opcionesArea.length > 1 ? ['filtroArea'] : [])]
+  const chips = chipsActivos.filter(c => !conControl.includes(c.clave))
+  // Sin el emoji y sin «prenda»: en el celular cada pastilla mide ~77px.
+  const valorDe = (clave) => chipsActivos.find(c => c.clave === clave)?.etiqueta
+    .replace(/^[^\p{L}]+/u, '').replace('Esperando prenda', 'Esperando')
 
   const areaLabel = user?.rol === 'ADMIN' ? '' :
     (user?.areas?.length > 0 && user.areas[0] !== 'TODAS') ? ` · ${user.areas.join(', ')}` : ` · ${user?.rol}`
@@ -791,6 +830,39 @@ export default function ProduccionPage() {
   function handleVerPdf(e, pedido) {
     e.stopPropagation()
     setPdfPreviewPedido(pedido)
+  }
+
+  // PDF de TODO lo que pasa los filtros, no solo los 20 que están pintados.
+  async function handlePdfPendientes() {
+    if (avancePdf !== null) return
+    if (estado === 'INCOMPLETO') {
+      showToast('⚠️ La lista está incompleta. Recárgala antes de bajar el PDF.', 'error')
+      return
+    }
+    // Lo recién marcado ✅ Listo sigue unos segundos en pantalla para deshacer,
+    // pero ya no está pendiente.
+    const soloPendientes = filtroSubestado === 'TODOS' && !busqueda
+    const lista = filtered
+      .map(p => soloPendientes ? { ...p, itemsFiltrados: p.itemsFiltrados.filter(i => !recienListos.has(i.ITEM_ID)) } : p)
+      .filter(p => p.itemsFiltrados.length !== 0)
+    if (lista.length === 0) { showToast('No hay pedidos con estos filtros.'); return }
+    setAvancePdf(0)
+    try {
+      const { fotosFallidas } = await descargarPdfPendientes({
+        pedidos: lista,
+        titulo: soloPendientes ? 'Producción · Pendientes' : 'Producción',
+        filtros: [areaLabel.replace(' · ', ''), ...chipsActivos.map(c => c.etiqueta)].filter(Boolean),
+        orden: ORDEN_BOTON[orden].largo,
+        fechaDatos: formatFechaCorta(new Date(ultimaCarga)),
+        archivo: `produccion-${hoyEcuador()}.pdf`,
+        onAvance: setAvancePdf,
+      })
+      showToast(fotosFallidas > 0
+        ? `PDF listo, pero ${plural(fotosFallidas, 'foto')} no ${fotosFallidas === 1 ? 'cargó' : 'cargaron'}.`
+        : `✅ PDF listo: ${plural(lista.length, 'pedido')}.`, fotosFallidas > 0 ? 'error' : 'success')
+    } catch (err) {
+      showToast('⚠️ No se pudo crear el PDF: ' + (err?.message || err), 'error')
+    } finally { setAvancePdf(null) }
   }
 
   async function handleDescargarPdf(pedido) {
@@ -849,107 +921,111 @@ export default function ProduccionPage() {
                 className={`text-xs whitespace-nowrap flex-shrink-0 min-h-[32px] px-1 transition-colors ${fallaRefresco ? 'text-red-400 hover:text-red-300 font-semibold' : 'text-gray-400 hover:text-white'}`}>
                 {fallaRefresco
                   ? <>⚠️ <span className="hidden sm:inline">Sin actualizar · </span>{haceCuanto(ultimaCarga, ahora)} · <span aria-hidden="true">⟳</span></>
-                  : <><span className="hidden sm:inline">Actualizado </span>{haceCuanto(ultimaCarga, ahora)} · <span aria-hidden="true">⟳</span></>}
+                  : <><span className="hidden sm:inline">Actualizado {haceCuanto(ultimaCarga, ahora)} · </span><span className="sm:hidden">{haceCuanto(ultimaCarga, ahora).replace('hace un momento', '').replace('hace ', '')} </span><span aria-hidden="true">⟳</span></>}
               </button>
             )}
           </>
         )}
         accion={(
-          <Link href="/dashboard/impresion" className="btn-secondary text-xs px-3 py-2 flex-shrink-0">🖨️ Imprimir</Link>
+          <Link href="/dashboard/impresion" aria-label="Imprimir" title="Imprimir"
+            className="btn-secondary text-xs px-3 py-2 flex-shrink-0">🖨️<span className="hidden sm:inline"> Imprimir</span></Link>
         )}
         busqueda={busqueda}
         onBusqueda={setBusqueda}
         placeholder="Buscar por pedido, producto, nombre, cédula o celular…"
-        chips={chipsDe(CHIP_P)}
+        chips={chips}
         onQuitarChip={quitarFiltro}
         onLimpiar={limpiarFiltros}
-        abierto={valores.panelAbierto}
-        onAlternarPanel={() => set('panelAbierto', (v) => !v)}
         onExpandir={expandirTodos}
         onContraer={contraerTodos}
-      >
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {/* Subestado */}
-            <div className="flex flex-col gap-1">
-              <span className="text-[11px] text-gray-400 uppercase tracking-wider px-1">Estado</span>
-              <select value={filtroSubestado} onChange={e => setFiltroSubestado(e.target.value)}
-                className={`w-full bg-gray-800 border rounded-xl px-3 py-2.5 min-h-[44px] text-sm outline-none cursor-pointer transition-colors
-                  ${filtroSubestado !== 'TODOS' ? 'border-mandarina-500 text-mandarina-400' : 'border-gray-700 text-gray-300'}`}>
-                <option value="TODOS">Todos</option>
-                <option value="SOLICITADO">⏳ Solicitado</option>
-                <option value="ESPERANDO_PRENDA">⏸️ Esperando prenda</option>
-                <option value="EN_PROCESO">🔧 En proceso</option>
-                <option value="ENVIADO_APROBACION">📤 Aprobación</option>
-                <option value="LISTO">✅ Listo</option>
-              </select>
-            </div>
-            {/* Área — para quien ve más de un área (ADMIN, CORTE, o DISEÑO con varias áreas como David) */}
-            {opcionesArea.length > 1 && (
-              <div className="flex flex-col gap-1">
-                <span className="text-[11px] text-gray-400 uppercase tracking-wider px-1">Área</span>
-                <select value={filtroArea} onChange={e => setFiltroArea(e.target.value)}
-                  className={`w-full bg-gray-800 border rounded-xl px-3 py-2.5 min-h-[44px] text-sm outline-none cursor-pointer transition-colors
-                    ${filtroArea !== 'TODAS' ? 'border-mandarina-500 text-mandarina-400' : 'border-gray-700 text-gray-300'}`}>
-                  <option value="TODAS">Todas</option>
-                  {opcionesArea.includes('ESTAMPADO') && <option value="ESTAMPADO">🎨 Estampado</option>}
-                  {opcionesArea.includes('BORDADO') && <option value="BORDADO">🧵 Bordado</option>}
-                  {opcionesArea.includes('SUBLIMACION') && <option value="SUBLIMACION">💙 Sublimación</option>}
+        debajo={(
+          <div className="space-y-1.5">
+            <div className="flex gap-1.5" role="group" aria-label="Filtros">
+              <PastillaFiltro nombre="Estado" valor={valorDe('filtroSubestado')}>
+                <select aria-label="Estado" value={filtroSubestado} onChange={e => setFiltroSubestado(e.target.value)} className={CONTROL_PASTILLA}>
+                  <option value="TODOS">Todos los pendientes</option>
+                  <option value="SOLICITADO">⏳ Solicitado</option>
+                  <option value="ESPERANDO_PRENDA">⏸️ Esperando prenda</option>
+                  <option value="EN_PROCESO">🔧 En proceso</option>
+                  <option value="ENVIADO_APROBACION">📤 Aprobación</option>
+                  <option value="LISTO">✅ Listo</option>
                 </select>
-              </div>
-            )}
-            {/* Tienda */}
-            <div className="flex flex-col gap-1">
-              <span className="text-[11px] text-gray-400 uppercase tracking-wider px-1">Tienda</span>
-              <select value={filtroTienda} onChange={e => setFiltroTienda(e.target.value)}
-                className={`w-full bg-gray-800 border rounded-xl px-3 py-2.5 min-h-[44px] text-sm outline-none cursor-pointer transition-colors
-                  ${filtroTienda !== 'TODAS' ? 'border-mandarina-500 text-mandarina-400' : 'border-gray-700 text-gray-300'}`}>
-                <option value="TODAS">Todas</option>
-                <option value="MANDARINA">🍊 Mandarina</option>
-                <option value="INDSTORE">🏪 Indstore</option>
-                <option value="YAW">🟣 YAW</option>
-              </select>
+              </PastillaFiltro>
+              {/* Área: para quien ve más de una (ADMIN, CORTE, o DISEÑO con varias, como David) */}
+              {opcionesArea.length > 1 && (
+                <PastillaFiltro nombre="Área" valor={valorDe('filtroArea')}>
+                  <select aria-label="Área" value={filtroArea} onChange={e => setFiltroArea(e.target.value)} className={CONTROL_PASTILLA}>
+                    <option value="TODAS">Todas las áreas</option>
+                    {opcionesArea.includes('ESTAMPADO') && <option value="ESTAMPADO">🎨 Estampado</option>}
+                    {opcionesArea.includes('BORDADO') && <option value="BORDADO">🧵 Bordado</option>}
+                    {opcionesArea.includes('SUBLIMACION') && <option value="SUBLIMACION">💙 Sublimación</option>}
+                  </select>
+                </PastillaFiltro>
+              )}
+              <PastillaFiltro nombre="Tienda" valor={valorDe('filtroTienda')}>
+                <select aria-label="Tienda" value={filtroTienda} onChange={e => setFiltroTienda(e.target.value)} className={CONTROL_PASTILLA}>
+                  <option value="TODAS">Todas las tiendas</option>
+                  <option value="MANDARINA">🍊 Mandarina</option>
+                  <option value="INDSTORE">🏪 Indstore</option>
+                  <option value="YAW">🟣 YAW</option>
+                </select>
+              </PastillaFiltro>
+              <PastillaFiltro nombre="Desde" valor={fechaDesde && `${fechaDesde.slice(8)}/${fechaDesde.slice(5, 7)}`}>
+                {/* showPicker: en la computadora un date solo se abre desde su icono, que aquí no se ve. */}
+                <input type="date" aria-label="Pedidos desde la fecha" value={fechaDesde}
+                  onChange={e => setFechaDesde(e.target.value)}
+                  onClick={e => { try { e.currentTarget.showPicker?.() } catch {} }}
+                  className={CONTROL_PASTILLA} />
+              </PastillaFiltro>
             </div>
-            {/* Fecha */}
-            <div className="flex flex-col gap-1">
-              <span className="text-[11px] text-gray-400 uppercase tracking-wider px-1">Fecha desde</span>
-              <input type="date" className={`w-full bg-gray-800 border rounded-xl px-3 py-2.5 min-h-[44px] text-sm outline-none cursor-pointer transition-colors
-                ${fechaDesde ? 'border-mandarina-500 text-mandarina-400' : 'border-gray-700 text-gray-300'}`}
-                value={fechaDesde} onChange={e => setFechaDesde(e.target.value)} />
+            <div className="flex items-center gap-1.5">
+              {/* Lo que YA se pasó y lo que vence pronto son trabajos distintos:
+                  cada cuenta es un botón que filtra. */}
+              {verAtrasados && (
+                <button type="button" aria-pressed={filtroEntrega === 'ATRASADOS'} title="Atrasados"
+                  aria-label={plural(conteoEntrega.atrasados, 'pedido atrasado', 'pedidos atrasados')}
+                  onClick={() => setFiltroEntrega(filtroEntrega === 'ATRASADOS' ? 'TODOS' : 'ATRASADOS')}
+                  className={`h-10 px-2 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors
+                    ${filtroEntrega === 'ATRASADOS' ? 'bg-red-600 border-red-500 text-white' : 'border-red-500/40 text-red-400 hover:bg-red-500/10'}`}>
+                  🚨 {conteoEntrega.atrasados}<span className="hidden sm:inline"> {conteoEntrega.atrasados === 1 ? 'atrasado' : 'atrasados'}</span>
+                </button>
+              )}
+              {verPronto && (
+                <button type="button" aria-pressed={filtroEntrega === 'PRONTO'} title="Vencen en ≤2 días"
+                  aria-label={`${plural(conteoEntrega.pronto, 'pedido')} por vencer en 2 días o menos`}
+                  onClick={() => setFiltroEntrega(filtroEntrega === 'PRONTO' ? 'TODOS' : 'PRONTO')}
+                  className={`h-10 px-2 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors
+                    ${filtroEntrega === 'PRONTO' ? 'bg-amber-500 border-amber-400 text-gray-950' : 'border-amber-500/40 text-amber-300 hover:bg-amber-500/10'}`}>
+                  ⏰ {conteoEntrega.pronto}<span className="hidden sm:inline"> en ≤2 días</span>
+                </button>
+              )}
+              {chipsActivos.length > 0 && (
+                <button type="button" onClick={limpiarFiltros} title="Limpiar filtros" aria-label="Limpiar filtros"
+                  className="h-10 min-w-[36px] px-2 rounded-lg text-xs text-gray-400 hover:text-white transition-colors">
+                  <span aria-hidden="true">✕</span><span className="hidden sm:inline"> Limpiar</span>
+                </button>
+              )}
+              <button type="button" onClick={() => setFiltro('orden', siguienteOrden(orden))}
+                title={`Ordenado ${ORDEN_BOTON[orden].largo}. Toca para cambiar.`}
+                aria-label={`Ordenado ${ORDEN_BOTON[orden].largo}. Cambiar orden`}
+                className="ml-auto h-10 px-2.5 rounded-lg text-xs border border-gray-700 bg-gray-800 text-gray-300 hover:text-white whitespace-nowrap transition-colors">
+                <span aria-hidden="true">{ORDEN_BOTON[orden].icono}</span> {ORDEN_BOTON[orden].corto}
+              </button>
+              <button type="button" onClick={handlePdfPendientes}
+                disabled={avancePdf !== null || loading || estado === 'ERROR' || !ultimaCarga}
+                title="Descargar en PDF todo lo que muestran los filtros"
+                aria-label="Descargar PDF con todo lo que muestran los filtros"
+                className="h-10 min-w-[62px] px-2.5 rounded-lg text-xs font-semibold border border-gray-700 bg-gray-800 text-gray-200 hover:text-white whitespace-nowrap transition-colors disabled:opacity-60">
+                {avancePdf === null ? '📄 PDF' : `⏳ ${avancePdf}%`}
+              </button>
             </div>
           </div>
-      </BarraFiltros>
+        )}
+      />
 
       <div ref={contenedorRef} className="flex-1 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-4 py-3">
           <AvisoFiltros visible={avisoFiltro} onLimpiar={limpiarFiltros} onOcultar={ocultarAviso} />
-          {/* «Urgente» mezclaba lo que YA se pasó con lo que vence pasado mañana,
-              y son trabajos distintos: lo atrasado hay que avisarlo al cliente.
-              Cada cuenta es un botón que filtra (y sale como chip). */}
-          {(verAtrasados || verPronto) && (
-            <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-2 mb-4 flex flex-wrap gap-2"
-              role="group" aria-label="Pedidos por fecha de entrega">
-              {verAtrasados && (
-                <button type="button" aria-pressed={filtroEntrega === 'ATRASADOS'}
-                  onClick={() => setFiltroEntrega(filtroEntrega === 'ATRASADOS' ? 'TODOS' : 'ATRASADOS')}
-                  className={`flex-1 min-w-[140px] min-h-[44px] px-3 rounded-lg text-sm font-semibold border transition-colors
-                    ${filtroEntrega === 'ATRASADOS'
-                      ? 'bg-red-600 border-red-500 text-white'
-                      : 'bg-transparent border-red-500/40 text-red-400 hover:bg-red-500/10'}`}>
-                  🚨 {plural(conteoEntrega.atrasados, 'atrasado')}
-                </button>
-              )}
-              {verPronto && (
-                <button type="button" aria-pressed={filtroEntrega === 'PRONTO'}
-                  onClick={() => setFiltroEntrega(filtroEntrega === 'PRONTO' ? 'TODOS' : 'PRONTO')}
-                  className={`flex-1 min-w-[140px] min-h-[44px] px-3 rounded-lg text-sm font-semibold border transition-colors
-                    ${filtroEntrega === 'PRONTO'
-                      ? 'bg-amber-500 border-amber-400 text-gray-950'
-                      : 'bg-transparent border-amber-500/40 text-amber-300 hover:bg-amber-500/10'}`}>
-                  ⏰ {conteoEntrega.pronto} {conteoEntrega.pronto === 1 ? 'vence' : 'vencen'} en ≤2 días
-                </button>
-              )}
-            </div>
-          )}
           {loading ? (
             <div role="status" className="flex flex-col items-center gap-3 py-12">
               <div aria-hidden="true" className="w-8 h-8 border-2 border-mandarina-500 border-t-transparent rounded-full animate-spin" />

@@ -58,6 +58,13 @@ La predicción del ~16-nov apuntaba a `gastoPorAnuncio` (por tienda), que todav�
 
 ## Qué está en producción
 
+**🏭 Producción: filtros siempre a la vista, orden y PDF de la lista (7-dic, falta prueba en el celular del taller).**
+Los filtros ya no van en el panel plegable: son pastillas en `debajo` de `BarraFiltros`
+(solo esta bandeja). Un filtro SIN control en pantalla sigue saliendo como chip (`conControl`).
+El botón de orden alterna Urgencia → Antiguos → Nuevos (`comparadorOrden`, por FECHA_PEDIDO).
+«📄 PDF» baja TODO lo que pasa los filtros, no la página de 20: `lib/pdf-pendientes.js`, texto
+de jsPDF + miniaturas. Medido con 410 pedidos inventados: 137 hojas, 7 MB, 12 s. Con la lista INCOMPLETA no baja.
+
 **🛒 Pedido web SIN PAGAR → aviso en el inbox de la tienda (20-oct, sin prueba con pedido real).**
 `orders/create` sin pagar (depósito, dLocal efectivo…) ahora, además del Telegram:
 marca el pedido en **`crm.shopify_sin_pagar`** y deja un aviso **INTERNO** resaltado
