@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { md5DeArchivo, pesoLegible, postJson, subirAR2, subirBlob, validarArchivo } from '@/lib/subirDiseno'
-import { agruparArchivos, indiceMuestra, MAX_ARCHIVOS_LOTE } from '@/lib/biblioteca'
+import { agruparArchivos, agruparEnUno, esImagenMuestra, indiceMuestra, indicePortada, MAX_ARCHIVOS_LOTE } from '@/lib/biblioteca'
 import { COLECCIONES_SUBIDA, ORIGENES, origenPorColeccion } from '@/lib/disenos'
 
 const NOMBRE_COLECCION = {
@@ -53,6 +53,9 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
   const agregando = !!disenoId
   const [archivos, setArchivos] = useState([])   // File[]
   const [rechazados, setRechazados] = useState([]) // [{ nombre, motivo }]
+  // false = cada nombre es un diseño · true = todo junto (frente + espalda + mangas)
+  const [unSolo, setUnSolo] = useState(false)
+  const [portada, setPortada] = useState(null)   // File elegido como foto principal (solo con unSolo)
   const [juntar, setJuntar] = useState(true)
   const [coleccion, setColeccion] = useState('mandarina')
   const [origen, setOrigen] = useState(origenPorColeccion('mandarina'))
@@ -86,16 +89,26 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
   const grupos = useMemo(() => {
     const lista = archivos.map((f) => ({ nombre: f.name, ruta: f.webkitRelativePath || '' }))
     if (agregando) return lista.length ? [{ clave: 'todo', nombre: '', carpeta: '', indices: lista.map((_, i) => i) }] : []
+    if (unSolo) return agruparEnUno(lista)
     return agruparArchivos(lista, { juntar }).filter((g) => !quitados.has(g.clave))
-  }, [archivos, juntar, quitados, agregando])
+  }, [archivos, juntar, quitados, agregando, unSolo])
+  const archivoPortada = archivos.includes(portada) ? portada
+    : archivos[indicePortada(archivos.map((f) => ({ nombre: f.name })))] || null
+  // Con algo ya subido no se cambia de modo: los archivos ya quedaron en su diseño.
+  const modoFijo = corriendo || Object.keys(estados).length > 0
   const totalArchivos = grupos.reduce((s, g) => s + g.indices.length, 0)
   const totalBytes = grupos.reduce((s, g) => s + g.indices.reduce((t, i) => t + archivos[i].size, 0), 0)
 
   function agregar(lista) {
-    if (corriendo) return
+    if (corriendo || !lista.length) return
+    // «Agregar archivos» y «Un solo diseño» son UNA fila. Si esa fila ya se subió, lo que se
+    // elige ahora empieza de cero: sumado a la fila terminada, no se subía y decía «Todo subido».
+    const deCero = (estados.todo || estados.uno)?.fase === 'listo'
+    const previos = deCero ? [] : archivos
+    if (deCero) { setEstados({}); setNombres({}); setQuitados(new Set()); setRechazados([]); setPortada(null) }
     const nuevos = []
     const malos = []
-    const yaElegidos = new Set(archivos.map((f) => `${f.webkitRelativePath || f.name}|${f.size}`))
+    const yaElegidos = new Set(previos.map((f) => `${f.webkitRelativePath || f.name}|${f.size}`))
     for (const f of lista) {
       if (f.name.startsWith('.') || /^(thumbs\.db|desktop\.ini)$/i.test(f.name)) continue // basura del sistema
       const motivo = validarArchivo(f)
@@ -105,11 +118,18 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
       yaElegidos.add(id)
       nuevos.push(f)
     }
-    const cupo = MAX_ARCHIVOS_LOTE - archivos.length
+    const cupo = MAX_ARCHIVOS_LOTE - previos.length
     if (nuevos.length > cupo) malos.push({ nombre: `${nuevos.length - cupo} archivos más`, motivo: `máximo ${MAX_ARCHIVOS_LOTE} por tanda` })
-    setArchivos((a) => [...a, ...nuevos.slice(0, Math.max(0, cupo))])
+    setArchivos([...previos, ...nuevos.slice(0, Math.max(0, cupo))])
     setRechazados((r) => [...r, ...malos])
     setTerminado(false)
+  }
+
+  // Saca UN archivo del diseño. Las claves '#n' dependen de la posición: ya no valen.
+  function quitarArchivo(f) {
+    setArchivos((a) => a.filter((x) => x !== f))
+    setQuitados((q) => new Set([...q].filter((k) => !k.startsWith('#'))))
+    setNombres((n) => Object.fromEntries(Object.entries(n).filter(([k]) => !k.startsWith('#'))))
   }
 
   function soltar(e) {
@@ -127,7 +147,8 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
     let hechos = 0
     const subidos = []
     let muestraMd5 = null
-    const iMuestra = indiceMuestra(files.map((f) => ({ nombre: f.name })), files.map((_, i) => i))
+    const iMuestra = clave === 'uno' ? files.indexOf(archivoPortada)
+      : indiceMuestra(files.map((f) => ({ nombre: f.name })), files.map((_, i) => i))
 
     try {
       for (let i = 0; i < files.length; i++) {
@@ -244,6 +265,25 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
           </div>
 
           {!agregando && (
+            <fieldset disabled={modoFijo} className="grid grid-cols-1 sm:grid-cols-2 gap-2 disabled:opacity-60">
+              <legend className="text-sm text-gray-300 mb-1">Los archivos que subes son…</legend>
+              {[
+                [false, 'Diseños diferentes', 'Cada uno queda por separado en la biblioteca'],
+                [true, 'Un solo diseño', 'Frente, espalda, mangas… quedan juntos'],
+              ].map(([valor, titulo, ayuda]) => (
+                <label key={titulo} className={`flex items-start gap-2 rounded-xl border p-3 min-h-[44px] cursor-pointer transition-colors
+                  ${unSolo === valor ? 'border-mandarina-500 bg-mandarina-500/10' : 'border-gray-700 hover:border-gray-500'}`}>
+                  <input type="radio" name="biblio-modo" className="mt-0.5 h-5 w-5 flex-shrink-0 accent-mandarina-500"
+                    checked={unSolo === valor} onChange={() => setUnSolo(valor)} />
+                  <span className="text-sm font-semibold text-white">{titulo}
+                    <span className="block text-xs font-normal text-gray-400">{ayuda}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+
+          {!agregando && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="text-sm text-gray-300 space-y-1">
                 <span>Colección</span>
@@ -271,6 +311,7 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
                 <input className="input w-full min-h-[44px]" value={personaje} disabled={corriendo}
                   placeholder="Ej.: Goku" onChange={(e) => setPersonaje(e.target.value)} />
               </label>
+              {!unSolo && (
               <label className="sm:col-span-2 flex items-start gap-2 text-sm text-gray-300 min-h-[44px]">
                 <input type="checkbox" className="mt-1 h-5 w-5" checked={juntar} disabled={corriendo}
                   onChange={(e) => { setJuntar(e.target.checked); setEstados({}) }} />
@@ -278,6 +319,7 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
                   <span className="block text-xs text-gray-500">goku.ai + goku.dst + goku.png = 1 diseño con 3 formatos (solo dentro de la misma carpeta)</span>
                 </span>
               </label>
+              )}
             </div>
           )}
 
@@ -306,7 +348,8 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
                   <FilaGrupo key={g.clave} g={g} archivos={archivos} agregando={agregando} corriendo={corriendo}
                     estado={estados[g.clave]} nombre={nombres[g.clave] ?? g.nombre}
                     cambiarNombre={(v) => setNombres((n) => ({ ...n, [g.clave]: v }))}
-                    quitar={() => setQuitados((q) => new Set([...q, g.clave]))} />
+                    quitar={() => setQuitados((q) => new Set([...q, g.clave]))}
+                    portada={archivoPortada} elegirPortada={setPortada} quitarArchivo={quitarArchivo} />
                 ))}
               </ul>
               {grupos.length > 300 && <p className="text-xs text-gray-400 mt-2">Se muestran 300 de {grupos.length}; se suben todos.</p>}
@@ -327,7 +370,8 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
             {corriendo ? `Subiendo… ${listos}/${grupos.length}`
               : terminado && conError === 0 ? '✓ Todo subido'
                 : agregando ? `Agregar ${totalArchivos} ${totalArchivos === 1 ? 'archivo' : 'archivos'}`
-                  : `Subir ${grupos.length} ${grupos.length === 1 ? 'diseño' : 'diseños'}`}
+                  : unSolo ? `Subir 1 diseño con ${totalArchivos} ${totalArchivos === 1 ? 'archivo' : 'archivos'}`
+                    : `Subir ${grupos.length} ${grupos.length === 1 ? 'diseño' : 'diseños'}`}
           </button>
         </div>
       </div>
@@ -337,10 +381,11 @@ export default function SubirBiblioteca({ disenoId = null, franquicias = [], cer
 
 const TEXTO_FASE = { huella: 'Leyendo', subiendo: 'Subiendo', foto: 'Foto', confirmando: 'Guardando' }
 
-function FilaGrupo({ g, archivos, agregando, corriendo, estado, nombre, cambiarNombre, quitar }) {
+function FilaGrupo({ g, archivos, agregando, corriendo, estado, nombre, cambiarNombre, quitar, portada, elegirPortada, quitarArchivo }) {
   const files = g.indices.map((i) => archivos[i])
   const fase = estado?.fase
   const enCurso = fase && fase !== 'listo' && fase !== 'error'
+  const uno = g.clave === 'uno'
   return (
     <li className="p-3 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -348,25 +393,44 @@ function FilaGrupo({ g, archivos, agregando, corriendo, estado, nombre, cambiarN
           <span className="text-sm text-white flex-1 min-w-0 truncate">{files.map((f) => f.name).join(', ')}</span>
         ) : (
           <input className="input flex-1 min-w-[10rem] min-h-[40px] text-sm" value={nombre} aria-label="Nombre del diseño"
+            placeholder="Nombre del diseño"
             disabled={corriendo || fase === 'listo'} onChange={(e) => cambiarNombre(e.target.value)} />
         )}
         {fase === 'listo' && estado.disenoId && (
           <Link href={`/dashboard/biblioteca/${estado.disenoId}`} target="_blank" className="text-sm text-emerald-400 hover:underline min-h-[40px] inline-flex items-center">✓ Ver</Link>
         )}
         {fase === 'listo' && !estado.disenoId && <span className="text-sm text-gray-400">Ya estaba</span>}
-        {!fase && !corriendo && !agregando && (
+        {!fase && !corriendo && !agregando && !uno && (
           <button type="button" className="text-sm text-gray-400 hover:text-red-300 min-h-[40px] px-2" onClick={quitar} aria-label={`Quitar ${nombre}`}>Quitar</button>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
         {g.carpeta && <span className="truncate max-w-[16rem]" title={g.carpeta}>📁 {g.carpeta}</span>}
-        {!agregando && files.map((f, i) => (
+        {!agregando && !uno && files.map((f, i) => (
           <span key={i} className="uppercase font-semibold bg-gray-700 text-gray-100 rounded px-1.5 py-0.5" title={f.name}>
             {(f.name.split('.').pop() || '?').slice(0, 5)}
           </span>
         ))}
         <span>{pesoLegible(files.reduce((s, f) => s + f.size, 0))}</span>
       </div>
+      {uno && (
+        <ul className="space-y-1">
+          {files.map((f, i) => (
+            <li key={i} className="flex items-center gap-2 text-sm text-gray-200">
+              <span className="flex-1 min-w-0 truncate" title={f.name}>{f.name}</span>
+              {f === portada ? <span className="text-xs text-mandarina-400 px-2">★ Foto principal</span>
+                : esImagenMuestra(f.name) && !fase && !corriendo && (
+                  <button type="button" className="text-xs text-gray-400 hover:text-white min-h-[40px] px-2" onClick={() => elegirPortada(f)}
+                    aria-label={`Usar ${f.name} como foto principal`}>☆ Usar de foto</button>
+                )}
+              {!fase && !corriendo && (
+                <button type="button" className="text-sm text-gray-400 hover:text-red-300 min-h-[40px] px-2" onClick={() => quitarArchivo(f)}
+                  aria-label={`Quitar ${f.name}`}>Quitar</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {enCurso && (
         <div className="flex items-center gap-2" aria-live="polite">
           <div className="h-2 flex-1 bg-gray-700 rounded overflow-hidden">

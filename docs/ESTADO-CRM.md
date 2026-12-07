@@ -593,6 +593,10 @@ Spec `docs/superpowers/specs/2026-12-01-biblioteca-disenos-design.md`, plan
   `muestras/<md5>.webp`; AI/PDF/PSD/bordados SIN imagen quedan con ícono (la foto de esos la saca
   `REVISION-DISCOS\biblioteca\muestras.py`). Ruta `POST /api/disenos/biblioteca` (HEAD en R2 de cada archivo);
   un md5 que ya estaba NO se mueve de diseño, se avisa. Lo subido no lleva etiquetas IA todavía.
+- **Varios archivos en UN diseño (7-dic-2026):** al subir se elige «Diseños diferentes» (por defecto, agrupa como
+  siempre) o «Un solo diseño» (frente, espalda, mangas juntos: `agruparEnUno` e `indicePortada` en
+  `lib/biblioteca.js`). Se puede cambiar la foto principal y quitar archivos. La API no cambió. Un archivo que ya
+  está en la biblioteca (mismo md5) NO se mueve al diseño nuevo: avisa dónde está.
 - **Probado en prod el 2-dic** con un pedido de prueba (`MAN-PRB-0001`, ya borrado): subir, repetido, USB,
   LISTO/deshacer, archivo del vendedor y búsqueda; 0 eventos de error. Quedaron 3 archivos de prueba de
   ~100 B en R2 (`pruebas/`, `disenos/5eb61ca8…pdf`, `disenos/41b59dea…pes`), inofensivos.

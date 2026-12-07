@@ -1,7 +1,7 @@
 // Subir diseños sueltos a la Biblioteca (4-dic-2026): agrupar, permisos y validación.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { agruparArchivos, carpetaDe, claveNombre, esImagenMuestra, indiceMuestra, nombreLegible } from '../lib/biblioteca.js'
+import { agruparArchivos, agruparEnUno, indicePortada, carpetaDe, claveNombre, esImagenMuestra, indiceMuestra, nombreLegible } from '../lib/biblioteca.js'
 import { origenPorColeccion, puedeSubirBiblioteca, validarSubidaBiblioteca } from '../lib/disenos.js'
 
 const md5 = 'd41d8cd98f00b204e9800998ecf8427e'
@@ -86,4 +86,27 @@ test('validar: archivos malos', () => {
   assert.match(validarSubidaBiblioteca({ ...base, archivos: [{ ...archivo, bytes: 0 }] }).error, /vacío/)
   assert.match(validarSubidaBiblioteca({ ...base, archivos: Array(51).fill(archivo) }).error, /Máximo 50/)
   assert.match(validarSubidaBiblioteca({ ...base, muestraMd5: 'x', archivos: [archivo] }).error, /muestra/)
+})
+
+// ── «Un solo diseño» (7-dic-2026) ───────────────────────────────────────────
+const deNombres = (...n) => n.map((nombre) => ({ nombre, ruta: '' }))
+
+test('un solo diseño: frente, espalda y mangas quedan juntos con el nombre común', () => {
+  const g = agruparEnUno(deNombres('Goku_espalda.png', 'goku frente.png', 'Goku-manga derecha.ai'))
+  assert.equal(g.length, 1)
+  assert.deepEqual(g[0].indices, [0, 1, 2])
+  assert.equal(g[0].nombre, 'Goku')
+  assert.deepEqual(agruparEnUno([]), [])
+})
+
+test('un solo diseño: si los archivos solo dicen la parte, el nombre sale de la carpeta o queda vacío', () => {
+  assert.equal(agruparEnUno(deNombres('frente.png', 'espalda.png'))[0].nombre, '')
+  assert.equal(agruparEnUno(deNombres('manga derecha.png', 'manga izquierda.png'))[0].nombre, '')
+  assert.equal(agruparEnUno([{ nombre: 'frente.png', ruta: 'ANIME/Goku/frente.png' }, { nombre: 'espalda.png', ruta: 'ANIME/Goku/espalda.png' }])[0].nombre, 'Goku')
+})
+
+test('la foto principal propuesta es el frente, no la primera por abecedario', () => {
+  assert.equal(indicePortada(deNombres('espalda.png', 'frente.ai', 'frente.png')), 2)
+  assert.equal(indicePortada(deNombres('a.ai', 'b.png')), 1)
+  assert.equal(indicePortada(deNombres('a.ai')), -1)
 })
