@@ -11,7 +11,7 @@ import TextoLineas from '@/components/pedido/TextoLineas'
 import PdfScaler from '@/components/pedido/PdfScaler'
 import ConversacionPanel from '@/components/pedido/ConversacionPanel'
 import Origen from './Origen'
-import { capturarHojasComoJpg, pesoKbDataUrl, dejarPintar } from '@/lib/generarPdf'
+import { capturarHojasComoJpg, pesoKbDataUrl, dejarPintar, pdfDataUrlDesdeIds } from '@/lib/generarPdf'
 import { enviarHojaPedido, avisarHojaFallida } from '@/lib/aviso-padre'
 import { numeroWhatsapp, mensajeWhatsappPedido, urlWhatsapp, dataUrlABlob } from '@/lib/whatsappPedido'
 import { botonFactura } from '@/lib/facturas-visibilidad'
@@ -89,6 +89,10 @@ export default function PedidoDetailPage() {
   const [enviandoWa, setEnviandoWa] = useState(false)
   const [waEstado, setWaEstado] = useState(null)       // { tipo, texto, url? }
   const [waCompartir, setWaCompartir] = useState(null) // { archivo, texto } listo para compartir
+  // ✉️ Hoja por correo (9-dic-2026): sale sola al guardar (MANDARINA) y se reenvía a mano.
+  const [enviandoCorreo, setEnviandoCorreo] = useState(false)
+  const [correoEstado, setCorreoEstado] = useState(null)  // { tipo: 'ok'|'error'|'info', texto }
+  const correoAutoRef = useRef(false)
 
   useEffect(() => {
     const stored = localStorage.getItem('mp_user')
@@ -340,6 +344,55 @@ export default function PedidoDetailPage() {
     setTimeout(() => { enviarHojaAlInbox({ automatico: true }) }, 1500)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- corre una sola vez (candado)
   }, [autoEnviar, loading, pedido])
+
+  // ✉️ Manda la hoja del CLIENTE en PDF al correo del cliente (desde info@ por
+  // Zoho, ver lib/correo.js). Se arma acá porque la hoja es la misma del ⬇️ PDF.
+  // Automático: al abrir la ficha recién creada (?nuevo=1), como la factura.
+  // El servidor tiene candado: un solo automático por pedido, aunque se recargue.
+  // Nunca en silencio: el resultado queda pintado sobre la barra de abajo.
+  async function enviarCorreoHoja(opciones) {
+    if (enviandoCorreo) return
+    const automatico = opciones?.automatico === true
+    if (!automatico) {
+      if (!cliente?.EMAIL) { alert('El cliente no tiene email.'); return }
+      if (!window.confirm(`¿Mandar la hoja del pedido por correo a ${cliente.EMAIL}?`)) return
+    }
+    setEnviandoCorreo(true)
+    if (!automatico) setCorreoEstado(null)
+    try {
+      const ids = paginarItemsCliente(items).map((_, i) => `pdf-gracias-${i}`)
+      if (ids.length === 0) throw new Error('este pedido no tiene hoja que enviar')
+      await dejarPintar()
+      const pdf = await pdfDataUrlDesdeIds(ids)
+      const res = await fetch(`/api/pedidos/${encodeURIComponent(pedido.PEDIDO_ID)}/correo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pdf, automatico }),
+      })
+      const d = await res.json().catch(() => ({}))
+      if (d.omitido) {
+        // Otra tienda (YAW/IND): no se dice nada. Sin email: se avisa.
+        if (!d.silencioso) setCorreoEstado({ tipo: 'info', texto: `✉️ ${d.error}` })
+        return
+      }
+      if (!res.ok || !d.ok) throw new Error(d.error || `Error ${res.status}`)
+      setCorreoEstado({ tipo: 'ok', texto: d.yaEnviado ? `✉️ La hoja ya se había enviado a ${d.para}` : `✉️ Hoja enviada por correo a ${d.para}` })
+    } catch (e) {
+      setCorreoEstado({ tipo: 'error', texto: `⚠️ La hoja NO salió por correo — el cliente no la recibió. ${e?.message || 'error desconocido'}` })
+    } finally {
+      setEnviandoCorreo(false)
+    }
+  }
+
+  // Ficha recién creada → correo automático UNA vez, cuando ya cargaron pedido,
+  // prendas y cliente (la pausa deja pintar la zona oculta de las hojas).
+  useEffect(() => {
+    if (!isNew || correoAutoRef.current || loading || !pedido) return
+    if (String(pedido.TIENDA_ID || '').toUpperCase() !== 'MANDARINA') return
+    correoAutoRef.current = true
+    setTimeout(() => { enviarCorreoHoja({ automatico: true }) }, 1800)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- corre una sola vez (candado)
+  }, [isNew, loading, pedido])
 
   const [enviandoFactura, setEnviandoFactura] = useState(false)
   // Cambio de estado del pedido (combo de ADMIN). Los estados finales se
@@ -1287,12 +1340,31 @@ export default function PedidoDetailPage() {
             <button onClick={() => { setWaEstado(null); setWaCompartir(null) }} aria-label="Cerrar aviso" className="px-1 text-gray-400 hover:text-white">✕</button>
           </div>
         )}
+        {/* Aviso del ✉️ correo: qué pasó con la hoja (nunca en silencio). */}
+        {(correoEstado || enviandoCorreo) && (
+          <div role={correoEstado?.tipo === 'error' ? 'alert' : 'status'} className={`mb-2 rounded-xl px-3 py-2 text-xs border flex items-center gap-2 ${
+            !correoEstado ? 'bg-gray-500/10 border-gray-500/30 text-gray-300'
+              : correoEstado.tipo === 'ok' ? 'bg-green-500/10 border-green-500/30 text-green-400'
+              : correoEstado.tipo === 'info' ? 'bg-yellow-500/10 border-yellow-500/30 text-yellow-300'
+              : 'bg-red-500/10 border-red-500/30 text-red-400'
+          }`}>
+            <span className="flex-1 min-w-0">{correoEstado ? correoEstado.texto : '⏳ Mandando la hoja por correo…'}</span>
+            {correoEstado && <button onClick={() => setCorreoEstado(null)} aria-label="Cerrar aviso" className="px-1 text-gray-400 hover:text-white">✕</button>}
+          </div>
+        )}
         {/* Fila 1: acciones principales */}
         <div className="flex gap-2 mb-2">
           {!['DISEÑO','ESTAMPADO','SUBLIMACION','BORDADO','DESPACHO'].includes(user?.rol) && (
             <button onClick={sendWhatsApp} disabled={enviandoWa} aria-busy={enviandoWa}
               className="btn-secondary flex-1 text-sm disabled:opacity-60 disabled:cursor-wait">
               {enviandoWa ? '⏳ Hoja…' : '📱 WA'}
+            </button>
+          )}
+          {(user?.rol==='ADMIN'||user?.rol==='VENDEDOR') && String(pedido.TIENDA_ID||'').toUpperCase()==='MANDARINA' && (
+            <button onClick={() => enviarCorreoHoja()} disabled={enviandoCorreo} aria-busy={enviandoCorreo}
+              title={cliente?.EMAIL ? `Mandar la hoja a ${cliente.EMAIL}` : 'El cliente no tiene email'}
+              className="btn-secondary flex-1 text-sm disabled:opacity-60 disabled:cursor-wait">
+              {enviandoCorreo ? '⏳ Correo…' : '✉️ Correo'}
             </button>
           )}
           <button onClick={()=>setShowPdfPreview(true)} className="btn-secondary flex-1 text-sm">👁️ PDF</button>
