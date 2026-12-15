@@ -15,6 +15,7 @@ import { capturarHojasComoJpg, pesoKbDataUrl, dejarPintar, pdfDataUrlDesdeIds } 
 import { enviarHojaPedido, avisarHojaFallida } from '@/lib/aviso-padre'
 import { numeroWhatsapp, mensajeWhatsappPedido, urlWhatsapp, dataUrlABlob } from '@/lib/whatsappPedido'
 import { botonFactura } from '@/lib/facturas-visibilidad'
+import { CORREO_AUTOMATICO_ACTIVO, esVentaReciente } from '@/lib/correoPedido'
 import { MOTIVOS, etiquetaMotivo } from '@/lib/motivos-factura'
 import { pideConfirmacion } from '@/lib/estados-finales'
 import { useTeclaEscape } from '@/lib/useTeclaEscape'
@@ -34,6 +35,8 @@ export default function PedidoDetailPage() {
   // botón «📤 Enviar» del historial del inbox, que abre esta pantalla escondida.
   // El «¿seguro?» lo pregunta el inbox antes de abrirla.
   const autoEnviar = esEmbed && searchParams.get('autoenviar') === '1'
+  // ?correoprueba=1 (solo ADMIN): el botón ✉️ manda a NUESTRO buzón, no al cliente.
+  const correoPrueba = searchParams.get('correoprueba') === '1'
   const autoEnviadoRef = useRef(false)
   const [user, setUser] = useState(null)
   const [decidiendoPago, setDecidiendoPago] = useState(null) // transferencia de la tienda: confirmando/rechazando
@@ -341,7 +344,14 @@ export default function PedidoDetailPage() {
     if (!pedido) { avisarHojaFallida({ pedidoId: params.id, motivo: noEncontrado ? 'el pedido no existe o no tienes permiso' : 'no se pudo cargar el pedido' }); return }
     // Sin clearTimeout a propósito: si `pedido` cambia en la espera, la limpieza
     // cancelaría el envío y el candado (autoEnviadoRef) ya no dejaría reintentar.
-    setTimeout(() => { enviarHojaAlInbox({ automatico: true }) }, 1500)
+    setTimeout(async () => {
+      // El inbox cierra esta pantalla oculta apenas recibe la hoja: el correo va
+      // ANTES, con tope de 10 s para que nunca frene la hoja del chat.
+      if (CORREO_AUTOMATICO_ACTIVO && String(pedido.TIENDA_ID || '').toUpperCase() === 'MANDARINA' && esVentaReciente(pedido.FECHA_PEDIDO)) {
+        await Promise.race([enviarCorreoHoja({ automatico: true }), new Promise((r) => setTimeout(r, 10000))])
+      }
+      enviarHojaAlInbox({ automatico: true })
+    }, 1500)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- corre una sola vez (candado)
   }, [autoEnviar, loading, pedido])
 
@@ -353,7 +363,7 @@ export default function PedidoDetailPage() {
   async function enviarCorreoHoja(opciones) {
     if (enviandoCorreo) return
     const automatico = opciones?.automatico === true
-    if (!automatico) {
+    if (!automatico && !correoPrueba) {
       if (!cliente?.EMAIL) { alert('El cliente no tiene email.'); return }
       if (!window.confirm(`¿Mandar la hoja del pedido por correo a ${cliente.EMAIL}?`)) return
     }
@@ -367,7 +377,7 @@ export default function PedidoDetailPage() {
       const res = await fetch(`/api/pedidos/${encodeURIComponent(pedido.PEDIDO_ID)}/correo`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pdf, automatico }),
+        body: JSON.stringify({ pdf, automatico, prueba: correoPrueba && !automatico }),
       })
       const d = await res.json().catch(() => ({}))
       if (d.omitido) {
@@ -387,7 +397,7 @@ export default function PedidoDetailPage() {
   // Ficha recién creada → correo automático UNA vez, cuando ya cargaron pedido,
   // prendas y cliente (la pausa deja pintar la zona oculta de las hojas).
   useEffect(() => {
-    if (!isNew || correoAutoRef.current || loading || !pedido) return
+    if (!CORREO_AUTOMATICO_ACTIVO || !isNew || correoAutoRef.current || loading || !pedido) return
     if (String(pedido.TIENDA_ID || '').toUpperCase() !== 'MANDARINA') return
     correoAutoRef.current = true
     setTimeout(() => { enviarCorreoHoja({ automatico: true }) }, 1800)
@@ -1364,7 +1374,7 @@ export default function PedidoDetailPage() {
             <button onClick={() => enviarCorreoHoja()} disabled={enviandoCorreo} aria-busy={enviandoCorreo}
               title={cliente?.EMAIL ? `Mandar la hoja a ${cliente.EMAIL}` : 'El cliente no tiene email'}
               className="btn-secondary flex-1 text-sm disabled:opacity-60 disabled:cursor-wait">
-              {enviandoCorreo ? '⏳ Correo…' : '✉️ Correo'}
+              {enviandoCorreo ? '⏳ Correo…' : correoPrueba ? '✉️ Prueba' : '✉️ Correo'}
             </button>
           )}
           <button onClick={()=>setShowPdfPreview(true)} className="btn-secondary flex-1 text-sm">👁️ PDF</button>

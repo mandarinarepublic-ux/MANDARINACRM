@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
-import { decidirCorreoAuto, armarCorreoVenta, base64DePdf } from '../lib/correoPedido.js'
+import { decidirCorreoAuto, armarCorreoVenta, base64DePdf, leerCandado, esVentaReciente } from '../lib/correoPedido.js'
 
 test('solo MANDARINA manda la hoja por correo', () => {
   assert.strictEqual(decidirCorreoAuto({ tiendaId: 'MANDARINA', email: 'a@b.com' }).enviar, true)
@@ -78,6 +78,27 @@ test('la ruta reserva ANTES de mandar y registra los fallos', () => {
 test('la pantalla manda el correo sola al crear y muestra el resultado', () => {
   const src = readFileSync(new URL('../app/dashboard/pedido/[id]/page.js', import.meta.url), 'utf8')
   assert.match(src, /enviarCorreoHoja\(\{ automatico: true \}\)/)
-  assert.match(src, /if \(!isNew \|\| correoAutoRef\.current/)
+  assert.match(src, /!isNew \|\| correoAutoRef\.current/)
   assert.match(src, /La hoja NO salió por correo/)
+})
+
+test('☠️ un envío cortado a medias NO se cuenta como enviado', () => {
+  const ahora = new Date('2026-12-15T18:00:00Z')
+  assert.strictEqual(leerCandado({ estado: 'ENVIADO', creado_en: '2026-12-15T10:00:00Z' }, ahora), 'enviado')
+  assert.strictEqual(leerCandado({ estado: 'ENVIANDO', creado_en: '2026-12-15T17:59:30Z' }, ahora), 'enviando')
+  assert.strictEqual(leerCandado({ estado: 'ENVIANDO', creado_en: '2026-12-15T17:00:00Z' }, ahora), 'dudoso')
+  assert.strictEqual(leerCandado(null, ahora), 'dudoso')
+})
+
+test('el automático es solo para ventas recientes', () => {
+  const ahora = new Date('2026-12-15T18:00:00Z')
+  assert.strictEqual(esVentaReciente('2026-12-15T10:00:00+00:00', ahora), true)
+  assert.strictEqual(esVentaReciente('2026-12-10T10:00:00+00:00', ahora), false)
+  assert.strictEqual(esVentaReciente('', ahora), false)
+})
+
+test('☠️ la prueba exige ADMIN y nunca usa el email del cliente', () => {
+  const src = readFileSync(new URL('../app/api/pedidos/[id]/correo/route.js', import.meta.url), 'utf8')
+  assert.match(src, /ROL !== 'ADMIN'/)
+  assert.match(src, /email: prueba \? process\.env\.SMTP_USER : cliente\?\.EMAIL/)
 })

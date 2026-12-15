@@ -11,14 +11,15 @@ export const maxDuration = 30
 //   la base: un solo envío automático por pedido (índice único parcial). Recargar
 //   la ficha o abrirla en dos pestañas NO manda dos correos.
 // automatico = false → el botón ✉️ Correo: reenvío a pedido de una persona.
+// prueba = true → solo ADMIN: el correo va a NUESTRO buzón (SMTP_USER), nunca al cliente.
 
 import { getPedidoById } from '@/lib/db/pedidos'
 import { getClienteById } from '@/lib/db/clientes'
 import { getSupabase } from '@/lib/supabase'
 import { registrarEvento } from '@/lib/eventos'
-import { sesionActual } from '@/lib/auth'
+import { sesionActual, usuarioDeSesion } from '@/lib/auth'
 import { rechazoSiPedidoAjeno } from '@/lib/pedidoAjeno'
-import { decidirCorreoAuto, armarCorreoVenta, base64DePdf } from '@/lib/correoPedido'
+import { decidirCorreoAuto, armarCorreoVenta, base64DePdf, leerCandado, esVentaReciente, CORREO_AUTOMATICO_ACTIVO } from '@/lib/correoPedido'
 import { enviarCorreo, correoConfigurado } from '@/lib/correo'
 
 const TOPE_PDF_BYTES = 3.5 * 1024 * 1024   // Vercel corta el cuerpo en 4,5 MB
@@ -28,15 +29,27 @@ export async function POST(req, { params }) {
   let filaId = null
   try {
     const body = await req.json().catch(() => ({}))
-    const automatico = body?.automatico === true
+    const prueba = body?.prueba === true
+    const automatico = body?.automatico === true && !prueba
+    if (prueba) {
+      const u = await usuarioDeSesion()
+      if (!u.ok || u.usuario?.ROL !== 'ADMIN') return Response.json({ ok: false, error: 'La prueba es solo para ADMIN' }, { status: 403 })
+    }
+    if (automatico && !CORREO_AUTOMATICO_ACTIVO) {
+      return Response.json({ ok: false, omitido: true, silencioso: true, error: 'el envío automático está apagado' })
+    }
 
     const pedido = await getPedidoById(pedidoId)
     if (!pedido) return Response.json({ ok: false, error: `El pedido ${pedidoId} no existe` }, { status: 404 })
     const ajeno = await rechazoSiPedidoAjeno(pedido)
     if (ajeno) return ajeno
 
+    if (automatico && !esVentaReciente(pedido.FECHA_PEDIDO)) {
+      return Response.json({ ok: false, omitido: true, silencioso: true, error: 'el pedido no es reciente' })
+    }
+
     const cliente = pedido.CLIENTE_ID ? await getClienteById(pedido.CLIENTE_ID) : null
-    const decision = decidirCorreoAuto({ tiendaId: pedido.TIENDA_ID, email: cliente?.EMAIL })
+    const decision = decidirCorreoAuto({ tiendaId: pedido.TIENDA_ID, email: prueba ? process.env.SMTP_USER : cliente?.EMAIL })
     if (!decision.enviar) {
       return Response.json({ ok: false, omitido: true, silencioso: !!decision.silencioso, error: `No se mandó el correo: ${decision.motivo}` }, { status: 200 })
     }
@@ -62,11 +75,18 @@ export async function POST(req, { params }) {
       pedido_id: pedidoId,
       destinatario: decision.email,
       automatico,
+      ...(prueba ? { tipo: 'PRUEBA' } : {}),
       usuario: sesion?.id || null,
     }).select('id').single()
     if (errReserva) {
       if (errReserva.code === '23505') {
-        return Response.json({ ok: true, yaEnviado: true, para: decision.email })
+        const { data: previa } = await sb.from('correos_pedido').select('estado, creado_en, destinatario')
+          .eq('pedido_id', pedidoId).eq('tipo', 'HOJA_VENTA').eq('automatico', true).in('estado', ['ENVIANDO', 'ENVIADO'])
+          .order('creado_en', { ascending: false }).limit(1).maybeSingle()
+        const candado = leerCandado(previa)
+        if (candado === 'enviado') return Response.json({ ok: true, yaEnviado: true, para: previa.destinatario })
+        if (candado === 'enviando') return Response.json({ ok: false, omitido: true, error: 'la hoja se está mandando en este momento' })
+        return Response.json({ ok: false, error: 'un envío anterior quedó a medias y no se sabe si llegó. Mándala con el botón ✉️ Correo' }, { status: 409 })
       }
       throw new Error(`no se pudo registrar el envío: ${errReserva.message}`)
     }
@@ -75,7 +95,7 @@ export async function POST(req, { params }) {
     const correo = armarCorreoVenta({ pedido, cliente })
     const r = await enviarCorreo({
       para: decision.email,
-      asunto: correo.asunto,
+      asunto: prueba ? `[PRUEBA] ${correo.asunto}` : correo.asunto,
       texto: correo.texto,
       html: correo.html,
       adjuntos: [{ filename: correo.nombreArchivo, content: pdf, contentType: 'application/pdf' }],
@@ -88,7 +108,9 @@ export async function POST(req, { params }) {
       return Response.json({ ok: false, error: r.error }, { status: 502 })
     }
 
-    await sb.from('correos_pedido').update({ estado: 'ENVIADO', message_id: r.messageId, enviado_en: new Date().toISOString() }).eq('id', filaId)
+    const { error: errMarca } = await sb.from('correos_pedido').update({ estado: 'ENVIADO', message_id: r.messageId, enviado_en: new Date().toISOString() }).eq('id', filaId)
+    if (errMarca) await registrarEvento({ fuente: 'correo', nivel: 'aviso', pedidoId, mensaje: `La hoja SÍ salió por correo pero no se pudo anotar: ${errMarca.message}` })
+    filaId = null   // ya salió: un fallo de aquí en adelante no la puede marcar como ERROR
     return Response.json({ ok: true, para: decision.email })
   } catch (e) {
     console.error('pedidos/correo error:', e)
