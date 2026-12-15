@@ -741,7 +741,7 @@ Biblioteca o subidos ahí mismo) → tallas con cantidad → resumen a escala �
   (`lib/mesaNavegador.js` + `lib/mesaPdf.js`); por Vercel no pasa ningún arte.
 - Tablas `crm.medidas_sublimacion` y `crm.orquestador_proyectos`; columna `crm.diseno_archivos.piezas`
   (frente / espalda / manga / manga_izq / manga_der, opcional). SQL en `docs/sql/2026-12-15-orquestador.sql`.
-- **Sin medida, bloqueadas:** 8, 10 y 12 AÑOS y 3XL. Las pone un ADMIN en «📐 Medidas».
+- Medidas cargadas de 3 AÑOS a 3XL (15-dic). Una talla sin medida sale bloqueada; la pone un ADMIN en «📐 Medidas».
 - ☠️ Leer un arte de R2 en el navegador va con `cache:'no-store'`: la copia que guardó un `<img>` viene sin CORS.
 - **Probado en producción:** dos proyectos (24 y 28 piezas), mangas iguales y distintas, PDF con la
   medida exacta; y un pedido real de 5 prendas con artes pesados (657 cm; el PDF hecho a mano, 659).
