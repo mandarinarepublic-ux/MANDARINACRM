@@ -3,7 +3,7 @@
 // que guarda un PDF por mesa en la carpeta elegida.
 import { useEffect, useRef, useState } from 'react'
 import { MESA, nombreMesa, NOMBRE_PIEZA, resumenCorte } from '@/lib/orquestador'
-import { armarMesa, elegirCarpeta, guardarPdf, puedeElegirCarpeta } from '@/lib/mesaNavegador'
+import { abrirCarpeta, abrirPdf, armarMesa, elegirCarpeta, guardadosDe, guardarPdf, puedeElegirCarpeta, recordarGuardados } from '@/lib/mesaNavegador'
 import { Avance } from './ElegirDiseno'
 
 const COLORES = ['#fbbf77', '#93c5fd', '#86efac', '#f9a8d4', '#c4b5fd', '#fde047', '#5eead4', '#fca5a5', '#d6d3d1', '#a5b4fc']
@@ -15,8 +15,8 @@ const COLORES = ['#fbbf77', '#93c5fd', '#86efac', '#f9a8d4', '#c4b5fd', '#fde047
 export default function Resumen({ proyecto, productos, medidas, piezas, acomodo, avisos, hechas, aceptar, anotar, volver, alOcupar }) {
   const [corriendo, setCorriendo] = useState(false)
   const [avance, setAvance] = useState(null)
-  const [carpeta, setCarpeta] = useState('')
-  const [guardados, setGuardados] = useState([])
+  const [carpeta, setCarpeta] = useState(null)     // permiso de la última carpeta; null = Descargas
+  const [guardados, setGuardados] = useState([])   // [{ nombre, archivo }]
   const [error, setError] = useState('')
   const parar = useRef(false)
   const total = acomodo.mesas.length
@@ -31,6 +31,15 @@ export default function Resumen({ proyecto, productos, medidas, piezas, acomodo,
     return () => window.removeEventListener('beforeunload', aviso)
   }, [corriendo, alOcupar])
 
+  // Al volver a un proyecto ya guardado en esta computadora, sus enlaces siguen ahí.
+  const yaHechas = useRef(hechas.length > 0)
+  useEffect(() => {
+    if (!yaHechas.current) return
+    guardadosDe(proyecto.id).then((g) => { if (g) { setCarpeta(g.carpeta); setGuardados(g.archivos) } })
+  }, [proyecto.id])
+
+  const abrir = (hacer) => { setError(''); hacer().catch((e) => setError(e.message)) }
+
   async function empezar(deNuevo) {
     setError('')
     let destino = null
@@ -39,12 +48,13 @@ export default function Resumen({ proyecto, productos, medidas, piezas, acomodo,
         destino = await elegirCarpeta()
         if (!destino) return
       }
-      setCarpeta(destino?.name || 'Descargas')
+      setCarpeta(destino)
       setCorriendo(true)
-      setGuardados([])
       parar.current = false
       const ya = deNuevo ? [] : await aceptar()
       const listas = [...ya]
+      const archivos = ya.length ? [...guardados] : []
+      setGuardados(archivos)
       const cola = acomodo.mesas.map((_, i) => i).filter((i) => !ya.includes(i))
       const arteDe = new Map(piezas.map((p) => [p.id, p.arteId]))
       const blobs = new Map()
@@ -53,8 +63,9 @@ export default function Resumen({ proyecto, productos, medidas, piezas, acomodo,
         const texto = `Mesa ${i + 1} de ${total}`
         setAvance([texto, n / cola.length])
         const pdf = await armarMesa(acomodo.mesas[i], piezas, blobs, (p) => setAvance([texto, (n + p * 0.95) / cola.length]))
-        const nombre = await guardarPdf(destino, nombreMesa(proyecto, i, total, acomodo.mesas[i].largo), pdf)
-        setGuardados((g) => [...g, nombre])
+        archivos.push(await guardarPdf(destino, nombreMesa(proyecto, i, total, acomodo.mesas[i].largo), pdf))
+        setGuardados([...archivos])
+        if (destino) await recordarGuardados(proyecto.id, { carpeta: destino, archivos })
         listas.push(i)
         if (!deNuevo) await anotar(listas)
         // Suelta los artes que ya no hacen falta en las mesas que siguen.
@@ -94,8 +105,15 @@ export default function Resumen({ proyecto, productos, medidas, piezas, acomodo,
           {error && <p className="text-sm text-red-300" role="alert">{error}</p>}
           {guardados.length > 0 && (
             <div className="text-sm text-gray-300">
-              <p className="font-semibold text-emerald-300">Guardados en «{carpeta}»:</p>
-              <ul>{guardados.map((g) => <li key={g}>✓ {g}</li>)}</ul>
+              <div className="flex flex-wrap items-center gap-3 mb-1">
+                <p className="font-semibold text-emerald-300">Guardados en «{carpeta?.name || 'Descargas'}»</p>
+                {carpeta && <button type="button" className="btn-secondary min-h-[40px] px-4 text-sm" onClick={() => abrir(() => abrirCarpeta(carpeta))}>📂 Abrir carpeta</button>}
+              </div>
+              <ul>{guardados.map((g) => (
+                <li key={g.nombre}>{g.archivo
+                  ? <button type="button" className="min-h-[36px] text-left text-mandarina-400 underline hover:text-white" onClick={() => abrir(() => abrirPdf(g.archivo))}>📄 {g.nombre}</button>
+                  : <>✓ {g.nombre}</>}</li>
+              ))}</ul>
             </div>
           )}
         </div>
