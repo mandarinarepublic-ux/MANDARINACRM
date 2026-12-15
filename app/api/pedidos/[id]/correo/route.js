@@ -17,9 +17,9 @@ import { getPedidoById } from '@/lib/db/pedidos'
 import { getClienteById } from '@/lib/db/clientes'
 import { getSupabase } from '@/lib/supabase'
 import { registrarEvento } from '@/lib/eventos'
-import { sesionActual, usuarioDeSesion } from '@/lib/auth'
+import { usuarioDeSesion } from '@/lib/auth'
 import { rechazoSiPedidoAjeno } from '@/lib/pedidoAjeno'
-import { decidirCorreoAuto, armarCorreoVenta, base64DePdf, leerCandado, esVentaReciente, CORREO_AUTOMATICO_ACTIVO } from '@/lib/correoPedido'
+import { decidirCorreoAuto, armarCorreoVenta, base64DePdf, leerCandado, esVentaReciente, puedeMandarCorreo, TOPE_CORREOS_DIA, CORREO_AUTOMATICO_ACTIVO } from '@/lib/correoPedido'
 import { enviarCorreo, correoConfigurado } from '@/lib/correo'
 
 const TOPE_PDF_BYTES = 3.5 * 1024 * 1024   // Vercel corta el cuerpo en 4,5 MB
@@ -31,9 +31,12 @@ export async function POST(req, { params }) {
     const body = await req.json().catch(() => ({}))
     const prueba = body?.prueba === true
     const automatico = body?.automatico === true && !prueba
+    // Sale del buzón oficial con un PDF armado en el navegador: solo una persona de ventas.
+    const u = await usuarioDeSesion()
+    if (!u.ok) return Response.json({ ok: false, error: u.error }, { status: u.status })
+    if (!puedeMandarCorreo(u.usuario)) return Response.json({ ok: false, error: 'No tienes permiso para mandar correos a clientes' }, { status: 403 })
     if (prueba) {
-      const u = await usuarioDeSesion()
-      if (!u.ok || u.usuario?.ROL !== 'ADMIN') return Response.json({ ok: false, error: 'La prueba es solo para ADMIN' }, { status: 403 })
+      if (u.usuario.ROL !== 'ADMIN') return Response.json({ ok: false, error: 'La prueba es solo para ADMIN' }, { status: 403 })
     }
     if (automatico && !CORREO_AUTOMATICO_ACTIVO) {
       return Response.json({ ok: false, omitido: true, silencioso: true, error: 'el envío automático está apagado' })
@@ -66,8 +69,14 @@ export async function POST(req, { params }) {
       return Response.json({ ok: false, error: 'La hoja pesa demasiado para mandarla por correo' }, { status: 413 })
     }
 
-    const sesion = await sesionActual()
     const sb = getSupabase()
+
+    const { count, error: errTope } = await sb.from('correos_pedido').select('id', { count: 'exact', head: true })
+      .eq('pedido_id', pedidoId).gte('creado_en', new Date(Date.now() - 24 * 3600 * 1000).toISOString())
+    if (errTope) throw new Error(`no se pudo revisar el tope de envíos: ${errTope.message}`)
+    if (count >= TOPE_CORREOS_DIA) {
+      return Response.json({ ok: false, error: `Este pedido ya tiene ${count} envíos por correo hoy. Prueba mañana o mándala por WhatsApp` }, { status: 429 })
+    }
 
     // Reservar ANTES de mandar. Si el índice único choca, otro envío automático
     // ya salió (o está saliendo): no se manda otro.
@@ -76,7 +85,7 @@ export async function POST(req, { params }) {
       destinatario: decision.email,
       automatico,
       ...(prueba ? { tipo: 'PRUEBA' } : {}),
-      usuario: sesion?.id || null,
+      usuario: u.usuario.USUARIO_ID || u.usuario.ID || null,
     }).select('id').single()
     if (errReserva) {
       if (errReserva.code === '23505') {

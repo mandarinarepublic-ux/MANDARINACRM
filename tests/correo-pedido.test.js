@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
-import { decidirCorreoAuto, armarCorreoVenta, base64DePdf, leerCandado, esVentaReciente } from '../lib/correoPedido.js'
+import { decidirCorreoAuto, armarCorreoVenta, base64DePdf, leerCandado, esVentaReciente, puedeMandarCorreo } from '../lib/correoPedido.js'
 
 test('solo MANDARINA manda la hoja por correo', () => {
   assert.strictEqual(decidirCorreoAuto({ tiendaId: 'MANDARINA', email: 'a@b.com' }).enviar, true)
@@ -101,4 +101,12 @@ test('☠️ la prueba exige ADMIN y nunca usa el email del cliente', () => {
   const src = readFileSync(new URL('../app/api/pedidos/[id]/correo/route.js', import.meta.url), 'utf8')
   assert.match(src, /ROL !== 'ADMIN'/)
   assert.match(src, /email: prueba \? process\.env\.SMTP_USER : cliente\?\.EMAIL/)
+})
+
+test('☠️ el taller y las máquinas no mandan correos desde el buzón oficial', () => {
+  assert.strictEqual(puedeMandarCorreo({ ROL: 'ADMIN' }), true)
+  assert.strictEqual(puedeMandarCorreo({ ROL: 'VENDEDOR' }), true)
+  assert.strictEqual(puedeMandarCorreo({ ROL: 'DISEÑO', ACCESOS: ['VENTAS'] }), true)
+  for (const ROL of ['DISEÑO', 'DESPACHO', 'CORTE']) assert.strictEqual(puedeMandarCorreo({ ROL, ACCESOS: [] }), false)
+  assert.strictEqual(puedeMandarCorreo(null), false)
 })
