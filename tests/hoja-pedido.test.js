@@ -279,3 +279,21 @@ test('dejarPintar se resuelve si requestAnimationFrame ni existe', async () => {
   delete globalThis.requestAnimationFrame
   try { await dejarPintar() } finally { globalThis.requestAnimationFrame = antes }
 })
+
+// ─── La hoja se captura con html2canvas, y tiene dos trampas (15-dic-2026) ───
+
+test('☠️ el texto de las hojas no se corre: la imagen de medida sigue en línea', () => {
+  // Si html2canvas cambia su imagen de medida, la regla de globals.css deja de
+  // aplicar en silencio y vuelven los textos cortados en todas las hojas.
+  const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
+  const prefijo = css.match(/body > div > img\[src\^="([^"]+)"\]\s*\{\s*display:\s*inline-block/)?.[1]
+  assert.ok(prefijo, 'falta la regla en app/globals.css')
+  const lib = readFileSync(new URL('../node_modules/html2canvas/dist/html2canvas.js', import.meta.url), 'utf8')
+  const imagen = lib.match(/SMALL_IMAGE = '([^']+)'/)?.[1]
+  assert.ok(imagen?.startsWith(prefijo), 'html2canvas ya no usa esa imagen de medida')
+})
+
+test('las fotos de las hojas no usan object-fit: cover (html2canvas las aplasta)', () => {
+  const hoja = readFileSync(new URL('../components/pedido/PdfPedido.js', import.meta.url), 'utf8')
+  assert.ok(!/objectFit:\s*'cover'/.test(hoja))
+})

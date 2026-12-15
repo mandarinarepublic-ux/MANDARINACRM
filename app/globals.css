@@ -13,6 +13,13 @@
      body siempre le ganaba: se deja igual a lo que se VE para no engañar. */
   body { font-family: theme('fontFamily.sans'); }
 
+  /* ☠️ NO BORRAR: sin esto TODAS las hojas (WhatsApp, correo, PDF, impresión)
+     salen con el texto corrido hacia abajo y líneas cortadas. html2canvas mide
+     dónde apoya la letra con una imagen de 1 px puesta junto a un texto, y
+     Tailwind vuelve `display:block` a toda <img>: la imagen cae a la línea de
+     abajo y la medida sale mal. Aquí esa imagen (y solo esa) vuelve a ser en línea. */
+  body > div > img[src^="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP"] { display: inline-block; }
+
   /* El CRM es oscuro siempre: con esto los controles nativos (barras de scroll,
      calendario de <input type="date">, <select> abierto, autocompletado) también
      salen oscuros en vez de blancos. */

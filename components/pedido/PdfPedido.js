@@ -49,6 +49,21 @@ function BloqueTexto({ valor, titulo }) {
 }
 
 /**
+ * Foto dentro de una hoja que se captura. Va como FONDO y no como <img> porque
+ * html2canvas no conoce `object-fit`: estiraba las fotos verticales al cuadrado.
+ * Se muestra ENTERA: recortada al centro le cortaba la capucha a los hoodies.
+ */
+function FotoHoja({ url, lado, style }) {
+  return (
+    <div role="img" aria-label="Foto de la prenda" style={{
+      width:`${lado}px`, height:`${lado}px`, boxSizing:'border-box', borderRadius:'8px',
+      backgroundImage:`url("${String(url).replace(/["\\\n]/g, encodeURIComponent)}")`,
+      backgroundSize:'contain', backgroundPosition:'center', backgroundRepeat:'no-repeat', ...style,
+    }} />
+  )
+}
+
+/**
  * Una prenda en la hoja del cliente. En franja de ancho completo la foto y la
  * tipografía crecen; en media hoja se compacta para que la pareja calce pareja.
  */
@@ -63,7 +78,7 @@ function PrendaCliente({ item, numero, tiendaColor, anchoCompleto }) {
     <div style={{ backgroundColor:'#fafafa', borderRadius:'10px', border:'1px solid #e0e0e0', overflow:'hidden' }}>
       <div style={{ float:'left', padding: anchoCompleto ? '11px 12px 11px 12px' : '9px 9px 9px 10px' }}>
         {fotoUrl
-          ? <img src={imagenAncho(fotoUrl, 400)} style={{ width:`${foto}px`, height:`${foto}px`, objectFit:'cover', borderRadius:'8px', border:'2px solid #e0e0e0', display:'block' }} alt="" />
+          ? <FotoHoja url={imagenAncho(fotoUrl, 400)} lado={foto} style={{ border:'2px solid #e0e0e0' }} />
           : <div style={{ width:`${foto}px`, height:`${foto}px`, backgroundColor:'#eee', borderRadius:'8px' }} />
         }
       </div>
@@ -175,7 +190,7 @@ export function PdfGraciasPagina({
             </div>
             <div style={{ backgroundColor:'rgba(0,0,0,0.28)', borderRadius:'10px', padding:'10px 14px', maxWidth:'240px' }}>
               <div style={{ fontSize:'11px', color:'#fff', lineHeight:1.6, fontWeight:'500' }}>
-                {esMandarina ? 'Tu pedido fue confeccionado con mucho cariño. Esperamos que lo disfrutes.' : 'Tu pedido fue preparado especialmente para ti. ¡Gracias por elegirnos!'}
+                {esMandarina ? 'Ya recibimos tu pedido y lo haremos con mucho cariño.' : 'Tu pedido fue preparado especialmente para ti. ¡Gracias por elegirnos!'}
               </div>
             </div>
           </div>
@@ -479,7 +494,7 @@ export function PdfConfeccionPagina({ pedido, items, tiendaColor, paginaActual, 
                         <div key={ri} style={{ overflow:'hidden', marginBottom:ri < fotoRows.length-1 ? '5px' : '0' }}>
                           {row.map((f, fi) => (
                             <div key={fi} style={{ float:'left', textAlign:'center', marginRight:fi < row.length-1 ? '5px' : '0' }}>
-                              <img src={imagenAncho(f.url, 600)} style={{ width:`${fotoSizePx}px`, height:`${fotoSizePx}px`, objectFit:'cover', borderRadius:'8px', border:'1.5px solid #1a1a1a', display:'block' }} />
+                              <FotoHoja url={imagenAncho(f.url, 600)} lado={fotoSizePx} style={{ border:'1.5px solid #1a1a1a' }} />
                               <div style={{ fontSize:'8px', color:'#1a1a1a', marginTop:'3px', textTransform:'uppercase', letterSpacing:'0.5px', fontWeight:'700' }}>{f.label}</div>
                             </div>
                           ))}
