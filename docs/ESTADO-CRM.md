@@ -744,6 +744,7 @@ Biblioteca o subidos ahí mismo) → tallas con cantidad → resumen a escala �
 - **Sin medida, bloqueadas:** 8, 10 y 12 AÑOS y 3XL. Las pone un ADMIN en «📐 Medidas».
 - ☠️ Leer un arte de R2 en el navegador va con `cache:'no-store'`: la copia que guardó un `<img>` viene sin CORS.
 - **Probado en producción:** dos proyectos (24 y 28 piezas), mangas iguales y distintas, PDF con la
-  medida exacta. NO probado: la ventana de carpeta de Windows, la sesión de un DISEÑO, artes de más de 10 MB.
-- **Pendiente:** cargar los otros artes Ugly de impresión a la Biblioteca, marcados por pieza; luego,
-  llenar el proyecto solo desde los pedidos.
+  medida exacta; y un pedido real de 5 prendas con artes pesados (657 cm; el PDF hecho a mano, 659).
+  NO probado: la ventana de carpeta de Windows ni la sesión de un DISEÑO.
+- Los 61 diseños Ugly de impresión están en la Biblioteca con sus piezas marcadas (`clave_carga` `ugly-impresion|…`).
+- **Pendiente:** llenar el proyecto solo desde los pedidos.
