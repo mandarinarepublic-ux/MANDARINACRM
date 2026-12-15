@@ -1,4 +1,5 @@
 'use client'
+import AvisoDetalleCliente from '@/components/pedido/AvisoDetalleCliente'
 import { useState, useEffect, useRef, useId, useCallback } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -77,7 +78,7 @@ function ItemEditor({ item, onSave, onDirty }) {
         <div><label className="label" htmlFor={idCampo('cantidad')}>Cantidad</label><input id={idCampo('cantidad')} type="number" min="1" inputMode="numeric" className="input text-sm" value={data.CANTIDAD} onChange={e=>setData(d=>({...d,CANTIDAD:e.target.value}))} /></div>
         <div><label className="label" htmlFor={idCampo('precio')}>Precio $</label><InputDinero id={idCampo('precio')} className="input text-sm" value={data.PRECIO_UNIT} onChange={e=>setData(d=>({...d,PRECIO_UNIT:e.target.value}))} /></div>
         <div className="col-span-2"><label className="label" htmlFor={idCampo('area')}>Área</label><select id={idCampo('area')} className="input text-sm" value={data.AREA} onChange={e=>setData(d=>({...d,AREA:e.target.value}))}>{opcionesConValor(AREAS, data.AREA).map(a=><option key={a} value={a}>{a}</option>)}</select></div>
-        <div className="col-span-2"><label className="label" htmlFor={idCampo('detalle')}>Detalle / instrucciones</label><textarea id={idCampo('detalle')} className="input resize-none text-sm" rows={2} value={data.DETALLE_PERSONALIZADO} onChange={e=>setData(d=>({...d,DETALLE_PERSONALIZADO:e.target.value}))} /></div>
+        <div className="col-span-2"><label className="label" htmlFor={idCampo('detalle')}>Detalle / instrucciones</label><textarea id={idCampo('detalle')} className="input resize-none text-sm" rows={2} value={data.DETALLE_PERSONALIZADO} onChange={e=>setData(d=>({...d,DETALLE_PERSONALIZADO:e.target.value}))} /><AvisoDetalleCliente /></div>
       </div>
       <div>
         <div className="label" id={idCampo('fotos')}>Fotos del diseño</div>

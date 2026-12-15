@@ -1,4 +1,5 @@
 'use client'
+import AvisoDetalleCliente from './AvisoDetalleCliente'
 import { useState, useId } from 'react'
 import { subirFoto } from '@/lib/subirImagen'
 import ZonaSubida from '@/components/diseno/ZonaSubida'
@@ -167,7 +168,7 @@ export default function ItemProducto({ item, index, onChange, onRemove, onDuplic
               <label className="label" htmlFor={idCampo('detalle')}>Detalle *</label>
               <textarea id={idCampo('detalle')} className="input resize-none text-sm" rows={2}
                 placeholder="Descripción del diseño…" value={item.detalle || ''}
-                onChange={e => onChange({...item, detalle: e.target.value})} />
+                onChange={e => onChange({...item, detalle: e.target.value})} /><AvisoDetalleCliente />
             </div>
           </div>
 

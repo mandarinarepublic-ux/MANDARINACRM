@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
-import { decidirCorreoAuto, armarCorreoVenta, base64DePdf, leerCandado, esVentaReciente, puedeMandarCorreo } from '../lib/correoPedido.js'
+import { decidirCorreoAuto, armarCorreoVenta, base64DePdf, leerCandado, esVentaReciente, entraEnAutomatico, CORREO_AUTOMATICO_DESDE, puedeMandarCorreo } from '../lib/correoPedido.js'
 
 test('solo MANDARINA manda la hoja por correo', () => {
   assert.strictEqual(decidirCorreoAuto({ tiendaId: 'MANDARINA', email: 'a@b.com' }).enviar, true)
@@ -109,4 +109,18 @@ test('☠️ el taller y las máquinas no mandan correos desde el buzón oficial
   assert.strictEqual(puedeMandarCorreo({ ROL: 'DISEÑO', ACCESOS: ['VENTAS'] }), true)
   for (const ROL of ['DISEÑO', 'DESPACHO', 'CORTE']) assert.strictEqual(puedeMandarCorreo({ ROL, ACCESOS: [] }), false)
   assert.strictEqual(puedeMandarCorreo(null), false)
+})
+
+test('los pedidos anteriores a prender el automático no mandan correo solos', () => {
+  const desde = Date.parse(CORREO_AUTOMATICO_DESDE)
+  const ahora = new Date(desde + 3600 * 1000)
+  assert.strictEqual(entraEnAutomatico(new Date(desde - 60000).toISOString(), ahora), false)
+  assert.strictEqual(entraEnAutomatico(new Date(desde + 60000).toISOString(), ahora), true)
+  assert.strictEqual(entraEnAutomatico('', ahora), false)
+})
+
+test('en la hoja del cliente el detalle no se llama "Instrucciones"; en la de fábrica sí', () => {
+  const hoja = readFileSync(new URL('../components/pedido/PdfPedido.js', import.meta.url), 'utf8')
+  assert.match(hoja, /Detalle de tu prenda<\/div>/)
+  assert.match(hoja, /titulo="📋 Instrucciones"/)
 })

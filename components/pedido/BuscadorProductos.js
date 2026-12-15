@@ -1,4 +1,5 @@
 'use client'
+import AvisoDetalleCliente from './AvisoDetalleCliente'
 import { useState, useEffect, useRef, useId } from 'react'
 import { subirFoto } from '@/lib/subirImagen'
 import ZonaSubida from '@/components/diseno/ZonaSubida'
@@ -354,7 +355,7 @@ function ProductoDetail({ producto, onAdd, onCancel, onPendiente }) {
         <div className="col-span-2">
           <label className="label" htmlFor={idCampo('detalle')}>Detalle del diseño *</label>
           <textarea id={idCampo('detalle')} className="input resize-none" rows={2} placeholder="Descripción del diseño…"
-            value={detalle} onChange={e => setDetalle(e.target.value)} />
+            value={detalle} onChange={e => setDetalle(e.target.value)} /><AvisoDetalleCliente />
         </div>
       </div>
       <FotoUploader fotos={fotos} onChange={setFotos} />
@@ -511,7 +512,7 @@ function ProductoPersonalizado({ onAdd, onCancel, ocultarCancelar = false, onPen
           <label className="label" htmlFor={idCampo('detalle')}>Detalle / instrucciones *</label>
           <textarea id={idCampo('detalle')} className="input resize-none" rows={3}
             placeholder="Describe el diseño: corte, manga, estampado, colores…"
-            value={data.detalle} onChange={e => setData(p => ({...p, detalle: e.target.value}))} />
+            value={data.detalle} onChange={e => setData(p => ({...p, detalle: e.target.value}))} /><AvisoDetalleCliente />
         </div>
       </div>
       <FotoUploader fotos={fotos} onChange={setFotos} />

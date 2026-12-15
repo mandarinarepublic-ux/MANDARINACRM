@@ -19,7 +19,7 @@ import { getSupabase } from '@/lib/supabase'
 import { registrarEvento } from '@/lib/eventos'
 import { usuarioDeSesion } from '@/lib/auth'
 import { rechazoSiPedidoAjeno } from '@/lib/pedidoAjeno'
-import { decidirCorreoAuto, armarCorreoVenta, base64DePdf, leerCandado, esVentaReciente, puedeMandarCorreo, TOPE_CORREOS_DIA, CORREO_AUTOMATICO_ACTIVO } from '@/lib/correoPedido'
+import { decidirCorreoAuto, armarCorreoVenta, base64DePdf, leerCandado, entraEnAutomatico, puedeMandarCorreo, TOPE_CORREOS_DIA, CORREO_AUTOMATICO_ACTIVO } from '@/lib/correoPedido'
 import { enviarCorreo, correoConfigurado } from '@/lib/correo'
 
 const TOPE_PDF_BYTES = 3.5 * 1024 * 1024   // Vercel corta el cuerpo en 4,5 MB
@@ -47,7 +47,7 @@ export async function POST(req, { params }) {
     const ajeno = await rechazoSiPedidoAjeno(pedido)
     if (ajeno) return ajeno
 
-    if (automatico && !esVentaReciente(pedido.FECHA_PEDIDO)) {
+    if (automatico && !entraEnAutomatico(pedido.FECHA_PEDIDO)) {
       return Response.json({ ok: false, omitido: true, silencioso: true, error: 'el pedido no es reciente' })
     }
 

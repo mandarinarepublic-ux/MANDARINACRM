@@ -15,7 +15,7 @@ import { capturarHojasComoJpg, pesoKbDataUrl, dejarPintar, pdfDataUrlDesdeIds } 
 import { enviarHojaPedido, avisarHojaFallida } from '@/lib/aviso-padre'
 import { numeroWhatsapp, mensajeWhatsappPedido, urlWhatsapp, dataUrlABlob } from '@/lib/whatsappPedido'
 import { botonFactura } from '@/lib/facturas-visibilidad'
-import { CORREO_AUTOMATICO_ACTIVO, esVentaReciente } from '@/lib/correoPedido'
+import { CORREO_AUTOMATICO_ACTIVO, entraEnAutomatico } from '@/lib/correoPedido'
 import { MOTIVOS, etiquetaMotivo } from '@/lib/motivos-factura'
 import { pideConfirmacion } from '@/lib/estados-finales'
 import { useTeclaEscape } from '@/lib/useTeclaEscape'
@@ -347,7 +347,7 @@ export default function PedidoDetailPage() {
     setTimeout(async () => {
       // El inbox cierra esta pantalla oculta apenas recibe la hoja: el correo va
       // ANTES, con tope de 10 s para que nunca frene la hoja del chat.
-      if (CORREO_AUTOMATICO_ACTIVO && String(pedido.TIENDA_ID || '').toUpperCase() === 'MANDARINA' && esVentaReciente(pedido.FECHA_PEDIDO)) {
+      if (CORREO_AUTOMATICO_ACTIVO && String(pedido.TIENDA_ID || '').toUpperCase() === 'MANDARINA' && entraEnAutomatico(pedido.FECHA_PEDIDO)) {
         await Promise.race([enviarCorreoHoja({ automatico: true }), new Promise((r) => setTimeout(r, 10000))])
       }
       enviarHojaAlInbox({ automatico: true })

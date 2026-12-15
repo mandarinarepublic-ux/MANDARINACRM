@@ -107,7 +107,7 @@ function PrendaCliente({ item, numero, tiendaColor, anchoCompleto }) {
         </div>
         {instrucciones && (
           <div style={{ backgroundColor:'#fff8e1', borderRadius:'7px', padding:'6px 9px', border:'1px solid #ffe082' }}>
-            <div style={{ fontSize:'7px', color:'#b45309', fontWeight:'800', textTransform:'uppercase', letterSpacing:'0.5px', marginBottom:'3px' }}>📋 Instrucciones</div>
+            <div style={{ fontSize:'7px', color:'#b45309', fontWeight:'800', textTransform:'uppercase', letterSpacing:'0.5px', marginBottom:'3px' }}>📋 Detalle de tu prenda</div>
             <TextoLineas texto={instrucciones.texto} style={{ fontSize:'9.5px', color:'#1a1a1a', lineHeight:1.45, fontWeight:'600' }} />
             {instrucciones.recortado && <div style={{ fontSize:'8px', color:'#b91c1c', fontWeight:'800', marginTop:'2px' }}>⚠️ Texto recortado</div>}
           </div>
