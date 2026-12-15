@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { md5DeArchivo, pesoLegible, postJson, subirAR2, subirBlob, validarArchivo } from '@/lib/subirDiseno'
 import { agruparArchivos, agruparEnUno, esImagenMuestra, indiceMuestra, indicePortada, MAX_ARCHIVOS_LOTE } from '@/lib/biblioteca'
+import { fotoDeImagen } from '@/lib/fotoDeImagen'
 import { COLECCIONES_SUBIDA, ORIGENES, origenPorColeccion } from '@/lib/disenos'
 
 const NOMBRE_COLECCION = {
@@ -19,32 +20,6 @@ const NOMBRE_ORIGEN = {
 }
 const PARALELO = 3          // diseños subiendo a la vez
 const POR_PETICION = 50     // archivos por llamada a la API (el resto se agrega al mismo diseño)
-const LADO_MUESTRA = 800
-
-/** Saca una foto .webp (máx. 800 px) de una imagen con el navegador. null si no puede. */
-async function fotoDeImagen(file) {
-  const url = URL.createObjectURL(file)
-  try {
-    const img = await new Promise((ok, mal) => {
-      const i = new Image()
-      i.onload = () => ok(i)
-      i.onerror = mal
-      i.src = url
-    })
-    const w = img.naturalWidth || LADO_MUESTRA
-    const h = img.naturalHeight || LADO_MUESTRA
-    const k = Math.min(1, LADO_MUESTRA / Math.max(w, h))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(w * k))
-    canvas.height = Math.max(1, Math.round(h * k))
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
-    return await new Promise((ok) => canvas.toBlob((b) => ok(b), 'image/webp', 0.85))
-  } catch {
-    return null
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
 
 /**
  * props: disenoId? (agregar a ese diseño), franquicias? (para sugerir), cerrar(), alTerminar(resumen)

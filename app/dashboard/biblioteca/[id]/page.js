@@ -7,6 +7,7 @@ import { formatFechaCorta, parseFecha } from '@/lib/parseFecha'
 import { iconoExt, esBordado } from '@/lib/biblioteca'
 import { puedeSubirBiblioteca } from '@/lib/disenos'
 import SubirBiblioteca from '@/components/SubirBiblioteca'
+import MarcasPieza from '@/components/orquestador/MarcasPieza'
 import { useEsCelular } from '@/lib/useEsCelular'
 import { MENSAJE_SOLO_COMPUTADORA } from '@/lib/dispositivo'
 
@@ -132,6 +133,7 @@ export default function FichaDisenoPage() {
               <div className="min-w-0 flex-1 basis-40">
                 <div className="text-sm text-white truncate">{a.nombre_original}</div>
                 <div className="text-xs text-gray-400">{a.talla ? `${a.talla} · ` : ''}v{a.version} · {pesoLegible(a.bytes)}{a.estado === 'aprobada' ? ' · aprobada' : ''}</div>
+                {!esBordado(a.ext) && <MarcasPieza archivo={a} puede={puedeSubirBiblioteca({ rol })} />}
               </div>
               {celular ? (
                 <span className="text-xs text-gray-400">📵 Solo desde la computadora</span>
