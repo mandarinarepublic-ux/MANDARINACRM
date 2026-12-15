@@ -730,3 +730,20 @@ vacía) + un script en el scratchpad + Chrome `--print-to-pdf`, con las fotos en
 2. Si la sesión dejó una lección reusable, a la **skill** (no aquí).
 3. Si fue una sesión larga con contexto que se pierde, un `HANDOFF-<fecha>-<tema>.md`.
 4. Volver a medir lo que este documento afirme con números. **Las cifras caducan.**
+
+## ORQUESTADOR IA: mesas de sublimación en PDF (EN PROD 15-dic-2026)
+
+`/dashboard/orquestador`, solo ADMIN y DISEÑO, solo computadora. Proyecto → productos (de la
+Biblioteca o subidos ahí mismo) → tallas con cantidad → resumen a escala → un PDF por mesa
+(158 × hasta 500 cm) en la carpeta elegida. Diseño: `docs/superpowers/specs/2026-12-15-orquestador-ia-design.md`.
+
+- **El acomodo es cálculo, no IA** (`lib/orquestador.js`). Todo el PDF se arma en el navegador
+  (`lib/mesaNavegador.js` + `lib/mesaPdf.js`); por Vercel no pasa ningún arte.
+- Tablas `crm.medidas_sublimacion` y `crm.orquestador_proyectos`; columna `crm.diseno_archivos.piezas`
+  (frente / espalda / manga / manga_izq / manga_der, opcional). SQL en `docs/sql/2026-12-15-orquestador.sql`.
+- **Sin medida, bloqueadas:** 8, 10 y 12 AÑOS y 3XL. Las pone un ADMIN en «📐 Medidas».
+- ☠️ Leer un arte de R2 en el navegador va con `cache:'no-store'`: la copia que guardó un `<img>` viene sin CORS.
+- **Probado en producción:** dos proyectos (24 y 28 piezas), mangas iguales y distintas, PDF con la
+  medida exacta. NO probado: la ventana de carpeta de Windows, la sesión de un DISEÑO, artes de más de 10 MB.
+- **Pendiente:** cargar los otros artes Ugly de impresión a la Biblioteca, marcados por pieza; luego,
+  llenar el proyecto solo desde los pedidos.
