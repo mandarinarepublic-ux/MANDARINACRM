@@ -660,6 +660,15 @@ PDF «Pedido de X» por diseño, con tallas y número de pedido en cada talla, p
 vacía) + un script en el scratchpad + Chrome `--print-to-pdf`, con las fotos en JPEG de 260 px incrustadas
 (si no, pesa 58 MB). **No es una pantalla del CRM.** Si lo piden seguido, conviene volverlo una.
 
+## ⚠️ Reportes lee tablas del CRM (6-dic-2026)
+
+El constructor de reportes (`Desktop\atiendetodo-reportes`) publica las vistas `rep_crm.ventas`, `rep_crm.ventas_detalle` y `rep_crm.pagos` sobre `crm.pedidos`, `crm.detalle_pedido` y `crm.links_pago`. Las lee el rol `reportes_lector`: solo lectura, 8 s de límite, máximo 5 conexiones.
+
+En una migración del CRM sobre esas tablas:
+- Arranca con `set lock_timeout = '3s';`. Un `ALTER TABLE` que espera detrás de una lectura del reporte bloquea todo el CRM sobre esa tabla.
+- Si borras, renombras o cambias el tipo de una columna que usan las vistas, rehaz la vista `rep_crm` en la misma migración.
+- La regla de venta de `rep_crm.ventas` es copia de `crm.tablero_admin`. Si cambia el INICIO, cambia también la vista.
+
 ## Pendientes vivos
 
 | # | qué | cómo se cierra |

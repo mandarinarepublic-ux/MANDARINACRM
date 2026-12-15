@@ -40,6 +40,9 @@ colegios, empresas, diseños, otros.
   `GET /api/disenos/muestra/<md5>` (302 a URL firmada).
 - Subir desde la pantalla (4-dic, `0acdca0c`): «⬆️ Subir diseños» y «➕ Agregar archivos», solo ADMIN y DISEÑO.
   Solo desde la computadora.
+- Filtro «Tipo de archivo» (7-dic): las opciones salen de lo cargado (vista `crm.biblioteca_tipos`,
+  `docs/sql/2026-12-07-biblioteca-tipos.sql`); un formato nuevo aparece solo. JPEG cuenta como JPG. Se combina
+  con búsqueda, colección y franquicia.
 
 ## Discos: qué se cargó y si se pueden depurar
 

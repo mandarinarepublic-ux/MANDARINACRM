@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { pesoLegible } from '@/lib/subirDiseno'
-import { iconoExt, esBusqueda, esDeEstaSemana, ESPERA_BUSQUEDA_MS, MIN_BUSQUEDA } from '@/lib/biblioteca'
+import { iconoExt, opcionesTipo, esBusqueda, esDeEstaSemana, ESPERA_BUSQUEDA_MS, MIN_BUSQUEDA } from '@/lib/biblioteca'
 import { puedeSubirBiblioteca } from '@/lib/disenos'
 import SubirBiblioteca from '@/components/SubirBiblioteca'
 
@@ -17,18 +17,20 @@ const COLECCIONES = [
   { id: 'pedidos', nombre: 'De pedidos' },
 ]
 
-/** Biblioteca de diseños: buscador + colección + franquicia + lista. Todos los roles; el servidor manda en los permisos. */
+/** Biblioteca de diseños: buscador + colección + tipo de archivo + franquicia + lista. Todos los roles; el servidor manda en los permisos. */
 export default function BibliotecaPage() {
   const router = useRouter()
   const [rol, setRol] = useState(null)
   const [texto, setTexto] = useState('')
   const [coleccion, setColeccion] = useState('')
   const [franquicia, setFranquicia] = useState('')
+  const [tipo, setTipo] = useState('') // extensión: pdf, jpg, emb…
   const [orden, setOrden] = useState('reciente') // reciente | antiguo (por fecha de carga)
   const [intento, setIntento] = useState(0)
   const [estado, setEstado] = useState('cargando') // cargando | ok | error
   const [datos, setDatos] = useState({ disenos: [], limite: 0, hayMas: false })
   const [resumen, setResumen] = useState([])
+  const [tipos, setTipos] = useState([]) // [{ coleccion, ext, n }]: sale de lo cargado
   const [cargandoMas, setCargandoMas] = useState(false)
   const [subiendo, setSubiendo] = useState(false)
   const [aviso, setAviso] = useState('')
@@ -47,6 +49,7 @@ export default function BibliotecaPage() {
     if (esBusqueda(texto)) p.set('q', texto.trim())
     if (coleccion) p.set('coleccion', coleccion)
     if (franquicia) p.set('franquicia', franquicia)
+    if (tipo) p.set('tipo', tipo)
     if (orden === 'antiguo') p.set('orden', 'antiguo')
     if (desde) p.set('desde', String(desde))
     if (conResumen) p.set('resumen', '1')
@@ -67,6 +70,7 @@ export default function BibliotecaPage() {
         const lista = j.disenos || []
         setDatos({ disenos: lista, limite: j.limite || 0, hayMas: lista.length >= (j.limite || Infinity) })
         if (j.resumen) setResumen(j.resumen)
+        if (j.tipos) setTipos(j.tipos)
         setEstado('ok')
       } catch {
         if (mia === seq.current) setEstado('error')
@@ -74,7 +78,7 @@ export default function BibliotecaPage() {
     }, ESPERA_BUSQUEDA_MS)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [texto, coleccion, franquicia, orden, rol, intento])
+  }, [texto, coleccion, franquicia, tipo, orden, rol, intento])
 
   async function verMas() {
     const mia = seq.current
@@ -101,10 +105,11 @@ export default function BibliotecaPage() {
     const franquicias = Object.entries(fr).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     return { porColeccion, franquicias }
   }, [resumen, coleccion])
+  const opcionesDeTipo = useMemo(() => opcionesTipo(tipos, coleccion), [tipos, coleccion])
   const total = Object.values(porColeccion).reduce((s, n) => s + n, 0)
 
   const buscando = esBusqueda(texto)
-  const filtrando = !!(coleccion || franquicia)
+  const filtrando = !!(coleccion || franquicia || tipo)
   const esAdmin = rol === 'ADMIN'
   const puedeSubir = puedeSubirBiblioteca({ rol })
   const nombresFranquicias = useMemo(
@@ -117,6 +122,13 @@ export default function BibliotecaPage() {
       resto: datos.disenos.filter((d) => !esDeEstaSemana(d.creado_en)),
     }
   }, [datos, esAdmin, buscando, filtrando, orden])
+
+  // Al cambiar de colección se conserva el tipo solo si ahí también hay archivos de ese tipo.
+  function elegirColeccion(id) {
+    setColeccion(id)
+    setFranquicia('')
+    if (tipo && !opcionesTipo(tipos, id).some(([e]) => e === tipo)) setTipo('')
+  }
 
   if (rol === null) return <div className="p-4 text-sm text-gray-400">Cargando…</div>
 
@@ -163,7 +175,7 @@ export default function BibliotecaPage() {
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Colección">
         {COLECCIONES.filter((c) => !c.id || porColeccion[c.id]).map((c) => (
           <button key={c.id || 'todo'} type="button"
-            onClick={() => { setColeccion(c.id); setFranquicia('') }}
+            onClick={() => elegirColeccion(c.id)}
             aria-pressed={coleccion === c.id}
             className={`whitespace-nowrap rounded-full px-3 min-h-[40px] text-sm font-semibold border transition-colors ${coleccion === c.id
               ? 'bg-mandarina-500 border-mandarina-500 text-white'
@@ -184,15 +196,27 @@ export default function BibliotecaPage() {
         </button>
       </div>
 
-      {franquicias.length > 1 && (
-        <label className="flex items-center gap-2 text-sm text-gray-300">
-          <span className="whitespace-nowrap">Franquicia</span>
-          <select className="input flex-1 min-h-[44px]" value={franquicia} onChange={(e) => setFranquicia(e.target.value)}>
-            <option value="">Todas</option>
-            {franquicias.map(([f, n]) => <option key={f} value={f}>{f} ({n})</option>)}
-          </select>
-        </label>
-      )}
+      {/* Los conteos son por colección: con el otro filtro puesto ya no cuadrarían, así que se ocultan. */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        {(opcionesDeTipo.length > 1 || tipo) && (
+          <label className="flex flex-1 min-w-0 items-center gap-2 text-sm text-gray-300">
+            <span className="whitespace-nowrap">Tipo de archivo</span>
+            <select className="input flex-1 min-w-0 min-h-[44px]" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+              <option value="">Todos</option>
+              {opcionesDeTipo.map(([e, n]) => <option key={e} value={e}>{e.toUpperCase()}{franquicia ? '' : ` (${n.toLocaleString('es-EC')})`}</option>)}
+            </select>
+          </label>
+        )}
+        {franquicias.length > 1 && (
+          <label className="flex flex-1 min-w-0 items-center gap-2 text-sm text-gray-300">
+            <span className="whitespace-nowrap">Franquicia</span>
+            <select className="input flex-1 min-w-0 min-h-[44px]" value={franquicia} onChange={(e) => setFranquicia(e.target.value)}>
+              <option value="">Todas</option>
+              {franquicias.map(([f, n]) => <option key={f} value={f}>{f}{tipo ? '' : ` (${n})`}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
 
       {texto.trim().length > 0 && !buscando && (
         <p className="text-xs text-gray-400">Escribe al menos {MIN_BUSQUEDA} letras para buscar.</p>
@@ -206,7 +230,7 @@ export default function BibliotecaPage() {
       )}
       {estado === 'ok' && datos.disenos.length === 0 && (
         <div className="card p-6 text-center text-sm text-gray-400">
-          {buscando ? `No hay diseños que coincidan con «${texto.trim()}».` : filtrando ? 'No hay diseños con ese filtro.' : 'Todavía no hay diseños en la biblioteca.'}
+          {buscando ? `No hay diseños que coincidan con «${texto.trim()}»${filtrando ? ' con ese filtro' : ''}.` : filtrando ? 'No hay diseños con ese filtro.' : 'Todavía no hay diseños en la biblioteca.'}
         </div>
       )}
 
