@@ -100,7 +100,7 @@ test('el automático es solo para ventas recientes', () => {
 test('☠️ la prueba exige ADMIN y nunca usa el email del cliente', () => {
   const src = readFileSync(new URL('../app/api/pedidos/[id]/correo/route.js', import.meta.url), 'utf8')
   assert.match(src, /ROL !== 'ADMIN'/)
-  assert.match(src, /email: prueba \? process\.env\.SMTP_USER : cliente\?\.EMAIL/)
+  assert.match(src, /email: prueba \? u\.usuario\.EMAIL : cliente\?\.EMAIL/)
 })
 
 test('☠️ el taller y las máquinas no mandan correos desde el buzón oficial', () => {

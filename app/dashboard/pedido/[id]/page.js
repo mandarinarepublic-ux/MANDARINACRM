@@ -35,7 +35,7 @@ export default function PedidoDetailPage() {
   // botón «📤 Enviar» del historial del inbox, que abre esta pantalla escondida.
   // El «¿seguro?» lo pregunta el inbox antes de abrirla.
   const autoEnviar = esEmbed && searchParams.get('autoenviar') === '1'
-  // ?correoprueba=1 (solo ADMIN): el botón ✉️ manda a NUESTRO buzón, no al cliente.
+  // ?correoprueba=1 (solo ADMIN): el botón ✉️ manda al email de quien la pide, no al cliente.
   const correoPrueba = searchParams.get('correoprueba') === '1'
   const autoEnviadoRef = useRef(false)
   const [user, setUser] = useState(null)

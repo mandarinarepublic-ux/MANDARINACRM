@@ -11,7 +11,7 @@ export const maxDuration = 30
 //   la base: un solo envío automático por pedido (índice único parcial). Recargar
 //   la ficha o abrirla en dos pestañas NO manda dos correos.
 // automatico = false → el botón ✉️ Correo: reenvío a pedido de una persona.
-// prueba = true → solo ADMIN: el correo va a NUESTRO buzón (SMTP_USER), nunca al cliente.
+// prueba = true → solo ADMIN: el correo va al email del ADMIN que la pide, nunca al cliente.
 
 import { getPedidoById } from '@/lib/db/pedidos'
 import { getClienteById } from '@/lib/db/clientes'
@@ -52,7 +52,7 @@ export async function POST(req, { params }) {
     }
 
     const cliente = pedido.CLIENTE_ID ? await getClienteById(pedido.CLIENTE_ID) : null
-    const decision = decidirCorreoAuto({ tiendaId: pedido.TIENDA_ID, email: prueba ? process.env.SMTP_USER : cliente?.EMAIL })
+    const decision = decidirCorreoAuto({ tiendaId: pedido.TIENDA_ID, email: prueba ? u.usuario.EMAIL : cliente?.EMAIL })
     if (!decision.enviar) {
       return Response.json({ ok: false, omitido: true, silencioso: !!decision.silencioso, error: `No se mandó el correo: ${decision.motivo}` }, { status: 200 })
     }
