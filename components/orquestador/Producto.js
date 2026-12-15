@@ -7,10 +7,15 @@ import { ACEPTA, Avance } from './ElegirDiseno'
 
 const PIEZAS_DE = { frente: ['frente'], espalda: ['espalda'], manga: ['manga_izq', 'manga_der'], manga_izq: ['manga_izq'], manga_der: ['manga_der'] }
 
+const BOTON = 'h-9 w-9 rounded-lg bg-gray-700 text-white text-xl font-bold leading-none hover:bg-mandarina-500 disabled:opacity-40'
+
 /** cambiar(fn) recibe el producto actual y devuelve el nuevo. `tallas` = [{ talla, lista }]. */
 export default function Producto({ n, p, archivos, tallas, cambiar, quitar, cambiarArchivos }) {
   const distintas = !!(p.artes.manga_izq || p.artes.manga_der || p.distintas)
   const marcas = ['frente', 'espalda', ...(distintas ? ['manga_izq', 'manga_der'] : ['manga'])]
+
+  const total = Object.values(p.tallas).reduce((t, v) => t + (cantidadValida(v) || 0), 0)
+  const sumar = (talla, n) => cambiar((a) => ({ ...a, tallas: { ...a.tallas, [talla]: String(Math.max(1, (cantidadValida(a.tallas[talla]) || 0) + n)) } }))
 
   function separar(si) {
     cambiar((a) => {
@@ -42,7 +47,7 @@ export default function Producto({ n, p, archivos, tallas, cambiar, quitar, camb
       </label>
 
       <fieldset>
-        <legend className="text-sm text-gray-300 mb-2">Tallas y cantidad</legend>
+        <legend className="text-sm text-gray-300 mb-2">Tallas y cantidad: marca la talla y pon cuántas prendas{total > 0 && <b className="text-white"> · {total} {total === 1 ? 'prenda' : 'prendas'}</b>}</legend>
         <div className="flex flex-wrap gap-2">
           {tallas.map(({ talla, lista }) => {
             const puesta = p.tallas[talla] !== undefined
@@ -64,9 +69,13 @@ export default function Producto({ n, p, archivos, tallas, cambiar, quitar, camb
                 </label>
                 {!lista && <span className="text-xs text-amber-300">falta medida</span>}
                 {puesta && (
-                  <input className={`input w-16 min-h-[36px] text-center ${mala ? 'border-red-500' : ''}`} inputMode="numeric" value={p.tallas[talla]}
-                    aria-label={`Cantidad en talla ${talla}`} aria-invalid={mala} onFocus={(e) => e.target.select()}
-                    onChange={(e) => { const v = e.target.value; cambiar((a) => ({ ...a, tallas: { ...a.tallas, [talla]: v } })) }} />
+                  <span className="flex items-center gap-1">
+                    <button type="button" className={BOTON} disabled={!(Number(p.tallas[talla]) > 1)} aria-label={`Una menos en talla ${talla}`} onClick={() => sumar(talla, -1)}>−</button>
+                    <input className={`input w-14 min-h-[36px] px-1 text-center text-base font-bold ${mala ? 'border-red-500' : ''}`} inputMode="numeric" value={p.tallas[talla]}
+                      aria-label={`Cantidad en talla ${talla}`} aria-invalid={mala} onFocus={(e) => e.target.select()}
+                      onChange={(e) => { const v = e.target.value; cambiar((a) => ({ ...a, tallas: { ...a.tallas, [talla]: v } })) }} />
+                    <button type="button" className={BOTON} aria-label={`Una más en talla ${talla}`} onClick={() => sumar(talla, 1)}>+</button>
+                  </span>
                 )}
               </div>
             )
