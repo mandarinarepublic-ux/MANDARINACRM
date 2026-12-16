@@ -310,6 +310,22 @@ export default function ImpresionPage() {
     let cancelado = false
 
     try {
+      // La sesión se revisa ANTES de generar el PDF. El 16-dic-2026 venció con
+      // la pantalla abierta: el PDF salió, nada se registró, y al reintentar
+      // salió un segundo PDF de los mismos 15 pedidos (riesgo de fabricar doble).
+      setPrintProgress('Revisando tu sesión…')
+      const resSesion = await fetch('/api/auth/yo', { cache: 'no-store' }).catch(() => null)
+      if (resSesion?.status === 401 || resSesion?.status === 403) {
+        alert('Tu sesión venció, vuelve a entrar.\n\nNo se generó ningún PDF ni se marcó ningún pedido.')
+        router.push('/?volver=/dashboard/impresion')
+        return
+      }
+      if (!resSesion?.ok) {
+        alert('No se pudo conectar con el CRM. Revisa el internet e inténtalo de nuevo.\n\nNo se generó ningún PDF ni se marcó ningún pedido.')
+        return
+      }
+      setPrintProgress('Preparando…')
+
       const { jsPDF } = await import('jspdf')
       const html2canvas = (await import('html2canvas')).default
 
