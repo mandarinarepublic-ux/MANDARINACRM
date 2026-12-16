@@ -1,4 +1,4 @@
-# ESTADO DEL CRM · al 5-dic-2026
+# ESTADO DEL CRM · al 15-dic-2026
 
 **Qué es esto:** el único documento que dice en qué punto está el CRM **hoy**.
 Los `HANDOFF-*.md` cuentan lo que pasó en una sesión y no se tocan más; este se
@@ -27,7 +27,7 @@ puedas comprobar contra el código o la base en 30 segundos** — y arregla el o
 | Dominio | `crm.apps.mandarinaec.com` (el viejo `mandarina-pro-sales.vercel.app` sigue vivo) |
 | Supabase | `piingkecjgoisnxccvaa` (mandarina-DATA), schema `crm`, `service_role` |
 | Backend | `DATA_BACKEND=supabase` · Sheets **apagado** desde el 19-ago |
-| Pruebas | `npm test` → **1.344, todas pasan** (medido 4-dic-2026) |
+| Pruebas | `npm test` → **1.397, todas pasan** (medido 15-dic-2026) |
 
 ---
 
@@ -57,6 +57,19 @@ La predicción del ~16-nov apuntaba a `gastoPorAnuncio` (por tienda), que todav�
 ---
 
 ## Qué está en producción
+
+**🔮 Aviso de venta a Doña Mandi, el dispositivo de escritorio (15-dic).**
+`notificarVenta` (`lib/telegram.js`) avisa también al servidor del dispositivo con
+`lib/avisoDispositivo.js`. Manda SOLO el número de pedido; el detalle lo lee ese servidor
+con `inbox.voz_ventas` (solo lectura, sin datos del cliente). Solo MANDARINA e INDSTORE.
+Variables: `DISPOSITIVO_URL` y `DISPOSITIVO_CLAVE`; sin ellas no hace nada. Si el
+dispositivo no contesta en 3 s se abandona: Telegram y la venta salen igual.
+
+**✉️ Hoja de la venta por correo desde info@ (15-dic).**
+Automático para ventas NUEVAS de MANDARINA con email válido; además, botón «✉️ Correo» en
+la ficha. Interruptor: `CORREO_AUTOMATICO_ACTIVO` en `lib/correoPedido.js`. Cada envío
+queda en `crm.correos_pedido`; tope de 5 por pedido en 24 h. Las dos primeras ventas
+(`MAN-AND-7439` y `7440`) constan `ENVIADO`.
 
 **🏭 Producción: filtros siempre a la vista, orden y PDF de la lista (7-dic, falta prueba en el celular del taller).**
 Los filtros ya no van en el panel plegable: son pastillas en `debajo` de `BarraFiltros`
@@ -685,17 +698,20 @@ En una migración del CRM sobre esas tablas:
 | 10 | **Anthropic sin saldo** | Recargar. Rompe `Redactar con IA` y `/api/analyze-image`; «Llenar a mano» funciona igual |
 | 11 | INDSTORE sin permisos de escritura en Shopify | `write_products`, `read_publications`, `write_publications` en su app |
 | 12 | Las opciones de cotización no se han probado con una real de dos opciones | Crear una, mirar el PDF (pasa de una hoja), mandarla por WhatsApp, y abrir una **vieja** para confirmar que se ve igual |
-| 13 | `tests/pivot-areas.test.js` falla | Preexistente y ajeno: fecha fija `HOY = 2026-09-04` |
+| 13 | ~~`tests/pivot-areas.test.js` falla~~ ✅ 15-dic: pasa toda la batería | — |
 | 14 | Cotizaciones ya enviadas llevan el dominio viejo en el PDF | No se arregla solo. Si hay alguna activa esperando respuesta, el cliente tiene una dirección muerta |
 | 15 | **Corregir abonos y la búsqueda corta no se probaron en vivo** (7-oct) | Buscar `6` en Historial sin error · `select count(*) from crm.eventos_sistema where mensaje like 'El Historial fallo%Bad Request%' and fecha > '2026-10-08'` = 0 · corregir un abono y ver `PAGO_EDITADO` en la bitácora |
 | 16 | 69 errores viejos del Historial siguen «abiertos» en el cuadro | Marcarlos resueltos tras confirmar el #15 |
-| 17 | **El aviso de pedido web sin pagar no ha visto un pedido real** (20-oct) | Al primero: `select * from crm.shopify_sin_pagar order by creado_en desc limit 3` → `aviso_inbox='ok'` y el chat en Pendientes con el recuadro ámbar |
+| 17 | ~~El aviso de pedido web sin pagar no ha visto un pedido real (20-oct)~~ ✅ 15-dic: tres pedidos reales con `aviso_inbox='ok'` | — |
 | 18 | **dLocal en efectivo** nace sin pagar y se confirma SOLO días después: con la regla nueva NO entra solo | Depende de que el vendedor vea el Telegram «marcado PAGADO». Si se pierden ventas, reabrir la regla para esa pasarela |
 | 19 | #1190 (18-oct, dLocal efectivo) es anterior al cambio: sin marca ni aviso | Rodrigo lo dejó así; si se paga, entra solo como antes |
 | 20 | **Jericoh IND-XAV-6731 / 6934 duplicado** (5-dic) | Rodrigo decide; recomendado dejar 6731 + mover el pago de 6934 + cancelar 6934 |
 | 21 | Bloqueo de descargas en celular sin probar con un celular real | Abrir un diseño desde el celular con sesión: debe salir 📵 y no el botón |
 | 22 | El taller pudo empezar prendas de los duplicados cancelados (6584, 6772, 6839-6841) | Avisar: ya estaban impresos |
 | 23 | 5 pedidos con `monto_abonado` sin filas en `crm.pagos` | `IND-XAV-6636/6684/6731/6808`, `MAN-JAC-6994`. Hueco de datos; mirar si el Reporte de pagos los pierde |
+| 24 | 🔴 **Dátil llegó al límite del plan: no sale ninguna factura desde el 10-dic 16:34** | 21 pedidos rechazados hasta el 14-dic ($1.087,99; `IND-DAV-7348` de $0,04 parece prueba). Ampliar el plan y reintentar, revisando antes que no estén ya facturados |
+| 25 | Confirmación de compra web sin plantilla de WhatsApp | 20 avisos en 14 días de clientes fuera de la ventana de 24 h que no la recibieron |
+| 26 | 2 transferencias web confirmadas sin pedido en Shopify | El total no cuadró ($60 vs $50 el 11-dic; $96 vs $84 el 5-dic) |
 
 ---
 
