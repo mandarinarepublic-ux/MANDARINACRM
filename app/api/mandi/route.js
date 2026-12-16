@@ -1,0 +1,30 @@
+export const dynamic = 'force-dynamic'
+
+import { usuarioDeSesion } from '@/lib/auth'
+import { buscarParaMandi } from '@/lib/db/mandi'
+import { dichoMandi } from '@/lib/mandi'
+import { registrarEvento } from '@/lib/eventos'
+import { contextoDeError } from '@/lib/detalle-evento'
+
+// Mandi, la ayudante de la tienda. Solo lectura, con el alcance del Historial.
+// POST y no GET: el celular del cliente no debe quedar en la URL ni en los registros.
+export async function POST(req) {
+  const headers = { 'Cache-Control': 'no-store' }
+  let usuario = null
+  try {
+    const auth = await usuarioDeSesion()
+    if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status, headers })
+    usuario = auth.usuario
+    const body = await req.json().catch(() => ({}))
+    const r = await buscarParaMandi({ usuario, q: body?.q })
+    if (r.corto) return Response.json({ error: 'Escribe al menos 3 letras o números.' }, { status: 400, headers })
+    return Response.json({ ...r, dicho: dichoMandi(r.pedidos) }, { headers })
+  } catch (e) {
+    console.error('POST /api/mandi:', e)
+    await registrarEvento({
+      fuente: 'supabase', nivel: 'error', mensaje: `Mandi no pudo buscar un pedido: ${e.message}`,
+      detalle: contextoDeError({ error: e, ruta: '/api/mandi', usuario }),
+    })
+    return Response.json({ error: 'No pude buscar ahora. Intenta de nuevo en un momento.' }, { status: 500, headers })
+  }
+}

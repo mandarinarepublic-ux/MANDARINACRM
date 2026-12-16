@@ -15,6 +15,7 @@ import { registrarEvento } from '@/lib/eventos'
 import { sesionActual } from '@/lib/auth'
 import { getUsuarioById } from '@/lib/db/usuarios'
 import { puedeVerTienda } from '@/lib/tiendasUsuario'
+import { waitUntil } from '@vercel/functions'
 import { notificarVenta } from '@/lib/telegram'
 import { fijarArchivoDelVendedor } from '@/lib/disenosRuta'
 
@@ -371,14 +372,17 @@ export async function POST(req) {
 
     // ── Aviso de venta por Telegram ── fire & forget (lo que hacía Make).
     // Le avisa al chat de ventas que un vendedor cerró una venta.
-    notificarVenta({
+    // ☠️ Suelto se perdía: Vercel congela la función al responder y el aviso a Mandi
+    // venció por tiempo en 4 ventas del 15-dic-2026. waitUntil la mantiene viva
+    // hasta que salga, SIN demorar la respuesta (por eso no es un await).
+    waitUntil(notificarVenta({
       pedidoId,
       tiendaId,
       vendedor: vendedorNombre || vendedorId,
       cliente: cliente?.nombre,
       monto: montoTotal,
       prendas: items.reduce((s, i) => s + parseInt(i.cantidad || 1), 0),
-    }).catch(() => {})
+    }).catch(() => {}))
 
     // ── META CAPI ── fire & forget, no bloquea la respuesta.
     // Con META_CAPI_TOKEN configurado se envía DIRECTO a Meta (lib/metaCapi.js);

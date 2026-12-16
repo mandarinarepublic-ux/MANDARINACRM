@@ -1,0 +1,235 @@
+'use client'
+// 🔮 Mandi, la ayudante de la tienda (16-dic-2026). Primera parte: «Vengo por mi
+// pedido». El cliente dice su celular, quien atiende lo escribe (o lo dicta) y
+// Mandi responde en pantalla y en voz alta. Solo lectura. El saldo va tapado:
+// la pantalla se le enseña al cliente.
+import { useEffect, useRef, useState } from 'react'
+
+const TONOS = {
+  bien:    'bg-emerald-400 text-emerald-950',
+  proceso: 'bg-amber-300 text-amber-950',
+  ojo:     'bg-rose-300 text-rose-950',
+}
+const CLAVE_VOZ = 'mandi_voz'
+
+function hablar(texto) {
+  try {
+    const s = window.speechSynthesis
+    if (!s || !texto) return
+    s.cancel()
+    const u = new SpeechSynthesisUtterance(texto)
+    const voces = s.getVoices().filter((v) => /^es/i.test(v.lang))
+    u.voice = voces.find((v) => /es[-_](US|MX|419|EC|CO)/i.test(v.lang)) || voces[0] || null
+    u.lang = u.voice?.lang || 'es-MX'
+    u.pitch = 1.15
+    s.speak(u)
+  } catch { /* sin voz: queda el texto */ }
+}
+
+function Instalar() {
+  const [aviso, setAviso] = useState(null)
+  const [instalada, setInstalada] = useState(true)
+  const [ayuda, setAyuda] = useState(false)
+  useEffect(() => {
+    setInstalada(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true)
+    const listo = (e) => { e.preventDefault(); setAviso(e) }
+    const puesta = () => setInstalada(true)
+    window.addEventListener('beforeinstallprompt', listo)
+    window.addEventListener('appinstalled', puesta)
+    return () => { window.removeEventListener('beforeinstallprompt', listo); window.removeEventListener('appinstalled', puesta) }
+  }, [])
+  if (instalada) return null
+  const iphone = /iphone|ipad/i.test(navigator.userAgent)
+  return (
+    <div className="mt-6">
+      <button type="button" className="w-full min-h-[52px] rounded-2xl border border-white/30 text-white font-semibold"
+        onClick={async () => {
+          if (!aviso) { setAyuda((v) => !v); return }
+          aviso.prompt()
+          await aviso.userChoice
+          setAviso(null)
+        }}>
+        📲 Instalar Mandi en este celular
+      </button>
+      {ayuda && (
+        <p className="mt-3 text-white/90 leading-relaxed">
+          {iphone
+            ? 'En Safari, toca el botón Compartir y luego «Agregar a inicio».'
+            : 'En Chrome, toca los tres puntos de arriba y luego «Agregar a la pantalla principal».'}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function Pedido({ p }) {
+  const [verSaldo, setVerSaldo] = useState(false)
+  return (
+    <article className="rounded-3xl bg-white text-gray-900 p-4 shadow-lg">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold break-words">{p.cliente || 'Sin nombre'}</h2>
+          <p className="text-gray-600">Pedido {p.numero} · {p.tienda}{p.celular ? ` · cel. ${p.celular}` : ''}</p>
+        </div>
+        <span className={`shrink-0 max-w-[45%] text-center rounded-full px-3 py-1 text-sm font-bold ${TONOS[p.tono]}`}>{p.titulo}</span>
+      </div>
+      <p className="mt-3 text-lg leading-snug">{p.frase}</p>
+      {p.guia && <p className="mt-2 text-lg">Guía {p.guia.transportista}: <b className="select-all">{p.guia.numero}</b></p>}
+      <ul className="mt-3 space-y-2">
+        {p.prendas.map((i, k) => (
+          <li key={k} className="flex items-center gap-3">
+            {i.foto
+              ? <img src={i.foto} alt="" loading="lazy" className="w-16 h-16 rounded-xl object-cover bg-gray-100 shrink-0" />
+              : <span className="w-16 h-16 rounded-xl bg-gray-100 shrink-0 flex items-center justify-center text-2xl" aria-hidden="true">👕</span>}
+            <span className="min-w-0 break-words">
+              <b>{i.cantidad} × {i.nombre || 'Prenda'}</b>
+              <span className="block text-gray-600">{[i.talla && `Talla ${i.talla}`, i.color].filter(Boolean).join(' · ')}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => setVerSaldo((v) => !v)} aria-expanded={verSaldo}
+          className="min-h-[48px] rounded-xl bg-gray-100 font-semibold px-2">
+          {verSaldo ? (p.saldo ? `Debe $${p.saldo.toFixed(2)}` : 'Sin saldo') : 'Ver saldo'}
+        </button>
+        <a href={`/dashboard/pedido/${encodeURIComponent(p.id)}`} className="min-h-[48px] rounded-xl bg-gray-900 text-white font-semibold px-2 flex items-center justify-center text-center">
+          Abrir en el CRM
+        </a>
+      </div>
+    </article>
+  )
+}
+
+export default function MandiPage() {
+  const [q, setQ] = useState('')
+  const [estado, setEstado] = useState('inicio') // inicio | buscando | listo | error
+  const [res, setRes] = useState(null)
+  const [error, setError] = useState('')
+  const [voz, setVoz] = useState(true)
+  const [hayDictado, setHayDictado] = useState(false)
+  const [oyendo, setOyendo] = useState(false)
+  const turno = useRef(0)
+  const dictado = useRef(null)
+
+  useEffect(() => {
+    try { setVoz(localStorage.getItem(CLAVE_VOZ) !== 'no') } catch { /* sin almacenamiento */ }
+    setHayDictado(Boolean(window.SpeechRecognition || window.webkitSpeechRecognition))
+    // Renueva la sesión al abrir (una vez al día lo decide el servidor): sin esto
+    // vencía a los 30 días de entrar aunque Mandi se usara a diario.
+    fetch('/api/auth/yo', { cache: 'no-store' })
+      .then((r) => { if (r.status === 401) window.location.href = '/?volver=/mandi' })
+      .catch(() => { /* sin internet: lo dirá la búsqueda */ })
+    window.speechSynthesis?.getVoices() // en Android la lista llega tarde: se pide desde ya
+    return () => { dictado.current?.abort(); window.speechSynthesis?.cancel() }
+  }, [])
+
+  async function buscar(texto) {
+    const t = String(texto).trim()
+    if (!t) return
+    const mio = ++turno.current
+    setEstado('buscando'); setError(''); setRes(null)
+    try {
+      const r = await fetch('/api/mandi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: t }) })
+      if (r.status === 401) { window.location.href = '/?volver=/mandi'; return }
+      const d = await r.json()
+      if (mio !== turno.current) return
+      if (!r.ok) throw new Error(d.error)
+      setRes(d); setEstado('listo')
+      if (voz) hablar(d.dicho)
+    } catch (e) {
+      if (mio !== turno.current) return
+      setError(e instanceof TypeError ? 'No hay conexión a internet. Revisa el Wi-Fi e intenta de nuevo.' : (e.message || 'No pude buscar. Intenta de nuevo.'))
+      setEstado('error')
+    }
+  }
+
+  function dictar() {
+    if (oyendo) { dictado.current?.stop(); return }
+    window.speechSynthesis?.cancel()
+    const R = window.SpeechRecognition || window.webkitSpeechRecognition
+    const r = new R()
+    dictado.current = r
+    r.lang = 'es-EC'; r.interimResults = false; r.maxAlternatives = 1
+    r.onresult = (e) => {
+      let t = e.results[0][0].transcript.trim().replace(/[.]$/, '')
+      // «098 697 9499» dictado llega con espacios o guiones
+      if (/^[\d\s.-]+$/.test(t)) t = t.replace(/\D/g, '')
+      setQ(t); buscar(t)
+    }
+    r.onerror = (e) => {
+      if (e.error === 'aborted') return
+      setError(e.error === 'not-allowed' ? 'El celular no me dio permiso para usar el micrófono.' : 'No te escuché bien. Intenta otra vez o escríbelo.')
+      setEstado('error')
+    }
+    r.onend = () => setOyendo(false)
+    setOyendo(true)
+    try { r.start() } catch { setOyendo(false) }
+  }
+
+  function otro() {
+    turno.current++
+    window.speechSynthesis?.cancel()
+    setQ(''); setRes(null); setError(''); setEstado('inicio')
+  }
+
+  function cambiarVoz() {
+    const n = !voz
+    setVoz(n)
+    if (!n) window.speechSynthesis?.cancel()
+    try { localStorage.setItem(CLAVE_VOZ, n ? 'si' : 'no') } catch { /* sin almacenamiento */ }
+  }
+
+  const burbuja = estado === 'buscando' ? 'Déjame ver en mi esfera…'
+    : estado === 'error' ? error
+    : estado === 'listo' ? res.dicho
+    : '¡Hola! Soy Mandi. Dame el celular del cliente y te digo cómo va su pedido.'
+
+  return (
+    <main className="min-h-screen bg-[#1b1030] text-white px-4"
+      style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}>
+      <div className="max-w-md mx-auto">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-extrabold">Mandi</h1>
+          <button type="button" onClick={cambiarVoz} aria-pressed={voz} className="min-h-[44px] px-3 rounded-xl bg-white/10 font-semibold">
+            {voz ? '🔊 Con voz' : '🔇 Sin voz'}
+          </button>
+        </div>
+
+        <div className="mt-2 flex items-center gap-3">
+          <img src="/icons/mandi-cuerpo.webp" alt="" width="480" height="493"
+            className={`${estado === 'inicio' ? 'w-36' : 'w-24'} h-auto shrink-0 ${estado === 'buscando' ? 'motion-safe:animate-pulse' : ''}`} />
+          <p role="status" aria-live="polite" className="rounded-2xl bg-white text-gray-900 px-4 py-3 text-lg leading-snug">{burbuja}</p>
+        </div>
+
+        <form className="mt-5" onSubmit={(e) => { e.preventDefault(); document.activeElement?.blur?.(); buscar(q) }}>
+          <label htmlFor="q" className="block font-semibold mb-2">Celular, número de pedido o nombre</label>
+          <div className="flex gap-2">
+            <input id="q" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" enterKeyHint="search" maxLength={60}
+              placeholder="0991234567"
+              className="flex-1 min-w-0 min-h-[60px] rounded-2xl bg-white text-gray-900 placeholder-gray-500 px-4 text-2xl font-semibold" />
+            {hayDictado && (
+              <button type="button" onClick={dictar} aria-label={oyendo ? 'Dejar de escuchar' : 'Dictar'}
+                className={`w-[60px] min-h-[60px] rounded-2xl text-2xl ${oyendo ? 'bg-rose-400' : 'bg-white/15'}`}>🎤</button>
+            )}
+          </div>
+          <button type="submit" disabled={estado === 'buscando' || !q.trim()}
+            className="mt-3 w-full min-h-[60px] rounded-2xl bg-[#ff8a1f] text-gray-950 text-xl font-extrabold disabled:opacity-50">
+            {oyendo ? 'Te escucho…' : estado === 'buscando' ? 'Buscando…' : 'Buscar pedido'}
+          </button>
+        </form>
+
+        {estado === 'listo' && (
+          <section className="mt-5 space-y-4">
+            {res.pedidos.map((p) => <Pedido key={p.id} p={p} />)}
+            {res.hayMas && res.pedidos.length > 0 && <p className="text-white/90">Hay más pedidos con ese dato. Para afinar, usa el celular completo o el número de pedido.</p>}
+          </section>
+        )}
+        {(estado === 'listo' || estado === 'error') && (
+          <button type="button" onClick={otro} className="mt-4 w-full min-h-[52px] rounded-2xl bg-white/15 font-semibold">Atender a otro cliente</button>
+        )}
+        {estado === 'inicio' && <Instalar />}
+      </div>
+    </main>
+  )
+}

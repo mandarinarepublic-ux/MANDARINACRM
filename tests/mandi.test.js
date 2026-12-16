@@ -1,0 +1,75 @@
+import test from 'node:test'
+import assert from 'node:assert'
+import { readFileSync } from 'node:fs'
+import { terminoMandi, elegirPedidos, estadoMandi, tarjetaMandi, dichoMandi } from '../lib/mandi.js'
+
+const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
+const HOY = new Date(2026, 11, 16)
+
+test('el celular se busca igual con 0, sin 0 o con 593', () => {
+  for (const q of ['0991234567', '991234567', '593991234567', '+593 99 123 4567', '099-123-4567'])
+    assert.deepEqual(terminoMandi(q), { tipo: 'celular', termino: '991234567' }, q)
+  assert.deepEqual(terminoMandi('7440'), { tipo: 'numero', termino: '7440' })
+  assert.equal(terminoMandi('1712345678').tipo, 'documento')
+  assert.equal(terminoMandi('man-and-7440').termino, 'MAN-AND-7440')
+  assert.equal(terminoMandi('ab'), null)
+})
+
+test('un número corto trae SOLO ese pedido, no celulares que lo contienen', () => {
+  const l = [{ PEDIDO_ID: 'MAN-AND-7001', ESTADO_PEDIDO: 'EN_FABRICA' }, { PEDIDO_ID: 'MAN-AND-7440', ESTADO_PEDIDO: 'COMPLETADO' }]
+  assert.deepEqual(elegirPedidos(l, terminoMandi('7440')).map((p) => p.PEDIDO_ID), ['MAN-AND-7440'])
+})
+
+test('los abiertos van primero y los cancelados no salen por celular', () => {
+  const l = [['A-B-3', 'COMPLETADO'], ['A-B-2', 'CANCELADO'], ['A-B-1', 'EN_FABRICA']].map(([PEDIDO_ID, ESTADO_PEDIDO]) => ({ PEDIDO_ID, ESTADO_PEDIDO }))
+  assert.deepEqual(elegirPedidos(l, terminoMandi('0991234567')).map((p) => p.PEDIDO_ID), ['A-B-1', 'A-B-3'])
+})
+
+test('cerrado sin guía NO se anuncia como entregado', () => {
+  const e = estadoMandi({ pedido: { estado_pedido: 'COMPLETADO' }, etapa: 4, ahora: HOY })
+  assert.doesNotMatch(e.titulo + e.frase, /entregad/i)
+  assert.match(e.frase, /Confirma/)
+})
+
+test('la fecha: futura, hoy, atrasada y vacía', () => {
+  const f = (v) => estadoMandi({ pedido: { estado_pedido: 'EN_FABRICA', fecha_entrega_prometida: v }, etapa: 2, ahora: HOY }).frase
+  assert.match(f('2026-12-21 00:00:00+00'), /lunes 21 de diciembre/)
+  assert.match(f('2026-12-16T00:00:00+00:00'), /para hoy/)
+  assert.match(f('2026-12-10'), /atrasado/)
+  assert.match(f(null), /No tiene fecha/)
+})
+
+test('la tarjeta no lleva cédula, dirección ni celular completo', () => {
+  const t = tarjetaMandi({
+    pedido: { pedido_id: 'MAN-AND-1', tienda_id: 'MANDARINA', estado_pedido: 'DESPACHO', estado_pago: 'ABONO', monto_total: 50, monto_abonado: 25 },
+    items: [{ producto_nombre: 'Hoodie', cantidad: 1, foto_pecho_url: 'javascript:x' }],
+    cliente: { nombre: 'Ana Paz', cedula: '1712345678', celular: '0991234567', direccion: 'Calle 1' }, guia: null, etapa: 2, ahora: HOY,
+  })
+  assert.doesNotMatch(JSON.stringify(t), /1712345678|991234567|Calle 1|javascript/)
+  assert.equal(t.saldo, 25)
+  assert.doesNotMatch(dichoMandi([t]), /25|Paz/)
+})
+
+test('varios clientes: pide elegir; ninguno: lo dice', () => {
+  assert.match(dichoMandi([{ cliente: 'Ana' }, { cliente: 'Luis' }]), /Elige/)
+  assert.match(dichoMandi([]), /No encontré/)
+})
+
+test('/mandi exige sesión, la API sale de la cookie y solo lee', () => {
+  assert.match(src('middleware.js'), /matcher:.*'\/mandi'/)
+  assert.doesNotMatch(src('middleware.js').match(/RUTAS_PUBLICAS\s*=\s*\[([\s\S]*?)\n\]/)[1], /'\/api\/mandi'/)
+  assert.match(src('app/api/mandi/route.js'), /usuarioDeSesion/)
+  assert.doesNotMatch(src('lib/db/mandi.js'), /\.(insert|update|upsert|delete|rpc)\(/)
+})
+
+test('al abrir renueva la sesión del CRM', () => {
+  assert.match(src('app/mandi/page.js'), /fetch\('\/api\/auth\/yo'/)
+})
+
+test('se instala con su propio nombre e íconos', () => {
+  // ☠️ No llamarlo /mandi.json: el matcher '/mandi' de Next también atrapa '.json' y pediría sesión.
+  assert.match(src('app/mandi/layout.js'), /manifest: '\/manifest-mandi\.json'/)
+  const m = JSON.parse(src('public/manifest-mandi.json'))
+  assert.equal(m.start_url, '/mandi'); assert.equal(m.display, 'standalone')
+  for (const i of m.icons) assert.ok(readFileSync(new URL('../public' + i.src, import.meta.url)).length > 1000, i.src)
+})

@@ -58,7 +58,13 @@ La predicción del ~16-nov apuntaba a `gastoPorAnuncio` (por tienda), que todav�
 
 ## Qué está en producción
 
-**🔮 Aviso de venta a Doña Mandi, el dispositivo de escritorio (15-dic).**
+**🔮 Mandi, la ayudante de la tienda: `/mandi` (16-dic).** Se instala en el celular con su
+propio ícono. Busca por celular, número o nombre y dice en qué va el pedido, en pantalla y
+en voz. Solo lectura, SIN IA (`lib/mandi.js`), con la sesión y el alcance del Historial.
+El saldo va tapado porque la pantalla se le enseña al cliente. COMPLETADO sin guía NO se
+anuncia como entregado. Sigue: «Quiero comprar» con pedidos por confirmar.
+
+**🔮 Aviso de venta a Mandi, el dispositivo de escritorio (15-dic).**
 `notificarVenta` (`lib/telegram.js`) avisa también al servidor del dispositivo con
 `lib/avisoDispositivo.js`. Manda SOLO el número de pedido; el detalle lo lee ese servidor
 con `inbox.voz_ventas` (solo lectura, sin datos del cliente). Solo MANDARINA e INDSTORE.

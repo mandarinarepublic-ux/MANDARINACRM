@@ -126,6 +126,8 @@ test('NO le pone await al notificarVenta de /api/pedidos — decisión explícit
   const apiPedidos = readFileSync(new URL('../app/api/pedidos/route.js', import.meta.url), 'utf8')
   assert.ok(!/await\s+notificarVenta/.test(apiPedidos),
     'ponerle await colgaría el alta de pedidos de las TRES tiendas si Telegram se cuelga')
+  // Pero suelto del todo se pierde: Vercel congela la función al responder.
+  assert.ok(/waitUntil\(notificarVenta\(/.test(apiPedidos), 'sin waitUntil el aviso se pierde')
 })
 
 // ☠️ RONDA: la foto del producto. Confirmado con un pedido real que el
