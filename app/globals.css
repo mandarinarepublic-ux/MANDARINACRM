@@ -207,6 +207,13 @@ html.letra-grande .text-2xl { font-size: 1.6rem  !important; }
   .temblar { animation: none; }
 }
 
+/* Ondas mientras Mandi escucha (app/mandi/page.js). */
+@keyframes onda-voz {
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(1); }
+}
+.onda-voz { animation: onda-voz 900ms ease-in-out infinite; }
+
 /* Entrada de los avisos de "Nuevo pedido" (components/NotifToast.js).
    Antes tenían `animate-in slide-in-from-right-full`, clases del plugin
    tailwindcss-animate que este repo NO tiene: no hacían nada. Esta es la
@@ -229,4 +236,5 @@ html.letra-grande .text-2xl { font-size: 1.6rem  !important; }
   .animate-pulse, .animate-ping, .animate-bounce { animation: none !important; }
   .animate-spin { animation-duration: 3s !important; }
   .aviso-entra { animation: none; }
+  .onda-voz { animation: none; }
 }

@@ -89,3 +89,17 @@ test('entiende la frase completa, como la dicta la gente', () => {
   for (const [q, [tipo, termino]] of Object.entries(casos)) assert.deepEqual(terminoMandi(q), { tipo, termino }, q)
   assert.equal(terminoMandi('quiero saber cómo va mi pedido'), null)
 })
+
+test('un número dictado llega de muchas formas y siempre es el mismo pedido', () => {
+  for (const q of [
+    '7133', '71 33', '71:33', '7,133', '7.133', 'quiero saber del pedido 71:33',
+    'siete mil ciento treinta y tres', 'siete uno tres tres', 'setenta y uno treinta y tres',
+    '7 mil 133', '¿Cómo va el pedido siete mil ciento treinta y tres, por favor?',
+  ]) assert.deepEqual(terminoMandi(q), { tipo: 'numero', termino: '7133' }, q)
+  assert.equal(terminoMandi('siete mil siete').termino, '7007')
+  assert.equal(terminoMandi('siete mil quinientos dieciséis').termino, '7516')
+  assert.equal(terminoMandi('cero nueve nueve uno dos tres cuatro cinco seis siete').termino, '991234567')
+  // Un número suelto dentro de un nombre no lo convierte en pedido.
+  assert.deepEqual(terminoMandi('hay un pedido de Ana Siete'), { tipo: 'nombre', termino: 'Ana Siete' })
+  assert.match(dichoMandi([], 'Ana Siete'), /«Ana Siete»/)
+})

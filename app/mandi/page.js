@@ -101,6 +101,26 @@ function Pedido({ p }) {
   )
 }
 
+// Las ondas son una animación, NO miden el volumen: en Android, abrir el micrófono
+// por segunda vez para medirlo deja sordo al dictado. Lo que sí es real es el texto.
+const ALTURAS = [35, 60, 85, 50, 100, 70, 45, 90, 60, 100, 55, 80, 40, 65, 35]
+function Escuchando({ oido, onParar }) {
+  return (
+    <div className="mt-3 rounded-2xl border-2 border-rose-400 bg-rose-500/20 p-4 text-center">
+      <p className="flex items-center justify-center gap-2 text-xl font-extrabold">
+        <span className="w-3 h-3 rounded-full bg-rose-400 animate-pulse" aria-hidden="true" /> Escuchando… habla ahora
+      </p>
+      <div className="my-3 h-16 flex items-center justify-center gap-1.5" aria-hidden="true">
+        {ALTURAS.map((h, i) => (
+          <span key={i} className="onda-voz w-2 rounded-full bg-rose-300" style={{ height: `${h}%`, animationDelay: `${(i * 137) % 900}ms` }} />
+        ))}
+      </div>
+      <p className="min-h-[1.75rem] text-lg font-semibold break-words">{oido ? `«${oido}»` : ''}</p>
+      <button type="button" onClick={onParar} className="mt-2 w-full min-h-[52px] rounded-xl bg-white text-gray-900 font-bold">Ya terminé de hablar</button>
+    </div>
+  )
+}
+
 export default function MandiPage() {
   const [q, setQ] = useState('')
   const [estado, setEstado] = useState('inicio') // inicio | buscando | listo | error
@@ -109,6 +129,7 @@ export default function MandiPage() {
   const [voz, setVoz] = useState(true)
   const [hayDictado, setHayDictado] = useState(false)
   const [oyendo, setOyendo] = useState(false)
+  const [oido, setOido] = useState('')
   const turno = useRef(0)
   const dictado = useRef(null)
   const yaBuscado = useRef(false) // lo que está en la caja ya se buscó: al tocarla se vacía
@@ -152,19 +173,32 @@ export default function MandiPage() {
     const R = window.SpeechRecognition || window.webkitSpeechRecognition
     const r = new R()
     dictado.current = r
-    r.lang = 'es-EC'; r.interimResults = false; r.maxAlternatives = 1
+    let pendiente = ''
+    r.lang = 'es-EC'; r.interimResults = true; r.maxAlternatives = 1
     r.onresult = (e) => {
-      let t = e.results[0][0].transcript.trim().replace(/[.]$/, '')
+      const trozos = Array.from(e.results) // puede llegar en pedazos
+      pendiente = trozos.map((x) => x[0].transcript).join('')
+      setOido(pendiente)
+      if (trozos.every((x) => x.isFinal)) usar(pendiente) // si no, todavía está hablando: solo se muestra
+    }
+    const usar = (texto) => {
+      pendiente = ''
+      let t = texto.trim().replace(/[.]$/, '')
       // «098 697 9499» dictado llega con espacios o guiones
       if (/^[\d\s.-]+$/.test(t)) t = t.replace(/\D/g, '')
       setQ(t); buscar(t)
     }
     r.onerror = (e) => {
+      pendiente = ''
       if (e.error === 'aborted') return
       setError(e.error === 'not-allowed' ? 'El celular no me dio permiso para usar el micrófono.' : 'No te escuché bien. Intenta otra vez o escríbelo.')
       setEstado('error')
     }
-    r.onend = () => setOyendo(false)
+    r.onend = () => {
+      setOyendo(false)
+      if (pendiente) usar(pendiente) // se cortó sin confirmar: vale lo último que oyó
+    }
+    setOido(''); setQ(''); setRes(null); setError(''); setEstado('inicio'); turno.current++
     setOyendo(true)
     try { r.start() } catch { setOyendo(false) }
   }
@@ -182,7 +216,8 @@ export default function MandiPage() {
     try { localStorage.setItem(CLAVE_VOZ, n ? 'si' : 'no') } catch { /* sin almacenamiento */ }
   }
 
-  const burbuja = estado === 'buscando' ? 'Déjame ver en mi esfera…'
+  const burbuja = oyendo ? 'Te escucho. Dime el nombre, el celular o el número de pedido.'
+    : estado === 'buscando' ? 'Déjame ver en mi esfera…'
     : estado === 'error' ? error
     : estado === 'listo' ? res.dicho
     : '¡Hola! Soy Mandi. Dame el celular del cliente y te digo cómo va su pedido.'
@@ -213,12 +248,13 @@ export default function MandiPage() {
               className="flex-1 min-w-0 min-h-[60px] rounded-2xl bg-white text-gray-900 placeholder-gray-500 px-4 text-2xl font-semibold" />
             {hayDictado && (
               <button type="button" onClick={dictar} aria-label={oyendo ? 'Dejar de escuchar' : 'Dictar'}
-                className={`w-[60px] min-h-[60px] rounded-2xl text-2xl ${oyendo ? 'bg-rose-400' : 'bg-white/15'}`}>🎤</button>
+                className={`w-[60px] min-h-[60px] rounded-2xl text-2xl ${oyendo ? 'bg-rose-500' : 'bg-white/15'}`}>{oyendo ? '⏹' : '🎤'}</button>
             )}
           </div>
-          <button type="submit" disabled={estado === 'buscando' || !q.trim()}
+          {oyendo && <Escuchando oido={oido} onParar={dictar} />}
+          <button type="submit" hidden={oyendo} disabled={estado === 'buscando' || !q.trim()}
             className="mt-3 w-full min-h-[60px] rounded-2xl bg-[#ff8a1f] text-gray-950 text-xl font-extrabold disabled:opacity-50">
-            {oyendo ? 'Te escucho…' : estado === 'buscando' ? 'Buscando…' : 'Buscar pedido'}
+            {estado === 'buscando' ? 'Buscando…' : 'Buscar pedido'}
           </button>
         </form>
 
