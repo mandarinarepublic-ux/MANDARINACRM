@@ -35,7 +35,8 @@ test('la fecha: futura, hoy, atrasada y vacía', () => {
   const f = (v) => estadoMandi({ pedido: { estado_pedido: 'EN_FABRICA', fecha_entrega_prometida: v }, etapa: 2, ahora: HOY }).frase
   assert.match(f('2026-12-21 00:00:00+00'), /lunes 21 de diciembre/)
   assert.match(f('2026-12-16T00:00:00+00:00'), /para hoy/)
-  assert.match(f('2026-12-10'), /atrasado/)
+  assert.match(f('2026-12-10'), /Confirma la fecha de entrega con el taller/)
+  assert.doesNotMatch(f('2026-12-10'), /atras|tarde|vencid|10 de diciembre|era el/i) // el cliente lo oye
   assert.match(f(null), /No tiene fecha/)
 })
 
