@@ -1,4 +1,4 @@
-# ESTADO DEL CRM · al 15-dic-2026
+# ESTADO DEL CRM · al 16-dic-2026
 
 **Qué es esto:** el único documento que dice en qué punto está el CRM **hoy**.
 Los `HANDOFF-*.md` cuentan lo que pasó en una sesión y no se tocan más; este se
@@ -27,7 +27,7 @@ puedas comprobar contra el código o la base en 30 segundos** — y arregla el o
 | Dominio | `crm.apps.mandarinaec.com` (el viejo `mandarina-pro-sales.vercel.app` sigue vivo) |
 | Supabase | `piingkecjgoisnxccvaa` (mandarina-DATA), schema `crm`, `service_role` |
 | Backend | `DATA_BACKEND=supabase` · Sheets **apagado** desde el 19-ago |
-| Pruebas | `npm test` → **1.397, todas pasan** (medido 15-dic-2026) |
+| Pruebas | `npm test` → **1.412** (16-dic-2026). ⚠️ En la PC de Windows falla UNA, `pedido-no-duplicado`, solo por los saltos de línea CRLF; con los archivos en LF pasa |
 
 ---
 
@@ -63,6 +63,18 @@ propio ícono. Busca por celular, número o nombre y dice en qué va el pedido, 
 en voz. Solo lectura, SIN IA (`lib/mandi.js`), con la sesión y el alcance del Historial.
 El saldo va tapado porque la pantalla se le enseña al cliente. COMPLETADO sin guía NO se
 anuncia como entregado. Sigue: «Quiero comprar» con pedidos por confirmar.
+
+**Mandi, ajustes de la noche del 16-dic** (Rodrigo la probó hablándole; todo en producción hasta `368841fb`):
+- **Frases completas y números dictados:** `terminoMandi` saca el nombre, celular o número de la frase, y entiende «71:33» o «siete mil ciento treinta y tres». Si no encuentra, dice qué buscó.
+- **Nombre + apellido:** `idsClientesQueCoinciden` busca palabra por palabra, en cualquier orden; si da cero, prueba parecidos (s/z/c, b/v). ⚠️ Lo comparte el **Historial**.
+- **Micrófono:** ondas y texto en vivo. Las ondas son animación a propósito: medir el volumen abre el micrófono otra vez y puede dejar sordo al dictado en Android.
+- **Caja y saldo:** la caja se vacía al tocarla después de buscar; «Ver saldo» responde en color.
+- ☠️ **Mandi habla DELANTE del cliente:** nunca dice «atrasado» ni la fecha vencida. Dice «Confirma la fecha de entrega con el taller», y esa es la señal para Jackeline.
+
+**Pendiente de Mandi:**
+1. Probar en la tablet Lenovo el dictado con voz real y la instalación. Hay que **entrar con usuario primero**: en la pantalla de ingreso el manifiesto es el del CRM y se instalaría el CRM (por corregir).
+2. **«Quiero comprar»**, para que el cliente toque la tablet. SIN diseño aprobado. Propuesto: modo cliente con PIN (hoy, con la sesión abierta, vería pedidos ajenos), catálogo de `productos_shopify` y solicitud aparte que se vuelve pedido cuando Jackeline cobra. Falta que Rodrigo cuente qué pide la gente que entra y cómo la atiende Jackeline.
+3. La dirección se queda en `/mandi` de este dominio (decidido).
 
 **🔮 Aviso de venta a Mandi, el dispositivo de escritorio (15-dic).**
 `notificarVenta` (`lib/telegram.js`) avisa también al servidor del dispositivo con
