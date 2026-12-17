@@ -205,7 +205,7 @@ export default function MandiPage() {
         <form className="mt-5" onSubmit={(e) => { e.preventDefault(); document.activeElement?.blur?.(); buscar(q) }}>
           <label htmlFor="q" className="block font-semibold mb-2">Celular, número de pedido o nombre</label>
           <div className="flex gap-2">
-            <input id="q" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" enterKeyHint="search" maxLength={60}
+            <input id="q" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" enterKeyHint="search" maxLength={200}
               placeholder="0991234567"
               className="flex-1 min-w-0 min-h-[60px] rounded-2xl bg-white text-gray-900 placeholder-gray-500 px-4 text-2xl font-semibold" />
             {hayDictado && (

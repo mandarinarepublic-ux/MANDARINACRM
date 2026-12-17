@@ -17,7 +17,7 @@ export async function POST(req) {
     usuario = auth.usuario
     const body = await req.json().catch(() => ({}))
     const r = await buscarParaMandi({ usuario, q: body?.q })
-    if (r.corto) return Response.json({ error: 'Escribe al menos 3 letras o números.' }, { status: 400, headers })
+    if (r.corto) return Response.json({ error: 'Dime el celular, el número de pedido o el nombre del cliente.' }, { status: 400, headers })
     return Response.json({ ...r, dicho: dichoMandi(r.pedidos) }, { headers })
   } catch (e) {
     console.error('POST /api/mandi:', e)

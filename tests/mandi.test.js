@@ -73,3 +73,19 @@ test('se instala con su propio nombre e íconos', () => {
   assert.equal(m.start_url, '/mandi'); assert.equal(m.display, 'standalone')
   for (const i of m.icons) assert.ok(readFileSync(new URL('../public' + i.src, import.meta.url)).length > 1000, i.src)
 })
+
+test('entiende la frase completa, como la dicta la gente', () => {
+  const casos = {
+    'quiero saber si hay algún pedido de RODRIGO CASTILLO': ['nombre', 'RODRIGO CASTILLO'],
+    '¿Quiero saber si Rodrigo Castillo tiene algún pedido?': ['nombre', 'Rodrigo Castillo'],
+    'Hola Mandi, busca el pedido a nombre de María de la Torre, por favor.': ['nombre', 'María de la Torre'],
+    'cómo va el pedido del señor Juan Del Pozo': ['nombre', 'Juan Del Pozo'],
+    'el celular del cliente es 099 123 4567': ['celular', '991234567'],
+    'en qué va el pedido número 7440 de Rodrigo': ['numero', '7440'],
+    'busca el man-and-7440 por favor': ['pedido', 'MAN-AND-7440'],
+    'Rosa de la Cruz': ['nombre', 'Rosa de la Cruz'],
+    'Comercial S.A.': ['nombre', 'Comercial S.A'],
+  }
+  for (const [q, [tipo, termino]] of Object.entries(casos)) assert.deepEqual(terminoMandi(q), { tipo, termino }, q)
+  assert.equal(terminoMandi('quiero saber cómo va mi pedido'), null)
+})
