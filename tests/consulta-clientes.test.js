@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
-import { normalizarBusqueda } from '../lib/normalizar-busqueda.js'
+import { normalizarBusqueda, patronesBusqueda, patronesParecidos } from '../lib/normalizar-busqueda.js'
 
 const ruta = readFileSync(new URL('../app/api/clientes/route.js', import.meta.url), 'utf8')
 const repo = readFileSync(new URL('../lib/db/clientes.js', import.meta.url), 'utf8')
@@ -97,4 +97,19 @@ test('listClientesPorIds tampoco se pasa de 1000 ni con muchos ids', () => {
   const codigo = sinComentarios(repo)
   assert.ok(/const TANDA = 200/.test(codigo), 'trocea del lado del servidor tambien')
   assert.ok(/new Set\(/.test(codigo), 'ids repetidos no deben pedirse dos veces')
+})
+
+// 16-dic-2026: «Veronica Fernandez» no encontraba a «Verónica Jacqueline Fernández
+// Gabela» porque se buscaba la frase pegada.
+test('cada palabra se busca por separado, y los parecidos cambian solo las letras que suenan igual', () => {
+  const guardado = 'veronica jacqueline fernandez gabela 0916202609 0998287122'
+  const coincide = (ps) => ps.every((p) => new RegExp(p.replace(/%/g, '.*').replace(/_/g, '.')).test(guardado))
+  assert.deepStrictEqual(patronesBusqueda('VERÓNICA  Fernández'), ['%veronica%', '%fernandez%'])
+  assert.ok(coincide(patronesBusqueda('fernandez veronica')))
+  assert.ok(!coincide(patronesBusqueda('veronica velasquez')))
+  assert.ok(!coincide(patronesBusqueda('Beronica Fernandes')))
+  assert.ok(coincide(patronesParecidos('Beronica Fernandes')))
+  assert.deepStrictEqual(patronesBusqueda('  '), [])
+  assert.strictEqual(patronesParecidos('0998287123'), null, 'un número no tiene parecidos')
+  assert.strictEqual(patronesParecidos('Ana'), null, 'sin letras confundibles no se repite la consulta')
 })
