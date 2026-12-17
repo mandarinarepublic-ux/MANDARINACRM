@@ -90,8 +90,8 @@ function Pedido({ p }) {
       </ul>
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setVerSaldo((v) => !v)} aria-expanded={verSaldo}
-          className="min-h-[48px] rounded-xl bg-gray-100 font-semibold px-2">
-          {verSaldo ? (p.saldo ? `Debe $${p.saldo.toFixed(2)}` : 'Sin saldo') : 'Ver saldo'}
+          className={`min-h-[48px] rounded-xl font-bold px-2 ${!verSaldo ? 'bg-gray-100' : p.saldo ? TONOS.proceso : TONOS.bien}`}>
+          {verSaldo ? (p.saldo ? `💵 Debe $${p.saldo.toFixed(2)}` : '✅ No debe nada') : '👁 Ver saldo'}
         </button>
         <a href={`/dashboard/pedido/${encodeURIComponent(p.id)}`} className="min-h-[48px] rounded-xl bg-gray-900 text-white font-semibold px-2 flex items-center justify-center text-center">
           Abrir en el CRM
