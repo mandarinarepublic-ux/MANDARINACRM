@@ -3,14 +3,17 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import ConsultarGuia from '@/components/ConsultarGuia'
+import CalendarioGuias from '@/components/guias/CalendarioGuias'
 import { formatFechaCorta } from '@/lib/parseFecha'
 
 /**
- * 🚚 CONSULTAR GUÍAS — pedido de Rodrigo, 20-nov-2026.
+ * 🚚 GUÍAS — pedido de Rodrigo, 20-nov-2026. Desde el 19-dic-2026 abre con el
+ * CALENDARIO del mes en curso (components/guias); buscar lo reemplaza un rato.
  *
  * "¿Ya salió el pedido de este cliente? ¿Con qué guía?". Un solo buscador:
  * número de guía, nombre, celular, cédula, dirección/ciudad o número de pedido.
- * Solo consulta: las guías se registran en Despacho (o solas desde el inbox).
+ * Las guías se registran en Despacho (o solas desde el inbox); acá se empatan
+ * las que quedaron sueltas y se le mandan al cliente por WhatsApp.
  * Cada uno ve lo mismo que en el Historial (el alcance lo pone el servidor).
  */
 
@@ -54,14 +57,13 @@ export default function GuiasPage() {
   const conGuia = (res || []).filter((p) => p.guias.length).length
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <h1 className="text-2xl font-bold text-white">🚚 Consultar guías</h1>
+    <div className="max-w-6xl mx-auto">
+      <h1 className="text-2xl font-bold text-white">🚚 Guías</h1>
       <p className="text-sm text-gray-500 mt-1">
-        Número de guía, nombre del cliente, celular, cédula, dirección o número de pedido.
-        Muestra cada pedido con su guía, o si todavía no tiene.
+        Busca en todos los meses por guía, cliente, celular, cédula, dirección o número de pedido.
       </p>
 
-      <div className="flex gap-2 mt-4">
+      <div className="flex gap-2 mt-4 max-w-3xl">
         {/* Sin autoFocus: en el celular abría el teclado de entrada y tapaba la
             explicación de qué se puede buscar. aria-label porque solo tenía placeholder. */}
         <input className="input flex-1" value={q} enterKeyHint="search"
@@ -77,8 +79,12 @@ export default function GuiasPage() {
       {/* role=alert: el error se anuncia apenas aparece, sin tener que ir a buscarlo. */}
       {error && <div role="alert" className="mt-3 text-sm text-red-400">⚠️ {error}</div>}
 
+      {!res && <CalendarioGuias />}
       {res && (
-        <div className="mt-5">
+        <div className="mt-5 max-w-3xl">
+          <button onClick={() => { ultimaRef.current++; setRes(null); setQ(''); setError('') }} className="btn-secondary min-h-[44px] mb-3">
+            ‹ Volver al calendario
+          </button>
           <div className="text-xs text-gray-500 mb-2" aria-live="polite">
             {res.length
               ? <>Resultados para “{buscado}”: {res.length} pedido{res.length === 1 ? '' : 's'} · {conGuia} con guía</>
