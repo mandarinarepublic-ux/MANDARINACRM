@@ -84,13 +84,11 @@ function Visor({ fotos, inicial, nombre, onCerrar }) {
   return (
     <dialog ref={dialogo} onClose={onCerrar} aria-label={`Fotos de ${nombre}`}
       className="fixed inset-0 m-0 p-0 w-screen h-[100dvh] max-w-none max-h-none bg-black text-white">
-      <div className="h-full flex flex-col"
+      {/* Tocar la foto otra vez la cierra (Rodrigo, 20-dic). Deslizar no cuenta como toque. */}
+      <div className="h-full flex flex-col" onClick={() => dialogo.current.close()}
         style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
-        <div className="flex items-center justify-between gap-3 p-3">
-          <p className="min-w-0 truncate text-lg font-bold">{nombre}</p>
-          <button type="button" autoFocus onClick={() => dialogo.current.close()}
-            className="shrink-0 min-h-[48px] px-4 rounded-xl bg-white text-gray-900 font-bold">✕ Cerrar</button>
-        </div>
+        <p className="p-3 truncate text-center text-lg font-bold">{nombre}</p>
+        <button type="button" autoFocus className="sr-only">Cerrar</button>
         <div ref={tira} onScroll={(e) => setActual(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
           className="flex-1 min-h-0 flex overflow-x-auto overscroll-contain snap-x snap-mandatory">
           {fotos.map((f) => (
@@ -100,7 +98,7 @@ function Visor({ fotos, inicial, nombre, onCerrar }) {
           ))}
         </div>
         {fotos.length > 1 && (
-          <div className="px-3 pt-3 overflow-x-auto shrink-0"><div className="flex gap-2 w-max mx-auto">
+          <div className="px-3 pt-3 overflow-x-auto shrink-0" onClick={(e) => e.stopPropagation()}><div className="flex gap-2 w-max mx-auto">
             {fotos.map((f, k) => (
               <button key={f.url} ref={k === actual ? elegido : null} type="button" onClick={() => ir(k)} aria-pressed={k === actual}
                 className={`min-h-[48px] px-4 rounded-xl font-semibold ${k === actual ? 'bg-[#ff8a1f] text-gray-950' : 'bg-white/15'}`}>{f.tienda ? `🛍️ ${f.lugar}` : f.lugar}</button>
