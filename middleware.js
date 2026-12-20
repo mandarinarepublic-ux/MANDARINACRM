@@ -52,6 +52,10 @@ const RUTAS_PUBLICAS = [
   //   Shopify), cada compra se abre por un id al azar, y el pedido se crea recién
   //   cuando Payphone CONFIRMA el pago por el monto guardado (lib/procesarPagoTienda.js).
   '/api/publico/pago',
+  // '/api/publico/diseno' — «Personaliza»: guarda el celular y manda el diseño por
+  //   WhatsApp (19-dic-2026). Sin sesión. Se defiende SOLA: solo el origen de la
+  //   tienda, tope por IP y por celular, y el texto del mensaje es fijo.
+  '/api/publico/diseno',
   // '/api/cron/carritos' — carritos sin pagar → chat PENDIENTE en el inbox. Valida CRON_SECRET.
   '/api/cron/carritos',
   // '/api/cron/pagos' — sincroniza el reporte de pagos con dLocal/Payphone 2 veces al día. Valida CRON_SECRET.
