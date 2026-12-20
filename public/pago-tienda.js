@@ -34,7 +34,7 @@
     MANDARINA: {
       abierto: true, param: '',
       bancos: 'Pichincha · Guayaquil · Produbanco · Deuna',
-      colorTarjeta: '#f26a1b', internacional: false, soloEcuador: false,
+      colorTarjeta: '#c2410c', internacional: false, soloEcuador: false,
     },
     INDSTORE: {
       abierto: true, param: 'ind',
@@ -171,6 +171,12 @@
         var detalle = conProps ? '#d=' + encodeURIComponent(JSON.stringify((cart.items || []).map(function (i) {
           return { v: String(i.variant_id), q: i.quantity, p: i.properties || {} }
         }))) : ''
+        // Solo para MOSTRAR qué está pagando mientras llena sus datos. Lo que se
+        // cobra lo calcula Shopify en el servidor, nunca esto.
+        var vista = { s: cart.total_price || 0, l: (cart.items || []).slice(0, 12).map(function (i) {
+          return { t: i.product_title, v: i.variant_title || '', q: i.quantity, p: i.final_line_price || 0, i: i.image || '' }
+        }) }
+        detalle += (detalle ? '&' : '#') + 'r=' + encodeURIComponent(JSON.stringify(vista))
         compra = {
           metodo: modo, total: null,
           valor: (cart.total_price || 0) / 100,

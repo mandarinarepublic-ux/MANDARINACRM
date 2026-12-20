@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PROVINCIAS_EC } from '@/lib/checkoutTienda'
 import { cuentasDe } from '@/lib/cuentasBancarias'
+import { leerHashPago } from '@/lib/hashPago'
 import PagoTransferencia from './PagoTransferencia'
 
 /**
@@ -15,7 +16,7 @@ import PagoTransferencia from './PagoTransferencia'
 
 const C = {
   fondo: '#ffffff', texto: '#1a1a1a', suave: '#6b7280', borde: '#e5e7eb',
-  naranja: '#f26a1b', error: '#dc2626', verdeFondo: '#ecfdf5', verde: '#047857',
+  naranja: '#c2410c', error: '#dc2626', verdeFondo: '#ecfdf5', verde: '#047857',
 }
 const sInput = (mal) => ({
   width: '100%', boxSizing: 'border-box', padding: '11px 12px', fontSize: 15,
@@ -41,13 +42,17 @@ export default function PagoEnTienda({ carrito, modo = 'tarjeta', tienda = 'MAND
   const [id, setId] = useState(null)
   const [fase, setFase] = useState('cargando') // cargando | datos | pagar | transferencia | pagado | recibido | error
   const [errorGeneral, setErrorGeneral] = useState('')
-  const [datos, setDatos] = useState({ provincia: 'Pichincha' })
+  const [datos, setDatos] = useState({})
   const [errores, setErrores] = useState({})
   const [resumen, setResumen] = useState(null)
   const [avisoCodigo, setAvisoCodigo] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [pedido, setPedido] = useState(null)
+  const [vista, setVista] = useState(null) // lo que hay en el carrito, solo para mostrar
+  const [verCodigo, setVerCodigo] = useState(false)
   const cajitaLista = useRef(false)
+
+  useEffect(() => { setVista(leerHashPago(window.location.hash).vista) }, [])
 
   const avisarTienda = (data) => { try { window.parent?.postMessage({ origen: 'mandarina-pago', ...data }, '*') } catch {} }
 
@@ -66,7 +71,7 @@ export default function PagoEnTienda({ carrito, modo = 'tarjeta', tienda = 'MAND
       try {
         const r = await fetch('/api/publico/pago', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ accion: 'iniciar', carrito, tienda, detalle: detalleDelHash() }),
+          body: JSON.stringify({ accion: 'iniciar', carrito, tienda, detalle: leerHashPago(window.location.hash).detalle }),
         })
         const d = await r.json().catch(() => ({}))
         if (!vivo) return
@@ -170,7 +175,8 @@ export default function PagoEnTienda({ carrito, modo = 'tarjeta', tienda = 'MAND
     <Marco>
       {fase === 'datos' && (
         <form onSubmit={continuar}>
-          <h2 style={{ fontSize: 18, margin: '0 0 12px', color: C.texto }}>Datos de envío</h2>
+          <Paso n={1} texto="Tus datos de envío" tienda={tienda} />
+          {vista && <VistaCarrito v={vista} />}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <Campo label="Nombre" error={errores.nombre}><input style={sInput(errores.nombre)} value={datos.nombre || ''} onChange={cambiar('nombre')} autoComplete="given-name" /></Campo>
             <Campo label="Apellido" error={errores.apellido}><input style={sInput(errores.apellido)} value={datos.apellido || ''} onChange={cambiar('apellido')} autoComplete="family-name" /></Campo>
@@ -185,12 +191,15 @@ export default function PagoEnTienda({ carrito, modo = 'tarjeta', tienda = 'MAND
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <Campo label="Ciudad" error={errores.ciudad}><input style={sInput(errores.ciudad)} value={datos.ciudad || ''} onChange={cambiar('ciudad')} autoComplete="address-level2" /></Campo>
             <Campo label="Provincia" error={errores.provincia}>
-              <select style={sInput(errores.provincia)} value={datos.provincia || ''} onChange={cambiar('provincia')}>
+              <select style={sInput(errores.provincia)} value={datos.provincia || ''} onChange={cambiar('provincia')} autoComplete="address-level1">
+                <option value="" disabled>Elige tu provincia</option>
                 {PROVINCIAS_EC.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </Campo>
           </div>
-          <Campo label="Código de descuento (opcional)"><input style={sInput(false)} value={datos.descuento || ''} onChange={cambiar('descuento')} autoCapitalize="characters" /></Campo>
+          {verCodigo
+            ? <Campo label="Código de descuento"><input style={sInput(false)} autoFocus value={datos.descuento || ''} onChange={cambiar('descuento')} autoCapitalize="characters" /></Campo>
+            : <button type="button" onClick={() => setVerCodigo(true)} style={{ background: 'none', border: 0, padding: '12px 0', minHeight: 44, fontSize: 14, color: C.texto, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>Tengo un código de descuento</button>}
           {errorGeneral && <p style={{ color: C.error, fontSize: 14 }}>⚠️ {errorGeneral}</p>}
           <button type="submit" disabled={ocupado} style={{
             width: '100%', padding: 14, fontSize: 16, fontWeight: 700, color: '#fff',
@@ -201,6 +210,7 @@ export default function PagoEnTienda({ carrito, modo = 'tarjeta', tienda = 'MAND
 
       {fase === 'pagar' && resumen && (
         <>
+          <Paso n={2} texto="Paga con tarjeta" tienda={tienda} />
           <Resumen r={resumen} onEnvio={(h) => continuar(null, h)} ocupado={ocupado} />
           {avisoCodigo && <p style={{ color: C.error, fontSize: 13 }}>⚠️ {avisoCodigo}</p>}
           <button onClick={() => { setFase('datos'); setErrorGeneral('') }}
@@ -218,6 +228,7 @@ export default function PagoEnTienda({ carrito, modo = 'tarjeta', tienda = 'MAND
 
       {fase === 'transferencia' && resumen && (
         <>
+          <Paso n={2} texto="Paga por transferencia" tienda={tienda} />
           <Resumen r={resumen} onEnvio={(h) => continuar(null, h)} ocupado={ocupado} />
           <button onClick={() => { setFase('datos'); setErrorGeneral('') }}
             style={{ background: 'none', border: 0, color: C.suave, fontSize: 13, padding: 0, margin: '4px 0 12px', cursor: 'pointer', textDecoration: 'underline' }}>
@@ -240,14 +251,36 @@ export default function PagoEnTienda({ carrito, modo = 'tarjeta', tienda = 'MAND
   )
 }
 
-// El diseño de «Personaliza» viaja en el # de la dirección (no llega a los
-// registros del servidor y aguanta más largo que el ?). Sin él → undefined.
-function detalleDelHash() {
-  try {
-    const m = window.location.hash.match(/^#d=(.+)$/)
-    return m ? JSON.parse(decodeURIComponent(m[1])) : undefined
-  } catch { return undefined }
+const Paso = ({ n, texto, tienda }) => (
+  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '0 0 12px' }}>
+    <div>
+      <h2 style={{ fontSize: 18, margin: 0, color: C.texto }}>{texto}</h2>
+      <div style={{ fontSize: 13, color: C.suave, marginTop: 2 }}>Paso {n} de 2</div>
+    </div>
+    <img src={tienda === 'INDSTORE' ? '/logos/logo_indstore.png' : '/logos/logo_mandarina_240.png'} alt={tienda === 'INDSTORE' ? 'Ind Store' : 'Mandarina Republic'} style={{ height: 44, width: 'auto', maxWidth: 120, objectFit: 'contain' }} />
+  </div>
+)
+
+// Prenda, talla y precio mientras llena sus datos. El total con envío sale en el paso 2.
+function VistaCarrito({ v }) {
+  return (
+    <div style={{ border: `1px solid ${C.borde}`, borderRadius: 10, padding: 12, marginBottom: 14 }}>
+      {v.lineas.map((l, i) => <LineaProducto key={i} l={l} />)}
+      <Fila k={<b>Total de tus prendas</b>} v={<b>{dinero(v.subtotal)}</b>} />
+      <div style={{ fontSize: 13, color: C.suave, marginTop: 2 }}>El envío lo ves en el siguiente paso, antes de pagar.</div>
+    </div>
+  )
 }
+
+const LineaProducto = ({ l }) => (
+  <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+    {l.imagen && <img src={l.imagen} alt="" width={56} height={56} style={{ borderRadius: 6, objectFit: 'cover' }} />}
+    <div style={{ flex: 1, minWidth: 0, fontSize: 14, color: C.texto }}>
+      {l.titulo}<div style={{ fontSize: 13, color: C.texto, fontWeight: 600 }}>{[l.variante, `x${l.cantidad}`].filter(Boolean).join(' · ')}</div>
+    </div>
+    <div style={{ fontSize: 14, color: C.texto }}>{dinero(l.centavos)}</div>
+  </div>
+)
 
 function Resumen({ r, onEnvio, ocupado }) {
   return (

@@ -11,7 +11,7 @@ import { useState } from 'react'
  */
 
 const C = {
-  texto: '#1a1a1a', suave: '#6b7280', borde: '#e5e7eb', naranja: '#f26a1b', error: '#dc2626',
+  texto: '#1a1a1a', suave: '#6b7280', borde: '#e5e7eb', naranja: '#c2410c', error: '#dc2626',
   fondoSuave: '#f9fafb',
 }
 const dinero = (cent) => `$${(Number(cent || 0) / 100).toFixed(2)}`
