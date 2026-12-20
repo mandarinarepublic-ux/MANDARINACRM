@@ -63,6 +63,7 @@ test('salen todas las fotos de la prenda, con su lugar y sin repetir', () => {
     [{ url: 'https://a/1.jpg', lugar: 'Pecho' }, { url: 'https://a/2.jpg', lugar: 'Espalda' }],
     [{ url: 'https://a/3.jpg', lugar: 'Espalda' }], [],
   ])
+  assert.deepEqual(t.prendas.map((i) => i.foto), ['https://a/1.jpg', 'https://a/3.jpg', '']) // pantallas abiertas desde antes
 })
 
 test('varios clientes: pide elegir; ninguno: lo dice', () => {
