@@ -807,3 +807,17 @@ Biblioteca o subidos ahí mismo) → tallas con cantidad → resumen a escala �
   una prenda. De los 21 que estaban trabados el 19-dic, 2 pasaron a COMPLETADO y 17 a DESPACHO con el sí de
   Rodrigo; IND-XAV-6731 y 6934 siguen EN_FABRICA hasta saber si son duplicados.
 - Quedan 29 guías sin asignar. Detalle: `wa-inbox-next/docs/HANDOFF-2026-12-19-guias-calendario-y-reglas.md`.
+
+---
+
+## 🌐 Vitrina web: bordados de la Biblioteca en el personalizador (20-dic-2026)
+
+Ficha del diseño → «Exponer a web» (DISEÑO o ADMIN proponen) → `/dashboard/biblioteca/vitrina` (solo ADMIN aprueba o quita).
+
+- Tabla `crm.disenos_vitrina` (`docs/sql/2026-12-20-vitrina-web.sql`), RLS sin políticas. Reglas puras en `lib/vitrina.js`, publicación en `lib/vitrinaPublicar.js`.
+- **La tienda nunca consulta el CRM.** Al aprobar se copia SOLO la imagen a Cloudinary (`vitrina-web/bor-<id>`) y se rehace `raw/upload/vitrina-web/indice.json`, que lleva únicamente código, nombre, imagen y medidas. Los archivos de bordado siguen privados en R2.
+- Lo de clientes, empresas y colegios está bloqueado en el servidor; personajes, marcas y comprados avisan.
+- Se aprueba la versión que el ADMIN tenía en pantalla (`propuesto_en`); si la cambiaron, no pasa. Editar un aprobado lo saca hasta aprobarlo otra vez.
+- Quitar borra también la imagen pública. El índice tarda unos segundos en refrescarse; un navegador puede guardar el viejo hasta 10 min.
+- El pedido llega con `BOR-<id>`: escribirlo en el buscador de la Biblioteca lleva al archivo.
+- Las 50 imágenes de la selección inicial están en dos hojas en Archivos de Shopify (`bor-hoja-1/2.webp`), recortadas por URL: no borrarlas mientras haya candidatos sin aprobar.
