@@ -1,4 +1,4 @@
-# ESTADO DEL CRM · al 16-dic-2026
+# ESTADO DEL CRM · al 19-dic-2026
 
 **Qué es esto:** el único documento que dice en qué punto está el CRM **hoy**.
 Los `HANDOFF-*.md` cuentan lo que pasó en una sesión y no se tocan más; este se
@@ -798,5 +798,9 @@ Biblioteca o subidos ahí mismo) → tallas con cantidad → resumen a escala �
 - Quien lee y empareja es el INBOX MANDI (`wa-inbox-next/lib/guias-registro.js`); el CRM solo muestra y pide.
   Las reglas están en la skill `inbox-mandarina`, trampa 12. Los motivos ya vienen escritos en claro.
 - Con prendas sin terminar, asignar una guía NO cierra el pedido (bitácora `ENVIO_PARCIAL`).
-- Plantilla `guia_enviada` creada en MANDI e IND: el botón la usa con el chat cerrado cuando Meta la apruebe.
+- Una guía no puede asignarse a un pedido creado después (por día de Ecuador); lo bloquea el inbox.
+- Plantilla `guia_enviada` APROBADA en MANDI e IND: el botón la usa con el chat cerrado.
 - El repaso de pendientes corre solo cuando alguien toca «Procesar guías» en el inbox.
+- ⚠️ **Sin arreglar:** `todosItemsListos` cuenta la línea ENVIO como prenda, y el taller nunca la marca
+  LISTO. El 19-dic había **21 pedidos EN_FABRICA con todas las prendas listas**, frenados solo por eso.
+- Quedan 29 guías sin asignar. Detalle: `wa-inbox-next/docs/HANDOFF-2026-12-19-guias-calendario-y-reglas.md`.
