@@ -6,7 +6,7 @@ import { basePedidoTienda, payloadPedidoTarjeta, payloadPedidoTransferencia } fr
 import { fichaDesdeCompra, textoFicha } from '../lib/fichaPedidoWeb.js'
 import { mapearPedido } from '../lib/shopifyPedido.js'
 
-const MOCK = 'https://cdn.shopify.com/s/files/1/0001/uploads/a.png'
+const MOCK = 'https://cdn.shopify.com/s/files/1/0689/5832/2781/uploads/a.png'
 const hoodie = (d, color = 'Negro') => ({ Prenda: 'Hoodie', Color: color, Tela: 'Fleece algodón perchado', 'Diseños': d, Mockup: MOCK, 'Archivo 1': MOCK })
 const D = 'Frente: estampado 22 cm (regalo) | Espalda: estampado 29 cm | Manga derecha: bordado 8 cm'
 const compra = {
@@ -103,4 +103,30 @@ test('MANDARINA: el cobro se llama «Estampado o bordado» y también se suma a 
   ])
   assert.equal(l.length, 1)
   assert.equal(l[0].centavos, 2300)
+})
+
+test('enlaces: solo imágenes de nuestras tiendas o nuestro Cloudinary', () => {
+  const ok = (u) => assert.ok(limpiarProps({ Mockup: u }), u)
+  const no = (u) => assert.equal(limpiarProps({ Mockup: u }), null, u)
+  ok(MOCK); ok('https://cdn.shopify.com/s/files/1/0583/5522/0613/uploads/a.png?v=1')
+  ok('https://res.cloudinary.com/drhr3chde/image/upload/v1/mandarina-pro/personalizados/a.png')
+  no('https://cdn.shopify.com/s/files/1/0001/uploads/a.png')
+  no('https://cdn.shopify.com/s/files/1/0689/5832/2781/../../../0001/uploads/a.png')
+  no('https://res.cloudinary.com/otro/image/upload/a.png')
+  no('https://res.cloudinary.com/drhr3chde/image/fetch/https://malo.com/a.png')
+  no('https://cdn.shopify.com/s/files/1/0689/5832/2781/uploads/a.html')
+})
+
+test('el regalo vale una sola vez, solo en estampado, y se avisa si pagó de menos', () => {
+  const p = (d, centavos) => plegarToppings([
+    { titulo: 'H', centavos: 2000, cantidad: 1, props: hoodie(d) },
+    ...(centavos ? [{ titulo: 'Estampado o bordado', variante: 'x', centavos, cantidad: 1, props: { Para: 'Hoodie Negro · Espalda' } }] : []),
+  ])[0]
+  assert.equal(p('Frente: estampado 10 cm (regalo) | Espalda: estampado 29 cm (regalo)').faltanCobros, 1)
+  assert.equal(p('Frente: bordado 25 cm (regalo)').faltanCobros, 1)
+  const menos = p('Frente: estampado 10 cm (regalo) | Espalda: estampado 29 cm', 200)
+  assert.equal(menos.faltanCobros, 0); assert.match(detalleTaller(menos), /faltan \$2\.00/)
+  for (const [d, c] of [['Frente: estampado 10 cm (regalo) | Espalda: estampado 29 cm', 400], ['Espalda: estampado 42 cm (regalo)', 200], ['Espalda: bordado 9 cm («Ana», Anton, #fff)', 500]]) {
+    assert.doesNotMatch(detalleTaller(p(d, c)), /⚠️/, d)
+  }
 })
