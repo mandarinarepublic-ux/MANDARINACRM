@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
-import { terminoMandi, elegirPedidos, estadoMandi, tarjetaMandi, dichoMandi } from '../lib/mandi.js'
+import { gidDeVariante, productoDe, lugarDeFoto, terminoMandi, elegirPedidos, estadoMandi, tarjetaMandi, dichoMandi } from '../lib/mandi.js'
 
 const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
 const HOY = new Date(2026, 11, 16)
@@ -64,6 +64,44 @@ test('salen todas las fotos de la prenda, con su lugar y sin repetir', () => {
     [{ url: 'https://a/3.jpg', lugar: 'Espalda' }], [],
   ])
   assert.deepEqual(t.prendas.map((i) => i.foto), ['https://a/1.jpg', 'https://a/3.jpg', '']) // pantallas abiertas desde antes
+})
+
+test('las fotos de la tienda van después de las del pedido, sin repetir', () => {
+  const t = tarjetaMandi({
+    pedido: { pedido_id: 'MAN-AND-1', estado_pedido: 'DESPACHO' }, cliente: null, guia: null, etapa: 2, ahora: HOY,
+    items: [{ foto_pecho_url: 'https://cdn.shopify.com/files/a.png?v=1&width=1200', galeria: [
+      { url: 'https://cdn.shopify.com/files/a.png?v=2', alt: '' }, { url: 'https://cdn.shopify.com/files/b-espalda.png', alt: '' },
+      { url: 'javascript:x' }, { url: 'https://cdn.shopify.com/files/c.png', alt: 'vista 3' }] }],
+  })
+  assert.deepEqual(t.prendas[0].fotos.map((f) => [f.lugar, Boolean(f.tienda)]), [['Pecho', false], ['Espalda', true], ['Foto 2', true]])
+})
+
+test('☠️ una prenda personalizada NO toma fotos de un producto genérico', () => {
+  const cat = [
+    { id: '1', title: 'Hoodie Personalizado', image: 'https://cdn.shopify.com/f/p.jpg' },
+    { id: '2', title: 'Hoodie Batman', image: 'https://cdn.shopify.com/f/b.jpg?v=1' },
+    { id: '3', title: 'Doble', image: 'https://cdn.shopify.com/f/x.jpg' }, { id: '4', title: 'Doble', image: 'https://cdn.shopify.com/f/x.jpg' },
+  ]
+  assert.equal(productoDe({ producto_nombre: 'Hoodie Personalizado' }, cat), null)
+  assert.equal(productoDe({ producto_nombre: 'Buzo personalizado', foto_pecho_url: 'https://cdn.shopify.com/f/b.jpg' }, cat), null)
+  assert.equal(productoDe({ producto_nombre: 'Hoodie Batman' }, cat).id, '2')
+  assert.equal(productoDe({ producto_nombre: 'HOODIE', foto_pecho_url: 'https://cdn.shopify.com/f/b.jpg?v=9&width=1200' }, cat).id, '2')
+  assert.equal(productoDe({ producto_nombre: 'Doble' }, cat), null) // hay duda: ninguno
+  assert.equal(productoDe({ producto_nombre: 'HOODIE' }, cat), null)
+})
+
+test('el enlace al producto llega como variante o como producto_talla', () => {
+  assert.equal(gidDeVariante('42489448562821'), 'gid://shopify/ProductVariant/42489448562821')
+  assert.equal(gidDeVariante('7370619093125_Azul petróleo / L'), 'gid://shopify/Product/7370619093125')
+  for (const v of ['', null, 'Hoodie_L']) assert.equal(gidDeVariante(v), '')
+})
+
+test('frente o espalda solo cuando la foto lo dice', () => {
+  assert.equal(lugarDeFoto('Vista posterior del Hoodie Absolute Batman', 'x.jpg'), 'Espalda')
+  assert.equal(lugarDeFoto('', 'https://a/ind-kith-r557-frente.jpg?v=1'), 'Frente')
+  assert.equal(lugarDeFoto('Dr. Doom crema - frente y espalda', 'x.png'), '')
+  assert.equal(lugarDeFoto('Hoodie vino frente al templo', 'x.png'), '')
+  assert.equal(lugarDeFoto('Hoodie Minecraft - vista 2', 'background.png'), '')
 })
 
 test('varios clientes: pide elegir; ninguno: lo dice', () => {

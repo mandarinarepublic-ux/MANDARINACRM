@@ -71,7 +71,7 @@ anuncia como entregado. Sigue: «Quiero comprar» con pedidos por confirmar.
 - **Caja y saldo:** la caja se vacía al tocarla después de buscar; «Ver saldo» responde en color.
 - ☠️ **Mandi habla DELANTE del cliente:** nunca dice «atrasado» ni la fecha vencida. Dice «Confirma la fecha de entrega con el taller», y esa es la señal para Jackeline.
 
-**Mandi, todas las fotos (20-dic):** cada prenda muestra pecho, espalda y mangas (`fotos` en `lib/mandi.js`), y al tocar una se amplía. El visor es un `<dialog>` a propósito: «atrás» de Android lo cierra sin salir de Mandi.
+**Mandi, todas las fotos (20-dic):** cada prenda muestra pecho, espalda y mangas (`fotos` en `lib/mandi.js`), y al tocar una se amplía. El visor es un `<dialog>` a propósito: «atrás» de Android lo cierra sin salir de Mandi. Debajo van las «Fotos de la tienda», leídas de Shopify al buscar (`lib/db/galeriaTienda.js`, máx. 4 s; si falla, se ven solo las del pedido y queda un aviso en `eventos_sistema`). ☠️ Lo «Personalizado» NO toma fotos de la tienda: coincide con un producto genérico. ☠️ `shopify_variant_id` trae la variante O `producto_talla`. Objetivo de Rodrigo: que vendedores y costureras no le pregunten qué va adelante o atrás.
 
 **Pendiente de Mandi:**
 1. Probar en la tablet Lenovo el dictado con voz real y la instalación. Hay que **entrar con usuario primero**: en la pantalla de ingreso el manifiesto es el del CRM y se instalaría el CRM (por corregir).

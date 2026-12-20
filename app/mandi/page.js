@@ -69,6 +69,7 @@ function Instalar() {
 function Visor({ fotos, inicial, nombre, onCerrar }) {
   const dialogo = useRef(null)
   const tira = useRef(null)
+  const elegido = useRef(null)
   const [actual, setActual] = useState(inicial)
   const ir = (k, behavior = 'smooth') => tira.current?.scrollTo({ left: k * tira.current.clientWidth, behavior })
   useEffect(() => {
@@ -76,6 +77,10 @@ function Visor({ fotos, inicial, nombre, onCerrar }) {
     if (!d.open) d.showModal()
     ir(inicial, 'instant')
   }, [inicial])
+  useEffect(() => {
+    const b = elegido.current, fila = b?.parentElement.parentElement
+    fila?.scrollTo({ left: b.offsetLeft - fila.offsetLeft - (fila.clientWidth - b.clientWidth) / 2 })
+  }, [actual])
   return (
     <dialog ref={dialogo} onClose={onCerrar} aria-label={`Fotos de ${nombre}`}
       className="fixed inset-0 m-0 p-0 w-screen h-[100dvh] max-w-none max-h-none bg-black text-white">
@@ -95,12 +100,12 @@ function Visor({ fotos, inicial, nombre, onCerrar }) {
           ))}
         </div>
         {fotos.length > 1 && (
-          <div className="px-3 pt-3 flex flex-wrap justify-center gap-2">
+          <div className="px-3 pt-3 overflow-x-auto shrink-0"><div className="flex gap-2 w-max mx-auto">
             {fotos.map((f, k) => (
-              <button key={f.url} type="button" onClick={() => ir(k)} aria-pressed={k === actual}
-                className={`min-h-[48px] px-4 rounded-xl font-semibold ${k === actual ? 'bg-[#ff8a1f] text-gray-950' : 'bg-white/15'}`}>{f.lugar}</button>
+              <button key={f.url} ref={k === actual ? elegido : null} type="button" onClick={() => ir(k)} aria-pressed={k === actual}
+                className={`min-h-[48px] px-4 rounded-xl font-semibold ${k === actual ? 'bg-[#ff8a1f] text-gray-950' : 'bg-white/15'}`}>{f.tienda ? `🛍️ ${f.lugar}` : f.lugar}</button>
             ))}
-          </div>
+          </div></div>
         )}
       </div>
     </dialog>
@@ -126,13 +131,23 @@ function Pedido({ p }) {
           <li key={k} className={i.fotos.length > 1 ? 'space-y-2' : 'flex items-center gap-3'}>
             {i.fotos.length > 0
               ? (
-                <div className={`flex gap-2 ${i.fotos.length > 1 ? '' : 'w-[72px] shrink-0'}`}>
-                  {i.fotos.map((f, n) => (
-                    <button key={f.url} type="button" onClick={() => setVisor({ prenda: i, inicial: n })}
-                      aria-label={`Ampliar foto: ${i.nombre || 'prenda'}, ${f.lugar.toLowerCase()}`} className="flex-[0_1_72px] min-w-0 aspect-square rounded-xl overflow-hidden bg-gray-100">
-                      <img src={imagenAncho(f.url, 200)} alt="" loading="lazy" className="w-full h-full object-cover" />
-                    </button>
-                  ))}
+                <div className={i.fotos.length > 1 ? 'space-y-2' : 'w-[72px] shrink-0'}>
+                  {[false, true].map((tienda) => {
+                    const grupo = i.fotos.filter((f) => Boolean(f.tienda) === tienda)
+                    return grupo.length > 0 && (
+                      <div key={String(tienda)}>
+                        {tienda && i.fotos.length > 1 && <p className="mb-1 text-sm font-semibold text-gray-600">Fotos de la tienda</p>}
+                        <div className={i.fotos.length > 1 ? 'grid grid-cols-4 gap-2 max-w-[312px]' : ''}>
+                          {grupo.map((f) => (
+                            <button key={f.url} type="button" onClick={() => setVisor({ prenda: i, inicial: i.fotos.indexOf(f) })}
+                              aria-label={`Ampliar foto: ${i.nombre || 'prenda'}, ${f.lugar.toLowerCase()}`} className="block w-full min-w-0 aspect-square rounded-xl overflow-hidden bg-gray-100">
+                              <img src={imagenAncho(f.url, 200)} alt="" loading="lazy" className="w-full h-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               )
               : <span className="w-[72px] h-[72px] rounded-xl bg-gray-100 shrink-0 flex items-center justify-center text-2xl" aria-hidden="true">👕</span>}
