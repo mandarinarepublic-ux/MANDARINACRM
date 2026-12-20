@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { pesoLegible } from '@/lib/subirDiseno'
 import { iconoExt, opcionesTipo, esBusqueda, esDeEstaSemana, ESPERA_BUSQUEDA_MS, MIN_BUSQUEDA } from '@/lib/biblioteca'
 import { puedeSubirBiblioteca } from '@/lib/disenos'
-import { codigoWeb, idDeCodigo } from '@/lib/vitrina'
+import { idDeCodigo } from '@/lib/vitrina'
 import SubirBiblioteca from '@/components/SubirBiblioteca'
 
 // Las colecciones de la biblioteca (crm.disenos.coleccion). 'pedidos' = subido desde un pedido.
@@ -175,9 +175,9 @@ export default function BibliotecaPage() {
         onChange={(e) => setTexto(e.target.value)}
         aria-label="Buscar diseños"
       />
-      {/* BOR-123 = el código que trae un pedido hecho en el personalizador: lleva directo al archivo. */}
+      {/* BOR-123 o DTF-123 = el código que trae un pedido hecho en el personalizador: lleva directo al archivo. */}
       {idDeCodigo(texto) && (
-        <Link href={`/dashboard/biblioteca/${idDeCodigo(texto)}`} className="btn-primary min-h-[44px] px-4 inline-flex items-center">Abrir el bordado {codigoWeb(idDeCodigo(texto))}</Link>
+        <Link href={`/dashboard/biblioteca/${idDeCodigo(texto)}`} className="btn-primary min-h-[44px] px-4 inline-flex items-center">Abrir el diseño {texto.trim().toUpperCase()}</Link>
       )}
 
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Colección">

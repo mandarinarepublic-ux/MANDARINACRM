@@ -2,7 +2,7 @@
 // ADMIN y DISEÑO. Proponer nunca publica: eso lo hace un ADMIN en /api/disenos/vitrina.
 import { contextoDisenos, errorDisenos, falla } from '@/lib/disenosRuta'
 import { puedeSubirBiblioteca } from '@/lib/disenos'
-import { avisoDerechos, leerPropuesta, motivoBloqueo } from '@/lib/vitrina'
+import { avisoDerechos, codigoWeb, leerPropuesta, motivoBloqueo } from '@/lib/vitrina'
 import { disenoParaVitrina, filaVitrina, proponer } from '@/lib/db/vitrina'
 import { borrarImagen, publicarIndice } from '@/lib/vitrinaPublicar'
 import { registrarEvento } from '@/lib/eventos'
@@ -39,10 +39,10 @@ export async function PUT(req, { params }) {
     const r = leerPropuesta(await req.json().catch(() => ({})), { conImagen: !!fila })
     if (!r.ok) return falla(r.error, 400)
     const quien = String(p.usuario.NOMBRE || p.usuario.USUARIO_ID)
-    await proponer(p.id, r.datos, quien)
+    const version = await proponer(p.id, r.datos, quien)
     // Si ya estaba en la web, sale hasta que un ADMIN apruebe el cambio.
     if (fila?.estado === 'APROBADO') { await publicarIndice(); await borrarImagen(p.id) }
-    await registrarEvento({ fuente: 'disenos', nivel: 'ok', mensaje: `Vitrina web: ${quien} propuso «${r.datos.nombre}» (BOR-${p.id})`, detalle: { id: p.id } })
-    return Response.json({ ok: true })
+    await registrarEvento({ fuente: 'disenos', nivel: 'ok', mensaje: `Vitrina web: ${quien} propuso «${r.datos.nombre}» (${codigoWeb(p.id, r.datos.tecnica)})`, detalle: { id: p.id } })
+    return Response.json({ ok: true, version })
   } catch (e) { return errorDisenos('PUT /api/disenos/[id]/vitrina', e, { id: p.id }) }
 }

@@ -1,9 +1,9 @@
 // «Exponer a web»: la lista de candidatos y publicados. ADMIN y DISEÑO la ven; SOLO ADMIN aprueba.
 // GET  → { filas, esAdmin }
-// POST { accion:'aprobar'|'retirar'|'publicar', ids:[…], versiones:{ id: propuesto_en } } → { ok, listos, fallos, enWeb, avisoIndice }
+// POST { accion:'aprobar'|'retirar'|'publicar', ids:[…], versiones:{ id: propuesto_en }, deClientes?:true } → { ok, listos, fallos, enWeb, avisoIndice }
 import { contextoDisenos, errorDisenos, falla } from '@/lib/disenosRuta'
 import { puedeSubirBiblioteca } from '@/lib/disenos'
-import { avisoDerechos, motivoBloqueo, MAX_POR_TANDA } from '@/lib/vitrina'
+import { avisoDerechos, esDeCliente, motivoBloqueo, MAX_POR_TANDA } from '@/lib/vitrina'
 import { filaVitrina, imagenVitrina, listarVitrina, marcarAprobado, retirar } from '@/lib/db/vitrina'
 import { borrarImagen, borrarImagenes, publicarImagen, publicarIndice } from '@/lib/vitrinaPublicar'
 import { registrarEvento } from '@/lib/eventos'
@@ -16,18 +16,19 @@ export async function GET() {
   if (!ctx.ok) return ctx.res
   if (!puedeSubirBiblioteca(ctx.usuario)) return falla('Solo Diseño y Administración ven esta pantalla', 403)
   try {
-    const filas = (await listarVitrina()).map(({ diseno, ...f }) => ({ ...f, bloqueo: motivoBloqueo(diseno), aviso: avisoDerechos(diseno) }))
+    const filas = (await listarVitrina()).map(({ diseno, ...f }) => ({ ...f, bloqueo: motivoBloqueo(diseno), aviso: avisoDerechos(diseno), cliente: esDeCliente(diseno) }))
     return Response.json({ filas, esAdmin: ctx.usuario.ROL === 'ADMIN' })
   } catch (e) { return errorDisenos('GET /api/disenos/vitrina', e) }
 }
 
 // `version` = el propuesto_en que el administrador tenía en pantalla: se aprueba lo que VIO, no lo que
 // alguien haya cambiado mientras tanto.
-async function aprobar(id, version, quien) {
+async function aprobar(id, version, quien, deClientes) {
   const fila = await filaVitrina(id)
   if (!fila) throw new Error('ya no es candidato')
   const bloqueo = motivoBloqueo(fila.diseno)
   if (bloqueo) throw new Error(bloqueo)
+  if (esDeCliente(fila.diseno) && !deClientes) throw new Error('se hizo para un cliente; marca la casilla para confirmarlo')
   const img = await imagenVitrina(id)
   if (fila.estado === 'APROBADO') return
   if (!version || img.propuesto_en !== version) throw new Error('lo cambiaron mientras lo revisabas; vuelve a mirarlo')
@@ -55,7 +56,7 @@ export async function POST(req) {
     let listos = []
     const fallos = []
     if (accion === 'aprobar') {
-      const r = await Promise.allSettled(ids.map((id) => aprobar(id, body?.versiones?.[id], quien)))
+      const r = await Promise.allSettled(ids.map((id) => aprobar(id, body?.versiones?.[id], quien, body?.deClientes === true)))
       r.forEach((x, i) => (x.status === 'fulfilled' ? listos.push(ids[i]) : fallos.push({ id: ids[i], error: x.reason?.message || 'error' })))
     } else if (accion === 'retirar') listos = await retirar(ids)
 

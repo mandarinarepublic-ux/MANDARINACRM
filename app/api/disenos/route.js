@@ -23,11 +23,12 @@ export async function GET(req) {
     const coleccion = COLECCIONES.has(searchParams.get('coleccion')) ? searchParams.get('coleccion') : ''
     const franquicia = (searchParams.get('franquicia') || '').trim().slice(0, 80)
     const tipo = tipoArchivo(searchParams.get('tipo'))
+    const origen = ['nuestros', 'clientes'].includes(searchParams.get('origen')) ? searchParams.get('origen') : ''
     const conResumen = searchParams.get('resumen') === '1'
     const orden = searchParams.get('orden') === 'antiguo' ? 'antiguo' : 'reciente'
     const desde = Math.min(Math.max(parseInt(searchParams.get('desde') || '0', 10) || 0, 0), 50000)
     const [disenos, resumen, tipos] = await Promise.all([
-      buscarDisenos({ q: q.length >= 3 ? q : '', limite: LIMITE, desde, coleccion, franquicia, tipo, orden }),
+      buscarDisenos({ q: q.length >= 3 ? q : '', limite: LIMITE, desde, coleccion, franquicia, tipo, orden, origen }),
       conResumen ? resumenBiblioteca() : null,
       // Si falla el conteo por tipo, queda en ERRORES y solo desaparece ese filtro: la Biblioteca sigue.
       conResumen ? tiposBiblioteca().catch(async (e) => { await errorDisenos('GET /api/disenos (tipos)', e); return [] }) : null,

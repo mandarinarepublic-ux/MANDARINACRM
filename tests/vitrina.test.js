@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { avisoDerechos, codigoWeb, idDeCodigo, indicePublico, leerPropuesta, motivoBloqueo, tipoImagen } from '../lib/vitrina.js'
+import { avisoDerechos, codigoWeb, esDeCliente, idDeCodigo, indicePublico, leerPropuesta, motivoBloqueo, tipoImagen } from '../lib/vitrina.js'
 
 const propio = { id: 7, origen: 'propio', categoria: 'disenos', coleccion: 'bordados_propios', carpeta_origen: 'Bordados/FLORES' }
 const PNG = 'data:image/png;base64,' + Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').toString('base64')
@@ -8,12 +8,15 @@ const bien = { nombre: ' Rosa  roja ', categoria: 'Flores y adornos', ancho_cm: 
 const fila = (x = {}) => ({ diseno_id: 7, nombre: 'Rosa', categoria: 'Flores y adornos', ancho_cm: '9.5', alto_cm: '7.0', prenda_clara: false,
   publica_url: 'https://res.cloudinary.com/x/image/upload/v1/vitrina-web/bor-7.webp', estado: 'APROBADO', aprobado_por: 'RODRIGO', diseno: propio, ...x })
 
-test('lo de clientes, empresas y colegios no sale nunca', () => {
+test('lo de clientes se reconoce y avisa; lo borrado no sale nunca', () => {
   assert.equal(motivoBloqueo(propio), '')
   assert.ok(motivoBloqueo(null))
   assert.ok(motivoBloqueo({ ...propio, eliminado: true }))
-  assert.ok(motivoBloqueo({ ...propio, origen: 'cliente' }))
-  for (const categoria of ['clientes', 'Empresas', 'colegios']) assert.ok(motivoBloqueo({ ...propio, categoria }))
+  assert.equal(esDeCliente(propio), false)
+  for (const x of [{ origen: 'cliente' }, { categoria: 'clientes' }, { categoria: 'Empresas' }, { categoria: 'colegios' }]) {
+    assert.equal(esDeCliente({ ...propio, ...x }), true)
+    assert.match(avisoDerechos({ ...propio, ...x }), /cliente/)
+  }
 })
 
 test('personajes, marcas y comprados avisan', () => {
@@ -42,15 +45,24 @@ test('la imagen se reconoce por sus bytes, no por su etiqueta', () => {
 
 test('el índice público lleva SOLO los campos permitidos y solo lo aprobado', () => {
   const i = indicePublico([fila(), fila({ diseno_id: 8, estado: 'CANDIDATO' }), fila({ diseno_id: 9, estado: 'RETIRADO' }),
-    fila({ diseno_id: 10, diseno: { ...propio, origen: 'cliente' } }), fila({ diseno_id: 11, publica_url: null })])
+    fila({ diseno_id: 10, diseno: { ...propio, eliminado: true } }), fila({ diseno_id: 11, publica_url: null })])
   assert.equal(i.cat.length, 1)
   assert.deepEqual(i.cat[0].d.map((d) => d.id), ['BOR-7'])
   assert.deepEqual(Object.keys(i.cat[0].d[0]).sort(), ['h', 'id', 'm', 'n', 'u', 'w'])
   assert.doesNotMatch(JSON.stringify(i), /RODRIGO|Bordados\/|aprobado|origen/)
 })
 
+test('bordado y DTF salen en grupos aparte', () => {
+  const i = indicePublico([fila({ diseno_id: 8, tecnica: 'DTF' }), fila({ tecnica: 'BORDADO' })])
+  assert.deepEqual(i.cat.map((c) => [c.t, c.dtf, c.d[0].id]), [['Flores y adornos', undefined, 'BOR-7'], ['Flores y adornos', 1, 'DTF-8']])
+  assert.equal(leerPropuesta({ ...bien, tecnica: 'DTF' }).datos.tecnica, 'DTF')
+  assert.equal(leerPropuesta({ ...bien, tecnica: 'toString' }).ok, false)
+})
+
 test('el código BOR-n vuelve al diseño', () => {
   assert.equal(idDeCodigo(codigoWeb(123)), 123)
+  assert.equal(codigoWeb(9, 'DTF'), 'DTF-9')
+  assert.equal(idDeCodigo('dtf-9'), 9)
   assert.equal(idDeCodigo('bor 45'), 45)
   assert.equal(idDeCodigo('bordado'), null)
 })

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { CATEGORIAS_WEB } from '@/lib/vitrina'
 
 const LADO = 1000
+const NUEVO = { nombre: '', categoria: '', tecnica: '', ancho_cm: '', alto_cm: '', prenda_clara: false }
 
 /** Achica la imagen y mira si de verdad no tiene fondo (las cuatro esquinas transparentes). */
 async function prepararImagen(file) {
@@ -34,7 +35,7 @@ const ESTADO = {
 export default function ExponerWeb({ diseno }) {
   const [d, setD] = useState(null) // { fila, bloqueo, aviso }
   const [abierto, setAbierto] = useState(false)
-  const [f, setF] = useState({ nombre: '', categoria: '', ancho_cm: '', alto_cm: '', prenda_clara: false })
+  const [f, setF] = useState(NUEVO)
   const [img, setImg] = useState(null)
   const [estado, setEstado] = useState('') // '' | enviando | listo
   const [error, setError] = useState('')
@@ -46,8 +47,8 @@ export default function ExponerWeb({ diseno }) {
       if (!vivo || !j) return
       setD(j)
       const x = j.fila
-      setF(x ? { nombre: x.nombre, categoria: x.categoria, ancho_cm: String(x.ancho_cm), alto_cm: String(x.alto_cm), prenda_clara: x.prenda_clara }
-        : { nombre: '', categoria: '', ancho_cm: '', alto_cm: '', prenda_clara: false })
+      setF(x ? { nombre: x.nombre, categoria: x.categoria, tecnica: x.tecnica, ancho_cm: String(x.ancho_cm), alto_cm: String(x.alto_cm), prenda_clara: x.prenda_clara }
+        : NUEVO)
     }).catch(() => {})
     return () => { vivo = false }
   }, [diseno.id, vez])
@@ -101,7 +102,12 @@ export default function ExponerWeb({ diseno }) {
           <label className="block text-sm text-gray-300">Nombre que verá el cliente
             <input className="input w-full min-h-[44px] mt-1" value={f.nombre} onChange={pon('nombre')} maxLength={40} required placeholder="Ej.: Rosas en rama" />
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <label className="block text-sm text-gray-300">Es para
+              <select className="input w-full min-h-[44px] mt-1" value={f.tecnica} onChange={pon('tecnica')} required>
+                <option value="">Elige…</option><option value="BORDADO">🧵 Bordado</option><option value="DTF">🎨 DTF</option>
+              </select>
+            </label>
             <label className="block text-sm text-gray-300">Categoría
               <select className="input w-full min-h-[44px] mt-1" value={f.categoria} onChange={pon('categoria')} required>
                 <option value="">Elige…</option>

@@ -810,14 +810,17 @@ Biblioteca o subidos ahí mismo) → tallas con cantidad → resumen a escala �
 
 ---
 
-## 🌐 Vitrina web: bordados de la Biblioteca en el personalizador (20-dic-2026)
+## 🌐 Vitrina web: bordados y DTF de la Biblioteca en el personalizador (20-dic-2026)
 
 Ficha del diseño → «Exponer a web» (DISEÑO o ADMIN proponen) → `/dashboard/biblioteca/vitrina` (solo ADMIN aprueba o quita).
 
 - Tabla `crm.disenos_vitrina` (`docs/sql/2026-12-20-vitrina-web.sql`), RLS sin políticas. Reglas puras en `lib/vitrina.js`, publicación en `lib/vitrinaPublicar.js`.
 - **La tienda nunca consulta el CRM.** Al aprobar se copia SOLO la imagen a Cloudinary (`vitrina-web/bor-<id>`) y se rehace `raw/upload/vitrina-web/indice.json`, que lleva únicamente código, nombre, imagen y medidas. Los archivos de bordado siguen privados en R2.
-- Lo de clientes, empresas y colegios está bloqueado en el servidor; personajes, marcas y comprados avisan.
+- **«Publicar en la web»** (`/dashboard/biblioteca/vitrina/elegir`): primero se dice si es 🧵 bordado o 🎨 DTF (`tecnica`, `docs/sql/2026-12-20-vitrina-tecnica.sql`); Rodrigo elige a ojo, no se preseleccionan diseños.
+  - Bordado = lo que tiene `.DST`: `lib/dst.js` lo dibuja sin fondo en el navegador. El .DST no trae colores de hilo: se leen de la foto de muestra y se pueden cambiar.
+  - DTF = lo imprimible: el PNG original si pesa menos de 4 MB, si no la muestra; `lib/imagenWeb.js` quita el fondo liso conectado al borde.
+- Lo hecho para clientes, empresas y colegios SÍ se puede elegir (pedido de Rodrigo, 20-dic), pero el servidor exige que el ADMIN lo confirme aparte (`deClientes`). Personajes, marcas y comprados avisan.
 - Se aprueba la versión que el ADMIN tenía en pantalla (`propuesto_en`); si la cambiaron, no pasa. Editar un aprobado lo saca hasta aprobarlo otra vez.
 - Quitar borra también la imagen pública. El índice tarda unos segundos en refrescarse; un navegador puede guardar el viejo hasta 10 min.
-- El pedido llega con `BOR-<id>`: escribirlo en el buscador de la Biblioteca lleva al archivo.
+- El pedido llega con `BOR-<id>` o `DTF-<id>`: escribirlo en el buscador de la Biblioteca lleva al archivo.
 - Las 50 imágenes de la selección inicial están en dos hojas en Archivos de Shopify (`bor-hoja-1/2.webp`), recortadas por URL: no borrarlas mientras haya candidatos sin aprobar.

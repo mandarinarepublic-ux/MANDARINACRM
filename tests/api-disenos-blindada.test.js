@@ -17,10 +17,10 @@ const rutas = []
   }
 })(raiz)
 
-test('existen las trece rutas de diseños', () => {
+test('existen las catorce rutas de diseños', () => {
   const nombres = rutas.map((r) => r.p.split('\\').join('/').split('/api/disenos/')[1]).sort()
   assert.deepStrictEqual(nombres, [
-    '[id]/route.js', '[id]/vitrina/imagen/route.js', '[id]/vitrina/route.js', 'archivo/[id]/piezas/route.js', 'archivo/[id]/route.js', 'biblioteca/muestra/route.js', 'biblioteca/route.js', 'confirmar/route.js', 'muestra/[md5]/route.js', 'prenda/route.js', 'route.js', 'subida/route.js', 'vitrina/route.js',
+    '[id]/route.js', '[id]/vitrina/fuente/route.js', '[id]/vitrina/imagen/route.js', '[id]/vitrina/route.js', 'archivo/[id]/piezas/route.js', 'archivo/[id]/route.js', 'biblioteca/muestra/route.js', 'biblioteca/route.js', 'confirmar/route.js', 'muestra/[md5]/route.js', 'prenda/route.js', 'route.js', 'subida/route.js', 'vitrina/route.js',
   ])
 })
 
@@ -31,7 +31,7 @@ test('☠️ cada ruta llama a contextoDisenos( antes de tocar la base o el repo
     const ctx = cuerpo.indexOf('contextoDisenos(')
     assert.ok(ctx >= 0, `${p} no llama a contextoDisenos(`)
     for (const peligro of ['getSupabase', 'archivoPor', 'crearArchivo', 'fijarEnPrendas',
-      'vinculosDePedidos', 'marcarLlevaCambios', 'registrarDescarga', 'getPedidoById', 'cabecera(', 'urlSubida(', 'urlDescarga(', 'filaVitrina(', 'listarVitrina(', 'imagenVitrina(', 'proponer(', 'retirar(']) {
+      'vinculosDePedidos', 'marcarLlevaCambios', 'registrarDescarga', 'getPedidoById', 'cabecera(', 'urlSubida(', 'urlDescarga(', 'filaVitrina(', 'listarVitrina(', 'imagenVitrina(', 'proponer(', 'retirar(', 'fuenteVitrina(', 'leerChico(']) {
       const i = cuerpo.indexOf(peligro)
       if (i >= 0) assert.ok(ctx < i, `${p} usa ${peligro} antes de contextoDisenos(`)
     }

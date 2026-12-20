@@ -1,5 +1,5 @@
 'use client'
-// Vitrina web: los bordados que salen en el personalizador de la tienda. ADMIN aprueba o quita.
+// Vitrina web: los diseños (bordado y DTF) que salen en el personalizador de la tienda. ADMIN aprueba o quita.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { codigoWeb, MAX_POR_TANDA } from '@/lib/vitrina'
@@ -17,6 +17,7 @@ export default function VitrinaPage() {
   const [elegidos, setElegidos] = useState(new Set())
   const [trabajo, setTrabajo] = useState(null) // { hechos, total }
   const [aviso, setAviso] = useState(null) // { mal, texto }
+  const [deClientes, setDeClientes] = useState(false) // confirmó que quiere mostrar los hechos para clientes
   const [oscuro, setOscuro] = useState(false)
 
   const cargar = useCallback(async () => {
@@ -40,7 +41,7 @@ export default function VitrinaPage() {
     try {
       for (let i = 0; i < Math.max(1, ids.length); i += MAX_POR_TANDA) {
         const r = await fetch('/api/disenos/vitrina', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion, ids: ids.slice(i, i + MAX_POR_TANDA), versiones: Object.fromEntries(filas.map((f) => [f.diseno_id, f.propuesto_en])) }),
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion, deClientes, ids: ids.slice(i, i + MAX_POR_TANDA), versiones: Object.fromEntries(filas.map((f) => [f.diseno_id, f.propuesto_en])) }),
         })
         const j = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(j.error || 'Se cortó la conexión. Vuelve a intentar con los que faltan.')
@@ -52,10 +53,11 @@ export default function VitrinaPage() {
     } catch (e) { problema = e.message }
     const hecho = accion === 'publicar' ? 'La web está al día.' : `${listos} ${accion === 'aprobar' ? (listos === 1 ? 'aprobado: ya está' : 'aprobados: ya están') + ' en la web' : (listos === 1 ? 'quitado' : 'quitados') + ' de la web'}.`
     setAviso({ mal: !!problema, texto: problema ? `${listos ? hecho + ' ' : ''}${problema}` : hecho })
-    setTrabajo(null); setElegidos(new Set()); await cargar()
+    setTrabajo(null); setElegidos(new Set()); setDeClientes(false); await cargar()
   }
 
   const ids = [...elegidos]
+  const nClientes = pestana === 'APROBADO' ? 0 : filas.filter((f) => f.cliente && elegidos.has(f.diseno_id)).length
   const accion = pestana === 'APROBADO' ? ['retirar', 'Quitar de la web'] : ['aprobar', 'Aprobar']
   return (
     <div className="max-w-5xl mx-auto p-3 sm:p-4 space-y-4">
@@ -63,9 +65,12 @@ export default function VitrinaPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-display font-bold text-white">🌐 Vitrina web</h1>
-          <p className="text-sm text-gray-400">Los bordados que tus clientes pueden usar en el personalizador. Solo sale lo que un administrador aprueba.</p>
+          <p className="text-sm text-gray-400">Los bordados y los DTF que tus clientes pueden usar en el personalizador. Solo sale lo que un administrador aprueba.</p>
         </div>
-        <button type="button" className="btn-secondary min-h-[44px] px-4 text-sm" aria-pressed={oscuro} onClick={() => setOscuro((v) => !v)}>{oscuro ? 'Ver en prenda clara' : 'Ver en prenda oscura'}</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary min-h-[44px] px-4 text-sm" aria-pressed={oscuro} onClick={() => setOscuro((v) => !v)}>{oscuro ? 'Ver en prenda clara' : 'Ver en prenda oscura'}</button>
+          <Link href="/dashboard/biblioteca/vitrina/elegir" className="btn-primary min-h-[44px] px-4 text-sm inline-flex items-center">＋ Publicar en la web</Link>
+        </div>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Estado">
         {PESTANAS.map(([id, t]) => (
@@ -86,17 +91,23 @@ export default function VitrinaPage() {
               onClick={() => setElegidos(elegidos.size === visibles.length ? new Set() : new Set(visibles.map((f) => f.diseno_id)))}>
               {elegidos.size === visibles.length ? 'Desmarcar todos' : 'Marcar todos'}
             </button>
-            <button type="button" className="btn-primary min-h-[44px] px-4 text-sm" disabled={!ids.length || !!trabajo} onClick={() => hacer(accion[0], ids)}>
+            <button type="button" className="btn-primary min-h-[44px] px-4 text-sm" disabled={!ids.length || !!trabajo || (nClientes > 0 && !deClientes)} onClick={() => hacer(accion[0], ids)}>
               {trabajo ? `Trabajando… ${trabajo.hechos} de ${trabajo.total}` : `${accion[1]}${ids.length ? ` (${ids.length})` : ''}`}
             </button>
           </>}
           <button type="button" className="btn-secondary min-h-[44px] px-4 text-sm sm:ml-auto" disabled={!!trabajo} onClick={() => hacer('publicar', [])}>Actualizar la web</button>
+          {nClientes > 0 && (
+            <label className="flex items-center gap-2 text-sm text-amber-200 min-h-[44px] w-full">
+              <input type="checkbox" className="w-5 h-5" checked={deClientes} onChange={(e) => setDeClientes(e.target.checked)} />
+              {nClientes === 1 ? '1 se hizo para un cliente' : `${nClientes} se hicieron para clientes`}: quiero mostrarlo igual en la web
+            </label>
+          )}
         </div>
       )}
       {estado === 'ok' && !esAdmin && <p className="text-sm text-gray-400">Un administrador decide qué sale en la web.</p>}
       {estado === 'ok' && visibles.length === 0 && (
         <div className="card p-6 text-center text-sm text-gray-400">
-          {pestana === 'CANDIDATO' ? 'No hay nada por aprobar. Para proponer un diseño, ábrelo en la biblioteca y toca «Exponer a web».' : pestana === 'APROBADO' ? 'Todavía no hay bordados en la web.' : 'No has quitado ninguno.'}
+          {pestana === 'CANDIDATO' ? 'No hay nada por aprobar. Toca «Publicar en la web» y marca los que te gusten.' : pestana === 'APROBADO' ? 'Todavía no hay diseños en la web.' : 'No has quitado ninguno.'}
         </div>
       )}
       <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -112,10 +123,10 @@ export default function VitrinaPage() {
               </button>
               <div className="p-2.5 min-w-0">
                 <div className="text-white font-semibold text-sm truncate" title={f.nombre}>{f.nombre}</div>
-                <div className="text-xs text-gray-400">{f.categoria} · {Number(f.ancho_cm)} × {Number(f.alto_cm)} cm</div>
+                <div className="text-xs text-gray-400">{f.tecnica === 'DTF' ? '🎨 DTF' : '🧵 Bordado'} · {f.categoria} · {Number(f.ancho_cm)} × {Number(f.alto_cm)} cm</div>
                 {f.prenda_clara && <div className="text-xs text-gray-400">Mejor en prenda clara</div>}
                 {(f.bloqueo || f.aviso) && <div className="text-xs text-amber-300 mt-1">⚠️ {f.bloqueo || f.aviso}</div>}
-                <Link href={`/dashboard/biblioteca/${f.diseno_id}`} className="text-xs text-mandarina-400 hover:underline inline-block min-h-[40px] leading-[40px]">{codigoWeb(f.diseno_id)} · ver archivo</Link>
+                <Link href={`/dashboard/biblioteca/${f.diseno_id}`} className="text-xs text-mandarina-400 hover:underline inline-block min-h-[40px] leading-[40px]">{codigoWeb(f.diseno_id, f.tecnica)} · ver archivo</Link>
               </div>
             </li>
           )
