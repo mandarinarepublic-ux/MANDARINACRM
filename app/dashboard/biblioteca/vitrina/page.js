@@ -107,7 +107,7 @@ export default function VitrinaPage() {
               <button type="button" disabled={!esAdmin || !!trabajo || !!f.bloqueo} aria-pressed={si} aria-label={`Marcar ${f.nombre}`} onClick={() => marcar(f.diseno_id)}
                 className="relative aspect-square flex items-center justify-center p-3" style={{ background: oscuro ? '#20242c' : '#f4f4f2' }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={foto(f)} alt={f.nombre} loading="lazy" className="max-w-full max-h-full object-contain" />
+                <img src={foto(f)} alt={f.nombre} loading="lazy" className="absolute inset-3 w-[calc(100%-1.5rem)] h-[calc(100%-1.5rem)] object-contain" />
                 {esAdmin && <span aria-hidden="true" className={`absolute top-2 left-2 w-6 h-6 rounded border-2 flex items-center justify-center text-sm font-bold ${si ? 'bg-mandarina-500 border-mandarina-500 text-white' : 'bg-white/90 border-gray-500 text-transparent'}`}>✓</span>}
               </button>
               <div className="p-2.5 min-w-0">
