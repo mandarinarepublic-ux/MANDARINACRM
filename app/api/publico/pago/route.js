@@ -1,4 +1,4 @@
-import { leerCarrito, nuevoIdCheckout, validarDatos, errorDeCampoShopify, ctxDeIntento, montosPayphone, ID_VALIDO } from '@/lib/checkoutTienda'
+import { leerCarrito, leerCarritoDetallado, nuevoIdCheckout, validarDatos, errorDeCampoShopify, ctxDeIntento, montosPayphone, ID_VALIDO } from '@/lib/checkoutTienda'
 import { crearCheckout, leerCheckout, actualizarCheckout } from '@/lib/db/checkouts'
 import { calcularCompra } from '@/lib/shopifyCheckout'
 import { tokenCajita } from '@/lib/payphone'
@@ -43,7 +43,9 @@ export async function POST(req) {
     }
 
     if (accion === 'iniciar') {
-      const lineas = leerCarrito(body?.carrito)
+      // `detalle` trae el diseño de «Personaliza»; sin él, el carrito de siempre.
+      const conDetalle = leerCarritoDetallado(body?.detalle)
+      const lineas = conDetalle.length ? conDetalle : leerCarrito(body?.carrito)
       if (!lineas.length) return no('El carrito está vacío')
       // La tienda sale de una lista CERRADA (MANDARINA | INDSTORE); cualquier otra cosa → MANDARINA.
       const c = await crearCheckout({ id: nuevoIdCheckout(), tienda: tiendaPago(body?.tienda), lineas })

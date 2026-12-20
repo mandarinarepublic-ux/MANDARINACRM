@@ -17,6 +17,7 @@ import { tieneEtiquetaTransferencia, crmYaLoTiene, atributoDe } from '@/lib/tran
 import { avisarCompraWeb } from '@/lib/avisarCompraWeb'
 import { fichaDesdeShopify } from '@/lib/fichaPedidoWeb'
 import { completarNumeroShopify } from '@/lib/inbox-supabase'
+import { guardarDisenos } from '@/lib/guardarDisenoWeb'
 
 // A Shopify SIEMPRE 200 cuando ya se hizo lo que había que hacer: si se le
 // devuelve error, reintenta 19 veces y termina borrando la suscripción sola.
@@ -203,6 +204,15 @@ export async function POST(req) {
       .filter((id) => id && !fotosWebhook[String(id)])
     const fotosCatalogo = await fetchFotosDeVariantes(tienda, idsSinFoto)
     const fotos = { ...fotosCatalogo, ...fotosWebhook }
+
+    // 🎨 «Personaliza»: las imágenes del cliente, a nuestro Cloudinary (nunca lanza).
+    const disenos = await guardarDisenos((order.line_items || []).map((li) => li.properties), `shopify_${orderId}`)
+    order.line_items = (order.line_items || []).map((li, i) => (
+      disenos.props[i] ? { ...li, properties: Object.entries(disenos.props[i]).map(([name, value]) => ({ name, value })) } : li
+    ))
+    if (disenos.fallos.length) {
+      await registrarEvento({ fuente: 'shopify', nivel: 'aviso', mensaje: `Personalizado ${order.name}: archivos sin copiar, quedan en Shopify: ${disenos.fallos.join(' · ').slice(0, 300)}` })
+    }
 
     const payload = mapearPedido(order, tienda.id, fotos)
 

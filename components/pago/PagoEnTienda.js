@@ -66,7 +66,7 @@ export default function PagoEnTienda({ carrito, modo = 'tarjeta', tienda = 'MAND
       try {
         const r = await fetch('/api/publico/pago', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ accion: 'iniciar', carrito, tienda }),
+          body: JSON.stringify({ accion: 'iniciar', carrito, tienda, detalle: detalleDelHash() }),
         })
         const d = await r.json().catch(() => ({}))
         if (!vivo) return
@@ -238,6 +238,15 @@ export default function PagoEnTienda({ carrito, modo = 'tarjeta', tienda = 'MAND
       )}
     </Marco>
   )
+}
+
+// El diseño de «Personaliza» viaja en el # de la dirección (no llega a los
+// registros del servidor y aguanta más largo que el ?). Sin él → undefined.
+function detalleDelHash() {
+  try {
+    const m = window.location.hash.match(/^#d=(.+)$/)
+    return m ? JSON.parse(decodeURIComponent(m[1])) : undefined
+  } catch { return undefined }
 }
 
 function Resumen({ r, onEnvio, ocupado }) {

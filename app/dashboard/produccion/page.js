@@ -1,4 +1,5 @@
 'use client'
+import TextoConEnlaces from '@/components/TextoConEnlaces'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -385,7 +386,7 @@ function ItemCard({ item, itemsDelPedido, userId, user, onSubestadoChange }) {
           <div className="bg-gray-800/50 rounded-xl px-3 py-2 space-y-1.5">
             <div className="text-xs"><span className="text-gray-400">Área:</span>{' '}<span className="text-mandarina-400 font-medium">{item.AREA}</span></div>
             {item.DETALLE_PERSONALIZADO && (
-              <div className="text-xs"><span className="text-gray-400">Detalle:</span>{' '}<span className="text-gray-300">{item.DETALLE_PERSONALIZADO}</span></div>
+              <div className="text-xs"><span className="text-gray-400">Detalle:</span>{' '}<span className="text-gray-300 whitespace-pre-line"><TextoConEnlaces texto={item.DETALLE_PERSONALIZADO} /></span></div>
             )}
           </div>
 

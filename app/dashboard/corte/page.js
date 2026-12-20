@@ -1,4 +1,5 @@
 'use client'
+import TextoConEnlaces from '@/components/TextoConEnlaces'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -173,7 +174,7 @@ function CorteCard({ item, userId, onCorteChange }) {
           {item.DETALLE_PERSONALIZADO && (
             <div>
               <div className="text-xs text-gray-500 uppercase tracking-wide">Detalle</div>
-              <div className="text-sm text-gray-200 mt-0.5 bg-gray-800/60 rounded-lg px-3 py-2 leading-relaxed">{item.DETALLE_PERSONALIZADO}</div>
+              <div className="text-sm text-gray-200 mt-0.5 bg-gray-800/60 rounded-lg px-3 py-2 leading-relaxed whitespace-pre-line"><TextoConEnlaces texto={item.DETALLE_PERSONALIZADO} /></div>
             </div>
           )}
         </div>

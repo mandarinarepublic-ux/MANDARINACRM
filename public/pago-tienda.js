@@ -165,6 +165,12 @@
       .then(function (cart) {
         var lineas = (cart.items || []).map(function (i) { return i.variant_id + ':' + i.quantity })
         if (!lineas.length) { alert('Tu carrito está vacío'); return }
+        // El diseño de «Personaliza» va en las propiedades de cada línea. Solo se
+        // manda si hay alguna: el carrito normal sigue igual que siempre.
+        var conProps = (cart.items || []).some(function (i) { return i.properties && Object.keys(i.properties).length })
+        var detalle = conProps ? '#d=' + encodeURIComponent(JSON.stringify((cart.items || []).map(function (i) {
+          return { v: String(i.variant_id), q: i.quantity, p: i.properties || {} }
+        }))) : ''
         compra = {
           metodo: modo, total: null,
           valor: (cart.total_price || 0) / 100,
@@ -192,7 +198,7 @@
           '<div class="mp-pago-barra"><span>' + titulo + '</span><button type="button" aria-label="Cerrar">×</button></div>' +
           '<iframe allow="payment" title="Pago"></iframe></div>'
         fondo.querySelector('iframe').src = CRM + '/pagar?c=' + encodeURIComponent(lineas.join(',')) +
-          (modo === 'transferencia' ? '&m=t' : '') + (CFG.param ? '&t=' + CFG.param : '')
+          (modo === 'transferencia' ? '&m=t' : '') + (CFG.param ? '&t=' + CFG.param : '') + detalle
         fondo.querySelector('button').onclick = function () { cerrar(fondo) }
         document.body.appendChild(fondo)
         document.documentElement.style.overflow = 'hidden'

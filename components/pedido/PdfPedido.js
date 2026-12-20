@@ -26,7 +26,7 @@ const PAGE_H = 1123
 const MAX_TEXTO_HOJA = 900
 
 function recortarTexto(t) {
-  const s = String(t || '')
+  const s = String(t || '').replace(/https:\/\/\S+/g, 'ver en el sistema')
   if (s.length <= MAX_TEXTO_HOJA) return { texto: s, recortado: false }
   return { texto: s.slice(0, MAX_TEXTO_HOJA).trimEnd() + '…', recortado: true }
 }
