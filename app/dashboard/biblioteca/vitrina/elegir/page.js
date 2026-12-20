@@ -61,7 +61,8 @@ function armarDTF(lienzo, sinFondo, ancho_cm) {
 
 async function prepararDTF(d) {
   const lienzo = await lienzoDeArchivo(await (await pedir(`/api/disenos/${d.id}/vitrina/fuente?que=arte`)).blob())
-  return { id: d.id, d, lienzo, sinFondo: true, nombre: nombreBonito(d.nombre), categoria: d.coleccion === 'anime' || d.franquicia ? 'Personajes' : '', ...armarDTF(lienzo, true, 20) }
+  const sinFondo = quitarFondo(lienzo).papel // de entrada solo se quita el papel blanco o negro: un fondo de color suele ser parte del arte
+  return { id: d.id, d, lienzo, sinFondo, nombre: nombreBonito(d.nombre), categoria: d.coleccion === 'anime' || d.franquicia ? 'Personajes' : '', ...armarDTF(lienzo, sinFondo, 20) }
 }
 
 async function preparar(d) {
@@ -132,13 +133,18 @@ export default function ElegirBordadosPage() {
 
   async function revisar() {
     setMsj(null)
-    const salen = [], mal = []
-    let i = 0
-    for (const d of elegidos.values()) {
-      setTrabajo(`Dibujando ${++i} de ${elegidos.size}…`)
-      await new Promise((r) => setTimeout(r)) // deja que la pantalla se actualice
-      try { salen.push(await preparar(d)) } catch (e) { mal.push(`«${d.nombre}»: ${e.message}`) }
+    const todos = [...elegidos.values()], listas = new Array(todos.length), mal = []
+    let sig = 0, van = 0
+    setTrabajo(`Dibujando 0 de ${todos.length}…`)
+    const obrero = async () => {
+      while (sig < todos.length) {
+        const i = sig++
+        try { listas[i] = await preparar(todos[i]) } catch (e) { mal.push(`«${todos[i].nombre}»: ${e.message}`) }
+        setTrabajo(`Dibujando ${++van} de ${todos.length}…`)
+      }
     }
+    await Promise.all(Array.from({ length: 5 }, obrero)) // casi todo es esperar la descarga
+    const salen = listas.filter(Boolean)
     setTrabajo('')
     if (mal.length) setMsj({ mal: true, texto: `No se pudo con ${mal.length}. ${mal.slice(0, 3).join(' ')}` })
     if (salen.length) { setPiezas(salen); window.scrollTo(0, 0) }
