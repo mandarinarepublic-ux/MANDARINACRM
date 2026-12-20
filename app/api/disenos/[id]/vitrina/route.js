@@ -4,7 +4,7 @@ import { contextoDisenos, errorDisenos, falla } from '@/lib/disenosRuta'
 import { puedeSubirBiblioteca } from '@/lib/disenos'
 import { avisoDerechos, leerPropuesta, motivoBloqueo } from '@/lib/vitrina'
 import { disenoParaVitrina, filaVitrina, proponer } from '@/lib/db/vitrina'
-import { publicarIndice } from '@/lib/vitrinaPublicar'
+import { borrarImagen, publicarIndice } from '@/lib/vitrinaPublicar'
 import { registrarEvento } from '@/lib/eventos'
 
 export const dynamic = 'force-dynamic'
@@ -41,7 +41,7 @@ export async function PUT(req, { params }) {
     const quien = String(p.usuario.NOMBRE || p.usuario.USUARIO_ID)
     await proponer(p.id, r.datos, quien)
     // Si ya estaba en la web, sale hasta que un ADMIN apruebe el cambio.
-    if (fila?.estado === 'APROBADO') await publicarIndice()
+    if (fila?.estado === 'APROBADO') { await publicarIndice(); await borrarImagen(p.id) }
     await registrarEvento({ fuente: 'disenos', nivel: 'ok', mensaje: `Vitrina web: ${quien} propuso «${r.datos.nombre}» (BOR-${p.id})`, detalle: { id: p.id } })
     return Response.json({ ok: true })
   } catch (e) { return errorDisenos('PUT /api/disenos/[id]/vitrina', e, { id: p.id }) }

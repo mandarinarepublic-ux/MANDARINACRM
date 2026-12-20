@@ -40,7 +40,7 @@ export default function VitrinaPage() {
     try {
       for (let i = 0; i < Math.max(1, ids.length); i += MAX_POR_TANDA) {
         const r = await fetch('/api/disenos/vitrina', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion, ids: ids.slice(i, i + MAX_POR_TANDA) }),
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion, ids: ids.slice(i, i + MAX_POR_TANDA), versiones: Object.fromEntries(filas.map((f) => [f.diseno_id, f.propuesto_en])) }),
         })
         const j = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(j.error || 'Se cortó la conexión. Vuelve a intentar con los que faltan.')
