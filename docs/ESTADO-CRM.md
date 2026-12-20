@@ -802,5 +802,6 @@ Biblioteca o subidos ahí mismo) → tallas con cantidad → resumen a escala �
 - Plantilla `guia_enviada` APROBADA en MANDI e IND: el botón la usa con el chat cerrado.
 - El repaso de pendientes corre solo cuando alguien toca «Procesar guías» en el inbox.
 - La línea ENVIO ya no frena el paso a DESPACHO (`lib/todosListos.js`). El cambio actúa cuando se mueve
-  una prenda: los 21 pedidos que ya estaban trabados el 19-dic esperan que Rodrigo revise la lista.
+  una prenda. De los 21 que estaban trabados el 19-dic, 2 pasaron a COMPLETADO y 17 a DESPACHO con el sí de
+  Rodrigo; IND-XAV-6731 y 6934 siguen EN_FABRICA hasta saber si son duplicados.
 - Quedan 29 guías sin asignar. Detalle: `wa-inbox-next/docs/HANDOFF-2026-12-19-guias-calendario-y-reglas.md`.
