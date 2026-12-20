@@ -130,3 +130,10 @@ test('el regalo vale una sola vez, solo en estampado, y se avisa si pagó de men
     assert.doesNotMatch(detalleTaller(p(d, c)), /⚠️/, d)
   }
 })
+
+test('un diseño que no se entiende se avisa, no pasa como gratis', () => {
+  const aviso = (d) => detalleTaller(plegarToppings([{ titulo: 'H', centavos: 2000, cantidad: 1, props: limpiarProps(hoodie(d)) }])[0])
+  for (const d of ['Espalda gigante', 'Espalda: vinil 40 cm', 'Espalda: estampado 0 cm', '\u00010\u0001']) assert.match(aviso(d), /no se reconoce/, d)
+  assert.match(aviso('Espalda: estampado 29.5 cm (regalo)'), /Faltan 1 cobro/)
+  assert.doesNotMatch(aviso('Llano'), /⚠️/)
+})
