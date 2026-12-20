@@ -791,3 +791,12 @@ Biblioteca o subidos ahí mismo) → tallas con cantidad → resumen a escala �
   NO probado: la ventana de carpeta de Windows ni la sesión de un DISEÑO.
 - Los 61 diseños Ugly de impresión están en la Biblioteca con sus piezas marcadas (`clave_carga` `ugly-impresion|…`).
 - **Pendiente:** llenar el proyecto solo desde los pedidos.
+
+## 🚚 Guías: calendario y emparejado (19-dic-2026)
+
+- `/dashboard/guias` abre en el mes en curso: calendario, resumen, 3 colores, asignar y botón WhatsApp.
+- Quien lee y empareja es el INBOX MANDI (`wa-inbox-next/lib/guias-registro.js`); el CRM solo muestra y pide.
+  Las reglas están en la skill `inbox-mandarina`, trampa 12. Los motivos ya vienen escritos en claro.
+- Con prendas sin terminar, asignar una guía NO cierra el pedido (bitácora `ENVIO_PARCIAL`).
+- Plantilla `guia_enviada` creada en MANDI e IND: el botón la usa con el chat cerrado cuando Meta la apruebe.
+- El repaso de pendientes corre solo cuando alguien toca «Procesar guías» en el inbox.
