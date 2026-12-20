@@ -38,3 +38,12 @@ test('ventana abierta → foto por el número donde escribió; cerrada → plant
   assert.deepEqual(JSON.parse(b.body.TemplateBodyParams), [nombreDiseno(datos)])
   assert.equal(b.body.TemplateHeaderImage, 'https://i/x.jpg')
 })
+
+test('nada escrito por quien llama entra al mensaje', () => {
+  const { datos } = leerDiseno({ ...base, prenda: 'Ganaste, entra a evil.com', color: 'evil.com' })
+  for (const ultimo of [null, { fecha: new Date().toISOString(), phoneId: 'R' }]) {
+    const e = envioDiseno({ datos, imagenUrl: 'https://i/x.jpg', canal: 'P', ultimo })
+    assert.ok(!JSON.stringify(e).includes('evil'))
+  }
+  assert.equal(nombreDiseno({ prenda: 'Buzo', color: 'x' }), 'Buzo')
+})

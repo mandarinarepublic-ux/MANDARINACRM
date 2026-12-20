@@ -14,8 +14,10 @@ export const maxDuration = 60
 // ── «Personaliza»: el cliente comparte o descarga su diseño (pública) ───────
 // POST { celular, accion, ofertas, imagen, prenda, color, … } → { ok, enviado }
 // Guarda el contacto (crm.disenos_web) y le manda la imagen por WhatsApp.
-// Se defiende sola: solo desde la tienda, tope por IP, tope diario por celular,
-// solo números de Ecuador, y el mensaje no lleva nada escrito por quien llama.
+// Se defiende sola: tope por IP, por celular (hora y día) y total por hora, solo
+// números de Ecuador, y el mensaje no lleva nada escrito por quien llama.
+// El origen NO es un candado (se falsifica fuera del navegador). Nadie comprueba
+// que el celular sea de quien lo escribe: por eso los topes son bajos.
 
 const TIENDA = 'MANDARINA'
 const cors = (req) => {
@@ -35,10 +37,14 @@ export async function POST(req) {
   const fallo = (m, detalle) => registrarEvento({ fuente: 'otro', nivel: 'aviso', mensaje: m, detalle }).catch(() => {})
 
   try {
-    if (!(await revisarLimite({ req, accion: 'diseno' })).ok) return no(MENSAJE_TOPE, 429)
     const r = leerDiseno(await req.json().catch(() => ({})))
     if (!r.ok) return no(r.error, 400)
     const { datos, imagen } = r
+    if (!(await revisarLimite({ req, accion: 'diseno', checkoutId: datos.celular })).ok) return no(MENSAJE_TOPE, 429)
+    if (!(await revisarLimite({ req, accion: 'disenoTotal', checkoutId: 'todos' })).ok) {
+      await fallo('Personaliza: se llegó al tope de 60 diseños por hora; revisar si es abuso')
+      return no(MENSAJE_TOPE, 429)
+    }
     if ((await enviadosHoy(datos.celular)) >= MAX_POR_DIA) {
       return no('Ya te mandamos varios diseños hoy a ese número. Escríbenos por WhatsApp si necesitas otro.', 429)
     }
