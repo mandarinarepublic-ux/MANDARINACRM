@@ -71,6 +71,8 @@ anuncia como entregado. Sigue: «Quiero comprar» con pedidos por confirmar.
 - **Caja y saldo:** la caja se vacía al tocarla después de buscar; «Ver saldo» responde en color.
 - ☠️ **Mandi habla DELANTE del cliente:** nunca dice «atrasado» ni la fecha vencida. Dice «Confirma la fecha de entrega con el taller», y esa es la señal para Jackeline.
 
+**Mandi, todas las fotos (20-dic):** cada prenda muestra pecho, espalda y mangas (`fotos` en `lib/mandi.js`), y al tocar una se amplía. El visor es un `<dialog>` a propósito: «atrás» de Android lo cierra sin salir de Mandi.
+
 **Pendiente de Mandi:**
 1. Probar en la tablet Lenovo el dictado con voz real y la instalación. Hay que **entrar con usuario primero**: en la pantalla de ingreso el manifiesto es el del CRM y se instalaría el CRM (por corregir).
 2. **«Quiero comprar»**, para que el cliente toque la tablet. SIN diseño aprobado. Propuesto: modo cliente con PIN (hoy, con la sesión abierta, vería pedidos ajenos), catálogo de `productos_shopify` y solicitud aparte que se vuelve pedido cuando Jackeline cobra. Falta que Rodrigo cuente qué pide la gente que entra y cómo la atiende Jackeline.

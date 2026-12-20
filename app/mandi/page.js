@@ -4,6 +4,7 @@
 // Mandi responde en pantalla y en voz alta. Solo lectura. El saldo va tapado:
 // la pantalla se le enseña al cliente.
 import { useEffect, useRef, useState } from 'react'
+import { imagenAncho } from '@/lib/imagenes'
 
 const TONOS = {
   bien:    'bg-emerald-400 text-emerald-950',
@@ -62,8 +63,53 @@ function Instalar() {
   )
 }
 
+// Las fotos de una prenda a pantalla completa: se pasan con el dedo o con los botones.
+// Es un <dialog> a propósito: el botón «atrás» de Android y Escape lo cierran solos,
+// sin sacar a nadie de Mandi.
+function Visor({ fotos, inicial, nombre, onCerrar }) {
+  const dialogo = useRef(null)
+  const tira = useRef(null)
+  const [actual, setActual] = useState(inicial)
+  const ir = (k, behavior = 'smooth') => tira.current?.scrollTo({ left: k * tira.current.clientWidth, behavior })
+  useEffect(() => {
+    const d = dialogo.current
+    if (!d.open) d.showModal()
+    ir(inicial, 'instant')
+  }, [inicial])
+  return (
+    <dialog ref={dialogo} onClose={onCerrar} aria-label={`Fotos de ${nombre}`}
+      className="fixed inset-0 m-0 p-0 w-screen h-[100dvh] max-w-none max-h-none bg-black text-white">
+      <div className="h-full flex flex-col"
+        style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
+        <div className="flex items-center justify-between gap-3 p-3">
+          <p className="min-w-0 truncate text-lg font-bold">{nombre}</p>
+          <button type="button" autoFocus onClick={() => dialogo.current.close()}
+            className="shrink-0 min-h-[48px] px-4 rounded-xl bg-white text-gray-900 font-bold">✕ Cerrar</button>
+        </div>
+        <div ref={tira} onScroll={(e) => setActual(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+          className="flex-1 min-h-0 flex overflow-x-auto overscroll-contain snap-x snap-mandatory">
+          {fotos.map((f) => (
+            <div key={f.url} className="w-full h-full shrink-0 snap-center p-2">
+              <img src={imagenAncho(f.url, 1400)} alt={`${nombre}, ${f.lugar.toLowerCase()}`} className="w-full h-full object-contain" />
+            </div>
+          ))}
+        </div>
+        {fotos.length > 1 && (
+          <div className="px-3 pt-3 flex flex-wrap justify-center gap-2">
+            {fotos.map((f, k) => (
+              <button key={f.url} type="button" onClick={() => ir(k)} aria-pressed={k === actual}
+                className={`min-h-[48px] px-4 rounded-xl font-semibold ${k === actual ? 'bg-[#ff8a1f] text-gray-950' : 'bg-white/15'}`}>{f.lugar}</button>
+            ))}
+          </div>
+        )}
+      </div>
+    </dialog>
+  )
+}
+
 function Pedido({ p }) {
   const [verSaldo, setVerSaldo] = useState(false)
+  const [visor, setVisor] = useState(null) // { prenda, inicial }
   return (
     <article className="rounded-3xl bg-white text-gray-900 p-4 shadow-lg">
       <div className="flex items-start justify-between gap-3">
@@ -75,19 +121,29 @@ function Pedido({ p }) {
       </div>
       <p className="mt-3 text-lg leading-snug">{p.frase}</p>
       {p.guia && <p className="mt-2 text-lg">Guía {p.guia.transportista}: <b className="select-all">{p.guia.numero}</b></p>}
-      <ul className="mt-3 space-y-2">
+      <ul className="mt-3 space-y-4">
         {p.prendas.map((i, k) => (
-          <li key={k} className="flex items-center gap-3">
-            {i.foto
-              ? <img src={i.foto} alt="" loading="lazy" className="w-16 h-16 rounded-xl object-cover bg-gray-100 shrink-0" />
-              : <span className="w-16 h-16 rounded-xl bg-gray-100 shrink-0 flex items-center justify-center text-2xl" aria-hidden="true">👕</span>}
-            <span className="min-w-0 break-words">
+          <li key={k} className={i.fotos.length > 1 ? 'space-y-2' : 'flex items-center gap-3'}>
+            {i.fotos.length > 0
+              ? (
+                <div className={`flex gap-2 ${i.fotos.length > 1 ? '' : 'w-[72px] shrink-0'}`}>
+                  {i.fotos.map((f, n) => (
+                    <button key={f.url} type="button" onClick={() => setVisor({ prenda: i, inicial: n })}
+                      aria-label={`Ampliar foto: ${i.nombre || 'prenda'}, ${f.lugar.toLowerCase()}`} className="flex-[0_1_72px] min-w-0 aspect-square rounded-xl overflow-hidden bg-gray-100">
+                      <img src={imagenAncho(f.url, 200)} alt="" loading="lazy" className="w-full h-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )
+              : <span className="w-[72px] h-[72px] rounded-xl bg-gray-100 shrink-0 flex items-center justify-center text-2xl" aria-hidden="true">👕</span>}
+            <span className="block min-w-0 break-words">
               <b>{i.cantidad} × {i.nombre || 'Prenda'}</b>
               <span className="block text-gray-600">{[i.talla && `Talla ${i.talla}`, i.color].filter(Boolean).join(' · ')}</span>
             </span>
           </li>
         ))}
       </ul>
+      {visor && <Visor fotos={visor.prenda.fotos} inicial={visor.inicial} nombre={visor.prenda.nombre || 'Prenda'} onCerrar={() => setVisor(null)} />}
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setVerSaldo((v) => !v)} aria-expanded={verSaldo}
           className={`min-h-[48px] rounded-xl font-bold px-2 ${!verSaldo ? 'bg-gray-100' : p.saldo ? TONOS.proceso : TONOS.bien}`}>

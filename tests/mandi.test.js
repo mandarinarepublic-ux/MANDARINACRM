@@ -51,6 +51,20 @@ test('la tarjeta no lleva cédula, dirección ni celular completo', () => {
   assert.doesNotMatch(dichoMandi([t]), /25|Paz/)
 })
 
+test('salen todas las fotos de la prenda, con su lugar y sin repetir', () => {
+  const t = tarjetaMandi({
+    pedido: { pedido_id: 'MAN-AND-1', estado_pedido: 'DESPACHO' }, cliente: null, guia: null, etapa: 2, ahora: HOY,
+    items: [
+      { foto_pecho_url: 'https://a/1.jpg', foto_espalda_url: 'https://a/2.jpg', foto_manga_d_url: 'https://a/1.jpg', foto_manga_i_url: 'javascript:x' },
+      { foto_espalda_url: 'https://a/3.jpg' }, {},
+    ],
+  })
+  assert.deepEqual(t.prendas.map((i) => i.fotos), [
+    [{ url: 'https://a/1.jpg', lugar: 'Pecho' }, { url: 'https://a/2.jpg', lugar: 'Espalda' }],
+    [{ url: 'https://a/3.jpg', lugar: 'Espalda' }], [],
+  ])
+})
+
 test('varios clientes: pide elegir; ninguno: lo dice', () => {
   assert.match(dichoMandi([{ cliente: 'Ana' }, { cliente: 'Luis' }]), /Elige/)
   assert.match(dichoMandi([]), /No encontré/)
