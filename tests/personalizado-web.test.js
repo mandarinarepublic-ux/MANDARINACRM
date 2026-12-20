@@ -137,3 +137,16 @@ test('un diseño que no se entiende se avisa, no pasa como gratis', () => {
   assert.match(aviso('Espalda: estampado 29.5 cm (regalo)'), /Faltan 1 cobro/)
   assert.doesNotMatch(aviso('Llano'), /⚠️/)
 })
+
+test('el mismo diseño en varias tallas y unidades: cada talla recibe todos sus cobros', () => {
+  const p = hoodie('Frente: estampado 18 cm (regalo) | Espalda: bordado 8 cm | Espalda: estampado 10 cm')
+  const para = { Para: 'Hoodie Negro · Espalda' }
+  const r = plegarToppings([
+    { titulo: 'H', variante: 'F / M', centavos: 4000, cantidad: 2, props: p },
+    { titulo: 'H', variante: 'F / L', centavos: 2000, cantidad: 1, props: p },
+    { titulo: 'H', variante: 'F / XXL', centavos: 6600, cantidad: 3, props: p },
+    { titulo: 'Estampado o bordado', variante: 'b8', centavos: 3600, cantidad: 6, props: para },
+    { titulo: 'Estampado o bordado', variante: 'e10', centavos: 1200, cantidad: 6, props: para },
+  ])
+  assert.deepEqual(r.map((x) => [x.centavos, x.faltanCobros]), [[5600, 0], [2800, 0], [9000, 0]])
+})
