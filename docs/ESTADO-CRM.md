@@ -801,6 +801,6 @@ Biblioteca o subidos ahí mismo) → tallas con cantidad → resumen a escala �
 - Una guía no puede asignarse a un pedido creado después (por día de Ecuador); lo bloquea el inbox.
 - Plantilla `guia_enviada` APROBADA en MANDI e IND: el botón la usa con el chat cerrado.
 - El repaso de pendientes corre solo cuando alguien toca «Procesar guías» en el inbox.
-- ⚠️ **Sin arreglar:** `todosItemsListos` cuenta la línea ENVIO como prenda, y el taller nunca la marca
-  LISTO. El 19-dic había **21 pedidos EN_FABRICA con todas las prendas listas**, frenados solo por eso.
+- La línea ENVIO ya no frena el paso a DESPACHO (`lib/todosListos.js`). El cambio actúa cuando se mueve
+  una prenda: los 21 pedidos que ya estaban trabados el 19-dic esperan que Rodrigo revise la lista.
 - Quedan 29 guías sin asignar. Detalle: `wa-inbox-next/docs/HANDOFF-2026-12-19-guias-calendario-y-reglas.md`.
