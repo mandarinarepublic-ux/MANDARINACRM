@@ -5,6 +5,8 @@
 import { contextoDisenos, errorDisenos, falla } from '@/lib/disenosRuta'
 import { eliminarDiseno, fichaDiseno } from '@/lib/db/disenos'
 import { registrarEvento } from '@/lib/eventos'
+import { retirar } from '@/lib/db/vitrina'
+import { publicarIndice } from '@/lib/vitrinaPublicar'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,6 +35,10 @@ export async function DELETE(_req, { params }) {
     if (!Number.isInteger(id) || id <= 0) return falla('Diseño no válido', 400)
     const ids = await eliminarDiseno(id)
     if (!ids.length) return falla('Ese diseño ya no está en la biblioteca', 404)
+    // Si estaba en la web, también sale de ahí. Un fallo aquí no deshace el borrado: queda en ERRORES.
+    try { if ((await retirar(ids)).length) await publicarIndice() } catch (e) {
+      await registrarEvento({ fuente: 'disenos', nivel: 'error', mensaje: `Vitrina web: el diseño ${id} se borró pero sigue en la web: ${e?.message}`, detalle: { ids } })
+    }
     await registrarEvento({
       fuente: 'disenos', nivel: 'ok',
       mensaje: `Diseño ${id} quitado de la biblioteca por ${usuario.NOMBRE || usuario.USUARIO_ID}`,

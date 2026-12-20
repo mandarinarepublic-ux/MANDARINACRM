@@ -7,6 +7,7 @@ import { formatFechaCorta, parseFecha } from '@/lib/parseFecha'
 import { iconoExt, esBordado } from '@/lib/biblioteca'
 import { puedeSubirBiblioteca } from '@/lib/disenos'
 import SubirBiblioteca from '@/components/SubirBiblioteca'
+import ExponerWeb from '@/components/ExponerWeb'
 import MarcasPieza from '@/components/orquestador/MarcasPieza'
 import { useEsCelular } from '@/lib/useEsCelular'
 import { MENSAJE_SOLO_COMPUTADORA } from '@/lib/dispositivo'
@@ -162,6 +163,8 @@ export default function FichaDisenoPage() {
           ))}
         </ul>
       </section>
+
+      {puedeSubirBiblioteca({ rol }) && <ExponerWeb diseno={ficha} />}
 
       {rol === 'ADMIN' && (
         <section className="card p-4 border-red-900/60">
