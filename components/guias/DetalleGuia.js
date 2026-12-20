@@ -100,6 +100,38 @@ function ConPedido({ g, onAvisada }) {
   )
 }
 
+// El check dato por dato contra el cliente del CRM. Lo arma el inbox
+// (wa-inbox-next/lib/guias-pruebas.js); acá solo se pinta.
+const MARCA = {
+  si: { icono: '✅', dice: 'cuadra', color: 'text-emerald-300' },
+  medio: { icono: '⚠️', dice: 'cuadra a medias', color: 'text-amber-300' },
+  no: { icono: '❌', dice: 'no cuadra', color: 'text-red-400' },
+  nd: { icono: '➖', dice: 'sin dato', color: 'text-gray-400' },
+}
+
+function Pruebas({ p }) {
+  return (
+    <div className="rounded-xl border border-gray-700 p-3">
+      <p className="text-xs text-gray-400">{p.encontrado ? 'Cliente del CRM' : 'El más parecido del CRM'}</p>
+      <p className="text-sm text-gray-300 break-words">
+        <strong className="text-white">{p.cliente}</strong>{p.celular && ` · ${p.celular}`}{p.pedido && ` · ${p.pedido}`}
+      </p>
+      <ul className="mt-2 flex flex-col gap-1 text-sm">
+        {(p.checks || []).map((c) => {
+          const m = MARCA[c.estado] || MARCA.nd
+          return (
+            <li key={c.dato} className="flex gap-2">
+              <span role="img" aria-label={m.dice}>{m.icono}</span>
+              <span className="w-20 shrink-0 text-gray-400">{c.dato}</span>
+              <span className={`min-w-0 break-words ${m.color}`}>{c.texto}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 function SinPedido({ g, puedeAsignar, onAsignada }) {
   const [q, setQ] = useState('')
   const [res, setRes] = useState(null)
@@ -123,6 +155,7 @@ function SinPedido({ g, puedeAsignar, onAsignada }) {
   return (
     <>
       <p className="text-sm text-gray-300"><strong className="text-white">Por qué quedó sin asignar:</strong> {g.motivo}.</p>
+      {g.pruebas?.map((p, i) => <Pruebas key={i} p={p} />)}
       {puedeAsignar && (
         <>
           {g.sugerido && (
