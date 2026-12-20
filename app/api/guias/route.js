@@ -81,7 +81,7 @@ export async function POST(req) {
       const r = await pedirInbox('MANDARINA', '/api/guias', { accion: 'asignar', numero, pedidoId })
       if (!r.ok) return Response.json({ error: `No se pudo asignar: ${r.error}` }, { status: 502 })
       await logCambio(pedidoId, 'GUIA_ASIGNADA', '', numero, usuario.USUARIO_ID)
-      return Response.json({ ok: true, estado: r.d?.estado || '' })
+      return Response.json({ ok: true, estado: r.d?.estado || '', faltan: Number(r.d?.faltan) || 0 })
     }
     return Response.json({ error: 'Accion desconocida' }, { status: 400 })
   } catch (e) { return fallo(e, usuario, { accion: body?.accion }) }

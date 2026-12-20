@@ -111,8 +111,9 @@ function SinPedido({ g, puedeAsignar, onAsignada }) {
     try { await fn() } catch (e) { setError(e.message) } finally { setOcupado(false) }
   }
   const asignar = (pedidoId) => hacer(async () => {
-    await pedir('/api/guias', { accion: 'asignar', numero: g.numero, pedidoId })
-    onAsignada(pedidoId)
+    const r = await pedir('/api/guias', { accion: 'asignar', numero: g.numero, pedidoId })
+    onAsignada(`Guía ${g.numero} asignada a ${pedidoId}.${r.faltan
+      ? ` El pedido sigue abierto: ${r.faltan === 1 ? 'falta 1 prenda' : `faltan ${r.faltan} prendas`} por terminar.` : ''}`)
   })
   const buscar = () => hacer(async () => {
     if (q.trim().length < 3) throw new Error('Escribe al menos 3 letras o números.')
@@ -129,7 +130,7 @@ function SinPedido({ g, puedeAsignar, onAsignada }) {
               {ocupado ? 'Un momento…' : `Asignar a ${g.sugerido}`}
             </button>
           )}
-          <p className="text-xs text-gray-500">Al asignarla, el pedido pasa a COMPLETADO.</p>
+          <p className="text-xs text-gray-500">Al asignarla, el pedido pasa a COMPLETADO. Si le falta alguna prenda por terminar, se queda abierto.</p>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); buscar() }}>
             <input className="input flex-1 min-w-0" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off"
               aria-label="Buscar el pedido de esta guía" placeholder="Cliente, celular o pedido" />

@@ -65,6 +65,9 @@ test('los motivos reales del inbox se leen en cristiano', () => {
   assert.equal(motivoLegible('duda: tiene 3 pedidos que podrían ser: el más reciente es MAN-AND-7303 — propuesto X'), 'el cliente tiene 3 pedidos que podrían ser')
   assert.match(motivoLegible('duda: encontrado solo por nombre; celular distinto (CRM 09), misma dirección, tiene 2 pedidos que podrían ser: …'), /^el nombre cuadra.*2 pedidos posibles$/)
   assert.equal(motivoLegible('su pedido ya tiene guía'), 'su pedido ya tiene guía')
+  // Los del 19-dic en adelante ya vienen en claro: pasan sin tocarse.
+  const nuevo = 'Ana Paz tiene 2 pedidos donde podría ir: A (listo para despacho), B (en fábrica)'
+  assert.equal(motivoLegible(nuevo), nuevo)
 })
 
 test('el mensaje lleva pedido, guía y link; sin link no deja la línea suelta', () => {

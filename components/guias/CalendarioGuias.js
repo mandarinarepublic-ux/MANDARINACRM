@@ -29,6 +29,7 @@ export default function CalendarioGuias() {
   const [grupo, setGrupo] = useState('TODAS')
   const [dia, setDia] = useState(null)        // null = todo el mes
   const [abierta, setAbierta] = useState(null)
+  const [aviso, setAviso] = useState('')      // qué pasó con la última guía asignada
   const ultima = useRef(0)
 
   useEffect(() => { const m = mesActual(); setHoyMes(m); setMes(m) }, [])
@@ -37,7 +38,7 @@ export default function CalendarioGuias() {
   const cargar = useCallback(async (m, { conservar = false } = {}) => {
     const id = ++ultima.current
     setError('')
-    if (!conservar) { setDatos(null); setAbierta(null) }
+    if (!conservar) { setDatos(null); setAbierta(null); setAviso('') }
     try {
       const r = await fetch(`/api/guias?mes=${m}`, { cache: 'no-store' })
       const j = await r.json().catch(() => ({}))
@@ -139,6 +140,7 @@ export default function CalendarioGuias() {
                   {visibles.length ? `${guiasTxt(visibles.length)}: ${reparto(contar(visibles))}. Toca una para abrirla.` : 'No hay guías con ese filtro.'}
                 </p>
               </div>
+              {aviso && <p role="status" className="px-4 py-3 text-sm text-emerald-300 border-b border-gray-800">{aviso}</p>}
               <ul className="lg:max-h-[640px] lg:overflow-y-auto divide-y divide-gray-800">
                 {visibles.map((g) => {
                   const ab = abierta === g.id
@@ -160,7 +162,7 @@ export default function CalendarioGuias() {
                       </button>
                       {ab && (
                         <DetalleGuia g={g} puedeAsignar={datos.puedeAsignar}
-                          onAsignada={() => { setAbierta(null); cargar(mes, { conservar: true }) }}
+                          onAsignada={(texto) => { setAviso(texto); setAbierta(null); cargar(mes, { conservar: true }) }}
                           onAvisada={(id, fecha) => setDatos((x) => ({ ...x, guias: x.guias.map((y) => (y.id === id ? { ...y, avisada: fecha } : y)) }))} />
                       )}
                     </li>

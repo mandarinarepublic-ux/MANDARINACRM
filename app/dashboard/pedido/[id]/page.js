@@ -1226,6 +1226,7 @@ export default function PedidoDetailPage() {
                                 if(c==='CREACION') return '🆕 Pedido creado → EN PRODUCCIÓN'
                                 if(c==='ESTADO_PEDIDO') return `📦 Estado: ${log.antes} → ${log.despues}`
                                 if(c==='GUIA_DESPACHO') return `✅ Guía registrada: ${log.despues}`
+                                if(c==='ENVIO_PARCIAL') return `📦 ${log.despues}`
                                 if(c==='DIRECCION') return `📍 Dirección actualizada`
                                 if(c==='CIUDAD') return `🏙️ Ciudad: ${log.antes||'—'} → ${log.despues||'—'}`
                                 if(c==='ITEM_AGREGADO') return `➕ Ítem agregado: ${log.despues}`
