@@ -88,6 +88,7 @@
     '.mp-transfer{background:#121212}',
     '.mp-inter{background:#fff;color:#121212;border:2px solid #121212}',
     '.mp-aviso{font-family:inherit;font-size:13px;line-height:1.3;color:#b42318;margin:6px 0 0;text-align:center}',
+    '.mp-armado{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483001;max-width:min(92vw,480px);padding:14px 18px;border-radius:10px;background:#111;color:#fff;font:600 15px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)}',
     '.mp-pago-fondo{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:12px}',
     '.mp-pago-caja{background:#fff;width:min(520px,100%);height:min(820px,94vh);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.3)}',
     '.mp-pago-barra{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #eee;font:600 15px system-ui,sans-serif;color:#111}',
@@ -157,10 +158,105 @@
     }
   }
 
+  // <armado> Prenda de «Personaliza» y sus estampados van ATADOS (21-dic-2026).
+  // La prenda lleva _grupo y _cobros = [[variante, Para], …] por unidad; cada
+  // estampado lleva el mismo _grupo. ☠️ Antes se podía borrar el estampado en el
+  // carrito y pagar la prenda sola. Devuelve lo que hay que cambiar para que cuadre:
+  // { updates: { key: cantidad }, add: [ … ], que: 'repuso' | 'huerfanos' | '' }.
+  function cambiosArmado(items) {
+    var grupos = {}, out = { updates: {}, add: [], que: '' }
+    ;(items || []).forEach(function (i) {
+      var p = i && i.properties, g = p && p._grupo
+      if (!g) return
+      var x = grupos[g] || (grupos[g] = { u: 0, cobros: null, malos: false, tops: [] })
+      if (p._cobros != null) {
+        x.u += Number(i.quantity) || 0
+        try {
+          var l = JSON.parse(p._cobros)
+          if (!Array.isArray(l) || !l.every(function (c) { return Array.isArray(c) && /^\d{5,20}$/.test(String(c[0])) && typeof c[1] === 'string' })) throw 0
+          x.cobros = l
+        } catch (e) { x.malos = true }
+      } else x.tops.push(i)
+    })
+    Object.keys(grupos).forEach(function (g) {
+      var x = grupos[g]
+      if (x.malos) return // no se entiende: no se toca nada
+      if (!x.u) { // borró la prenda: sus estampados solos no se cobran
+        x.tops.forEach(function (t) { out.updates[t.key] = 0 })
+        if (x.tops.length) out.que = out.que || 'huerfanos'
+        return
+      }
+      var quiere = {}
+      ;(x.cobros || []).forEach(function (c) { var k = c[0] + '|' + c[1]; quiere[k] = (quiere[k] || 0) + x.u })
+      x.tops.forEach(function (t) {
+        var k = t.variant_id + '|' + (t.properties.Para || ''), q = quiere[k] || 0
+        if (q !== t.quantity) { out.updates[t.key] = q; out.que = 'repuso' }
+        quiere[k] = 0
+      })
+      Object.keys(quiere).forEach(function (k) {
+        if (!quiere[k]) return
+        var c = k.split('|')
+        out.add.push({ id: Number(c[0]), quantity: quiere[k], properties: { Para: k.slice(c[0].length + 1), _grupo: g } })
+        out.que = 'repuso'
+      })
+    })
+    return out
+  }
+  // </armado>
+
+  function enviarCarrito(ruta, cuerpo) {
+    return fetch(ruta, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(cuerpo) })
+      .then(function (r) { if (!r.ok) throw new Error('carrito') })
+  }
+
+  var hayArmado = false
+  /** Arregla el carrito si una prenda personalizada perdió sus estampados. Devuelve 'repuso' | 'huerfanos' | ''. */
+  function repararArmado() {
+    return fetch('/cart.js', { credentials: 'same-origin' })
+      .then(function (r) { return r.json() })
+      .then(function (cart) {
+        hayArmado = (cart.items || []).some(function (i) { return i.properties && i.properties._grupo })
+        var c = cambiosArmado(cart.items)
+        var p = Promise.resolve()
+        if (Object.keys(c.updates).length) p = p.then(function () { return enviarCarrito('/cart/update.js', { updates: c.updates }) })
+        if (c.add.length) p = p.then(function () { return enviarCarrito('/cart/add.js', { items: c.add }) })
+        return p.then(function () { return c.que })
+      })
+      .catch(function () { return '' })
+  }
+
+  var AVISOS = {
+    repuso: 'Tu prenda personalizada va con sus estampados: los volvimos a poner. Para cambiar un diseño, ármala de nuevo en Personaliza.',
+    huerfanos: 'Quitamos los estampados de la prenda que borraste.',
+  }
+  function avisarArmado(texto) {
+    var a = document.createElement('div')
+    a.className = 'mp-armado'
+    a.setAttribute('role', 'status')
+    a.textContent = texto
+    document.body.appendChild(a)
+    setTimeout(function () { a.remove() }, 9000)
+  }
+  var ultimoArreglo = 0
+  function vigilarArmado() {
+    if (!hayArmado || Date.now() - ultimoArreglo < 2000) return
+    ultimoArreglo = Date.now()
+    repararArmado().then(despuesDeArreglar)
+  }
+  function despuesDeArreglar(que) {
+    if (!que) return
+    // En /cart el tema no se entera del cambio: se recarga (máximo 3 veces seguidas).
+    var n = Number(sessionStorage.getItem('mp_armado') || 0)
+    if (/^\/cart\/?$/.test(location.pathname) && n < 3) {
+      try { sessionStorage.setItem('mp_armado', String(n + 1)); sessionStorage.setItem('mp_armado_que', que) } catch (e) {}
+      location.reload()
+    } else avisarArmado(AVISOS[que])
+  }
+
   function abrirTarjeta() { return abrirRecuadro('tarjeta') }
 
   function abrirRecuadro(modo) {
-    return fetch('/cart.js', { credentials: 'same-origin' })
+    return repararArmado().then(function () { return fetch('/cart.js', { credentials: 'same-origin' }) })
       .then(function (r) { return r.json() })
       .then(function (cart) {
         var lineas = (cart.items || []).map(function (i) { return i.variant_id + ':' + i.quantity })
@@ -372,8 +468,16 @@
       if (!ok) return // fuera de Ecuador: la tienda queda como siempre
       activo = true
       ponerBotones()
-      // El tema vuelve a pintar el carrito al cambiar cantidades: reponer los botones.
-      new MutationObserver(programar).observe(document.body, { childList: true, subtree: true })
+      var que = null
+      try { que = sessionStorage.getItem('mp_armado_que'); sessionStorage.removeItem('mp_armado_que') } catch (e) {}
+      if (que && AVISOS[que]) avisarArmado(AVISOS[que])
+      repararArmado().then(function (r) {
+        if (!r) try { sessionStorage.removeItem('mp_armado') } catch (e) {}
+        despuesDeArreglar(r)
+      })
+      // El tema vuelve a pintar el carrito al cambiar cantidades: reponer los botones
+      // y revisar que la prenda personalizada no haya perdido sus estampados.
+      new MutationObserver(function () { programar(); vigilarArmado() }).observe(document.body, { childList: true, subtree: true })
     })
   }
 

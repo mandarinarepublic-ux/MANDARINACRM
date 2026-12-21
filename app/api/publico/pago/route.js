@@ -1,4 +1,5 @@
-import { leerCarrito, leerCarritoDetallado, nuevoIdCheckout, validarDatos, errorDeCampoShopify, ctxDeIntento, montosPayphone, ID_VALIDO } from '@/lib/checkoutTienda'
+import { faltanEstampados } from '@/lib/personalizadoWeb'
+import { lineasConDiseno, leerCarrito, leerCarritoDetallado, nuevoIdCheckout, validarDatos, errorDeCampoShopify, ctxDeIntento, montosPayphone, ID_VALIDO } from '@/lib/checkoutTienda'
 import { crearCheckout, leerCheckout, actualizarCheckout } from '@/lib/db/checkouts'
 import { calcularCompra } from '@/lib/shopifyCheckout'
 import { tokenCajita } from '@/lib/payphone'
@@ -106,6 +107,9 @@ export async function POST(req) {
         return no('No pudimos calcular tu compra. Intenta de nuevo en un momento.', 502)
       }
       if (!resumen.envio) return no('No hacemos envíos a esa dirección', 400)
+      // ☠️ Se podía borrar el estampado en el carrito y pagar la prenda personalizada sola.
+      const faltan = faltanEstampados(lineasConDiseno({ calculo: resumen, lineas: c.lineas }))
+      if (faltan) return no(`A tu prenda personalizada le falta${faltan > 1 ? 'n' : ''} ${faltan} estampado${faltan > 1 ? 's' : ''} en el carrito. Cierra esta ventana y vuelve a abrir el carrito: se ponen solos.`, 409)
       // Un código que Shopify no aplicó se avisa, no se cobra como si sí.
       const codigoNoAplicado = v.datos.descuento && !resumen.codigos.includes(v.datos.descuento)
       await actualizarCheckout(c.id, {
