@@ -331,7 +331,7 @@ El switch:
 
 ### Fase 6 — Limpieza
 - [ ] Quitar dual-write y `lib/sheets.js`.
-- [ ] Borrar endpoints temporales: `shopify/seed` y `admin/reconcile` (validación Fase 4).
+- [ ] Borrar endpoints temporales: `shopify/seed`, `admin/reconcile` (Fase 4) y `admin/inbox-backfill`.
 - [ ] Borrar deuda: hacks `safeCell`, fallbacks hardcoded ya innecesarios.
 - [ ] (Opcional, más adelante) endurecer RLS; evaluar Supabase Auth y Storage.
 
@@ -414,6 +414,90 @@ Detectada en el mapeo del modelo actual:
   - 2 pedidos con `monto_abonado ≠ Σpagos`: `MAN-JAC-5093` (abonado 100, pagos 150) y `MAN-JAC-5009` (abonado 15, sin fila de pago).
 - Pendiente de Fase 4: correr la reconciliación con credenciales reales y recorrer el checklist de flujos (§4 arriba) antes del cutover.
 
+### ▶️ Schema `inbox` (v1 creado — prep en paralelo, wiring después del CRM)
+> ⚠️ **Ver §9 (2026-07-13):** el inbox NO se construye en el CRM. Esta subsección quedó histórica: el schema/backfill/`lib/db/inbox.js` se conservan como INSUMO para migrar la app real (`wa-inbox-v2`), pero las rutas `/api/inbox/*` y la UI se ELIMINARON del CRM.
+- **DDL aplicado** (`db/inbox_schema.sql`): tablas `inbox.conversaciones` + `inbox.mensajes` (una cuenta por columna `cuenta='IND'|'MANDI'`), índices, RLS activado (como en crm).
+- **Unión CRM ↔ inbox por teléfono resuelta y PROBADA**: vista `crm.cliente_conversacion` + función `inbox.norm_telefono(text)` (toma los últimos 9 dígitos → cruza `09XXXXXXXX` de `crm.clientes.celular` con `5939XXXXXXXX` de WhatsApp). Test end-to-end: conversación `593959263396` unió correctamente al cliente con celular `0959263396`.
+- **Capa de datos lista y probada**: `lib/db/inbox.js` + `getSupabaseInbox()` en `lib/supabase.js`.
+  - Conversaciones: list/get/upsert (por cuenta+telefono), marcarLeidas, cambiarEstado, asignar.
+  - Mensajes: listMensajes (hilo), addMensaje (idempotente por `wa_message_id`).
+  - Flujos: `recibirMensaje` (entrante: upsert conv + msg IN + no_leidos++) y `enviarMensaje` (saliente).
+  - Puente CRM: `conversacionesConCliente` / `conversacionesDeCliente` (leen la vista).
+  - Simulación end-to-end en SQL: hilo ordenado, dedup por wa_message_id, no_leidos, y unión al cliente — todo OK. Datos de prueba borrados.
+- **Estructura real conocida** (export del bot): hojas CONTACTOS (51k filas, ~890 reales; el resto vacías) + MENSAJES (12k) + auxiliares (SOCIAL, KB, respuestas rápidas, sesiones, leads, franquicias, ads). Alcance elegido: **solo WhatsApp core** (CONTACTOS + MENSAJES). Cuenta del export: **MANDI**.
+- **Backfill listo**: `scripts/migrate-inbox-to-supabase.mjs` — lee CONTACTOS + MENSAJES del Sheet del inbox, idempotente (upsert conv por cuenta+telefono, msgs por mensaje_id). Correr por cuenta:
+  `node scripts/migrate-inbox-to-supabase.mjs --cuenta=MANDI --sheet-id=<idInbox>` (y otra vez con `--cuenta=IND`).
+- **Rutas API listas** (usan `lib/db/inbox`):
+  - `GET /api/inbox/conversaciones` (lista; `conCliente=1` adjunta cliente CRM)
+  - `GET /api/inbox/conversaciones/[id]` (conversación + hilo)
+  - `POST /api/inbox/conversaciones/[id]/mensajes` (enviar saliente)
+  - `PATCH /api/inbox/conversaciones/[id]` (marcar leída / soporte / humano / vincular venta)
+  - `POST /api/inbox/webhook` (entrante; payload YA normalizado — el parsing crudo + verificación depende del proveedor).
+- **Superposición con el CRM** (sobre ~882 teléfonos del inbox): 17 coinciden con un cliente por teléfono, 13 con `id_venta` (el inbox es mayormente prospectos que aún no compran; `id_venta` es el puente fuerte de los compradores).
+- **Backfill server-side listo**: `GET /api/admin/inbox-backfill?key=<CRON_SECRET>&cuenta=&sheetId=` (temporal, a borrar). Corre en Vercel con las creds existentes — no requiere node local. Sheets del inbox (públicos, no hay que compartir nada):
+  - MANDI "WhatsAppMandarinaSales": `1ZQ_vIhKsDBnAUjitOB3zP-4MDbdmsv7hdDgnqNbOkak`
+  - IND "WhatsAppINDLoversCHAT": `1ObNIff1ypeFW7PfuAjeoiGBJCDyZU4etIsbGpyB-Nqk`  ⚠️ este está como `anyone writer` (editable por cualquiera con el link) — conviene restringirlo.
+- **Proveedor identificado = Meta WhatsApp Cloud API** (inspeccionando el escenario Make "EsuchaWhatsAppBusiness"). El flujo LINKPAGO (dLocal Go → Meta) es independiente; el inbox no lo toca.
+- **Wiring en vivo LISTO (aditivo, env-gated)**:
+  - Webhook Meta-nativo `GET/POST /api/inbox/webhook?cuenta=MANDI|IND` (verificación + parseo del payload real, replicando el mapeo del escenario; dedup por `wa_message_id`).
+  - Envío saliente real por Meta desde la UI (`lib/whatsapp.js`), gateado por env; si no está configurado, solo persiste.
+  - `mensajes.wa_message_id` (unique) para idempotencia; probado.
+- **Pendiente**: desplegar + correr backfill (2 URLs); setear env vars de Meta (`WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_PHONE_ID_MANDI/_IND`, `WHATSAPP_TOKEN`); agregar en el escenario "Escucha" un módulo HTTP que reenvíe el payload a `/api/inbox/webhook` (o apuntar Meta directo). Canales sociales y backend del bot = fases posteriores.
+
 ### ⏳ Pendiente aparte (no bloquea)
-- Schema `inbox` (tablas `conversaciones` + `mensajes`) — se hace después del CRM.
 - Fix "Error al guardar" (compresión de foto en catálogo): commit local **`5d12d57f` NO pusheado**. Falta `git push origin main`.
+
+---
+
+## 9. 🧠 MEMORIA DE SESIÓN — retomar aquí (act. 2026-07-13)
+
+### 🎯 ALCANCE REAL DE "SUPERMANDADINA" (corregido — manda sobre todo lo demás)
+El **único** objetivo es **reemplazar la base de datos de Excel/Google Sheets por Supabase**, para las apps que YA existen, dejándolas funcionando igual:
+1. **MANDARINACRM** (este repo) — el CRM. → migración Sheets→Supabase **en curso** (dual-write).
+2. **El inbox de WhatsApp** — que vive en repos SEPARADOS, NO en el CRM.
+
+> **Corrección de rumbo (2026-07-13):** en sesiones previas me "pasé de rosca" y construí un inbox DENTRO del CRM (`/dashboard/inbox`, `/api/inbox/*`, envío Meta, etc.). Eso era **redundante** con la app de inbox que el usuario ya tiene. El usuario eligió: **el inbox se queda en su app (wa-inbox-v2); NO se construye inbox en el CRM.** Ese código ya fue **ELIMINADO** del CRM hoy (commit `5e74dea`).
+
+### 📦 Las apps del inbox (repos separados, misma estructura)
+- **`mandarinarepublic-ux/wa-inbox-v2`** = inbox **MANDI** (Mandarina). Es la app viva. Clonada en `/workspace/wa-inbox-v2` (en scope de la sesión, `can_push`). Último commit: `ded7648`.
+- **`mandarinarepublic-ux/ind-inbox-v2`** = inbox **IND** (repo separado, misma estructura). Aún no clonado.
+- (Repos viejos, ignorar: `wainboxmandarina`, `ind-inbox`.)
+
+### Referencias clave
+- **Supabase**: proyecto `mandarina-DATA` id `piingkecjgoisnxccvaa` (plan **Pro**). Schemas `crm` + `inbox`.
+- **Vercel**: CRM = `mandarina-pro-sales` (`prj_tcRidmjG670ag4jdrPGF4sopj4pq`, team `team_Sk65ztrHF0ybuWBRPQoS0hzp`). El inbox se despliega en su propio proyecto Vercel.
+- **Sheets inbox** (públicos): MANDI `1ZQ_vIhKsDBnAUjitOB3zP-4MDbdmsv7hdDgnqNbOkak` ("WhatsAppMandarinaSales"), IND `1ObNIff1ypeFW7PfuAjeoiGBJCDyZU4etIsbGpyB-Nqk` ("WhatsAppINDLoversCHAT", ⚠️ anyone-writer → restringir).
+- **Make** (org 6191488): `EsuchaWhatsAppBusiness` (4471276), `IND_ESCUCHA_WHATSAPP` (5471227), `CONSULTA_LINKPAGO` (5304064). ⚠️ Secrets en texto plano en los blueprints (token Meta + API key dLocal) → **rotar**.
+- **Proveedor WhatsApp = Meta Cloud API**. phone_number_id MANDI = `1024077200794372`. LINKPAGO = pasarela **dLocal Go**. wa-inbox-v2 envía por Meta directo (`META_TOKEN`/`META_PHONE_ID`) y cae a Make solo si falta el token.
+
+### Track A — CRM (este repo, branch `claude/supermandadina-q1ykfz` → PR #12, NO mergeado)
+Sin cambios de rumbo: Fases 0–3 ✅ (dual-write cableado en TODAS las mutaciones + shadow reads + deudas #1/#2/#3/#10 + clamp sobrepagos). Fase 4 tooling ✅ (`/api/admin/reconcile` + script). **Falta**: desplegar PR #12, correr reconcile, cutover (`DATA_BACKEND=supabase`), limpieza Fase 6. ~75%.
+
+### Limpieza del inbox-app del CRM — ✅ HECHA hoy (commit `5e74dea`, pusheado)
+- **Borrado**: `app/dashboard/inbox/page.js`, `app/api/inbox/*` (webhook, conversaciones, mensajes), `lib/whatsapp.js`, `lib/inboxAuth.js`, item "Inbox" del nav + entradas en `ROL_PRIORITY` (`app/dashboard/layout.js`), reverse-link "Ver conversación de WhatsApp" en `pedido/[id]`, y env vars WhatsApp/webhook de `.env.example`. `next build` OK.
+- **Conservado como INSUMO para migrar el inbox** (no se usa en el CRM, pero es la receta): `db/inbox_schema.sql`, `lib/db/inbox.js`, `scripts/migrate-inbox-to-supabase.mjs`, `app/api/admin/inbox-backfill/route.js`, `getSupabaseInbox()` en `lib/supabase.js`. El schema `inbox` (conversaciones + mensajes + vista `crm.cliente_conversacion` + `inbox.norm_telefono`) YA está aplicado en Supabase.
+
+### Track B — Migrar wa-inbox-v2 (MANDI) Sheets→Supabase — MAPEO ✅, código PENDIENTE
+**Cómo usa Sheets hoy** (Service Account; su spreadsheet `SHEET_ID`=1ZQ_ para MANDI):
+| Hoja | Uso | Columnas | Escrita por |
+|---|---|---|---|
+| **MENSAJES** | read tail(3000)+full, append | A=ID(wamid) B=Telefono C=Nombre D=Tipo E=Contenido F=MediaURL G=Fecha H=Direccion(ENTRANTE/SALIENTE) I=MediaID J=RespuestaIA K=FotoIA L=ContextoID | `api/webhook` (entrante), `api/saliente` (saliente) |
+| **CONTACTOS** | read full, append+updateCell | A=Telefono B=Nombre C=Alias D=Estado E=WaId F=? G=ModoIA(IA/HUMANO) H=IdVenta I=Notas J=Refuerzo1 K=Refuerzo2 | `lib/contactos` (estado/notas/alias/idVenta/modoIA), webhook (upsert entrante) |
+| **RESPUESTAS_RAPIDAS** | read, append/updateRow | A=ID B=Texto C..L=ImagenURL1..10 M=Botones(`\|`) | `lib/respuestas` (CRUD) |
+| **SOCIAL** | append | ID,canal,sender_id,sender_id,'',fecha,message,'ATENDIDO','TRUE' | `api/social/saliente` (DMs IG/FB) |
+| CRM (read-only, spreadsheet 13MiI4…) | PEDIDOS, DETALLE_PEDIDO, CLIENTES | headers en fila 2, datos fila 4+ | `lib/crm.js` (feature cliente-pedidos + dashboard) |
+
+- Capa de caché `lib/cache.js` (unstable_cache 8–30s) sobre las lecturas de polling. Dashboard combina MANDI+IND vía `readSheetFrom`.
+- **Mapeo a Supabase**: MENSAJES→`inbox.mensajes`, CONTACTOS→`inbox.conversaciones` (ambas ya existen). **Faltan 2 tablas**: `inbox.respuestas_rapidas` y `inbox.social` → **decisión: agregarlas** (para no perder funcionalidad). Lectura del CRM: cuando el CRM esté en Supabase, `lib/crm.js` puede leer de `crm.*` en vez del Sheet.
+
+**Plan de migración wa-inbox-v2** (mismo patrón que el CRM): (1) añadir `lib/db/` + cliente Supabase (schema `inbox`) al repo; (2) crear tablas faltantes; (3) dual-write en `webhook`/`saliente`/`contactos`/`respuestas`/`social` (Sheets primario, Supabase espejo, gate por env); (4) backfill (ya existe `migrate-inbox-to-supabase.mjs`, extenderlo a respuestas/social); (5) lectura-sombra → cutover `DATA_BACKEND=supabase`. Luego repetir en **ind-inbox-v2** (misma receta, `cuenta=IND`).
+
+### ⚠️ Decisión de alcance ABIERTA (la última pregunta quedó sin responder directo)
+¿Migro **ambos** repos (wa-inbox-v2 + ind-inbox-v2) o **solo wa-inbox-v2** primero? (Objetivo real = que **ninguna** app quede en Excel → tender a ambos, MANDI como plantilla.)
+
+### Notas heredadas (contexto, ya NO son el objetivo)
+- El "apagar Make este finde" y "reconstruir el cerebro del bot (IA/LINKPAGO/KB)" eran ideas de sesiones previas fuera del alcance real (solo-BD). El escenario Make `EsuchaWhatsAppBusiness` no ejecuta desde 2026-07-11 23:02 porque el commit "elimina Make" de wa-inbox-v2 repuntó el webhook de Meta hacia esa app (no se perdieron mensajes).
+- Seguridad pendiente (independiente): rotar tokens en blueprints de Make; restringir Sheet IND (anyone-writer).
+
+### Endpoints temporales a borrar en Fase 6 (CRM)
+`shopify/seed`, `admin/reconcile`, `admin/inbox-backfill`.
