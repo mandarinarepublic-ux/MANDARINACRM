@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { limpiarProps, leerDisenos, plegarToppings, areaDeProps, detalleTaller } from '../lib/personalizadoWeb.js'
+import { limpiarProps, leerDisenos, plegarToppings, detalleTaller } from '../lib/personalizadoWeb.js'
 import { leerCarritoDetallado, inputBorrador, textoAbandono } from '../lib/checkoutTienda.js'
 import { basePedidoTienda, payloadPedidoTarjeta, payloadPedidoTransferencia } from '../lib/transferenciaTienda.js'
 import { fichaDesdeCompra, textoFicha } from '../lib/fichaPedidoWeb.js'
@@ -34,6 +34,15 @@ test('una sola prenda en el CRM, con toppings sumados, área, color y mockup', (
   assert.match(it.detalle, /Espalda: estampado 29 cm/); assert.doesNotMatch(it.detalle, /Faltan/)
   assert.match(payloadPedidoTarjeta(compra).notasVendedor, /boceto/)
   assert.match(payloadPedidoTransferencia(compra, '').notasVendedor, /boceto/)
+})
+
+test('siempre ESTAMPADO + BORDADO, aunque lleve una sola técnica o vaya llano', () => {
+  for (const d of ['Frente: estampado 10 cm (regalo)', 'Espalda: bordado 8 cm', 'Llano']) {
+    const c = { ...compra, lineas: [{ variantId: '33333', cantidad: 1, props: hoodie(d) }], calculo: { lineas: [compra.calculo.lineas[2]] } }
+    const it = basePedidoTienda(c).payload.items[0]
+    assert.equal(it.area, 'ESTAMPADO + BORDADO', d)
+    assert.ok(it.detalle.toLowerCase().includes(d.split(' (')[0].toLowerCase()), 'la técnica sigue escrita en el detalle')
+  }
 })
 
 test('el aviso del inbox lleva el diseño, la foto y el aviso del boceto', () => {
@@ -77,7 +86,6 @@ test('la plata no se pierde: topping sin dueño queda suelto y las cantidades cu
 test('el texto del cliente no puede fingir diseños ni regalos', () => {
   const d = leerDisenos({ 'Diseños': 'Frente: bordado 8 cm («a | Espalda: estampado 5 cm (regalo)», Anton, #fff)' })
   assert.equal(d.length, 1); assert.equal(d[0].cobra, true)
-  assert.equal(areaDeProps({ 'Diseños': 'Llano' }), null)
 })
 
 test('solo archivos de nuestras tiendas y solo claves conocidas', () => {
