@@ -85,12 +85,17 @@ test('solo `paid` cuenta como pagado', () => {
   }
 })
 
+test('un Ugly de la web sigue yendo a SUBLIMACION, no al combinado', () => {
+  const ugly = { ...PEDIDO, line_items: [{ ...PEDIDO.line_items[0], title: 'Ugly Sweater Navideño Deadpool Xmas' }] }
+  assert.strictEqual(mapearPedido(ugly, 'MANDARINA').items[0].area, 'SUBLIMACION')
+})
+
 test('el payload sale listo para /api/pedidos', () => {
   const p = mapearPedido(PEDIDO, 'MANDARINA', { 111: 'https://cdn/foto.jpg' })
   assert.strictEqual(p.tiendaId, 'MANDARINA')
   assert.strictEqual(p.cliente.cedula, 'PENDIENTE-0980446364')
   assert.strictEqual(p.cliente.nombre, 'Jonathan Ríos')
-  assert.strictEqual(p.items[0].area, 'PRODUCTO SIN DISEÑO')
+  assert.strictEqual(p.items[0].area, 'ESTAMPADO + BORDADO')
   assert.strictEqual(p.items[0].talla, 'M')
   assert.strictEqual(p.items[0].color, 'Rojo')
   assert.strictEqual(p.items[0].cantidad, 2)

@@ -50,6 +50,16 @@ test('tarjeta: el envío va dentro del pago (abono = lo cobrado), no como prenda
   assert.match(p.pagos[0].notas, /incluye envío \$3\.50/)
 })
 
+test('compras de la web en las dos tiendas: ESTAMPADO + BORDADO, y los Ugly a SUBLIMACION', () => {
+  for (const tienda of ['MANDARINA', 'INDSTORE']) {
+    const calculo = { ...compra.calculo, lineas: compra.calculo.lineas.map((l, i) => (i ? l : { ...l, titulo: 'Buzo Navidad Grinch' })) }
+    const esperado = ['ESTAMPADO + BORDADO', 'SUBLIMACION', 'SUBLIMACION']
+    const c = { ...compra, tienda, calculo }
+    assert.deepStrictEqual(payloadPedidoTarjeta(c, pago).items.map((i) => i.area), esperado)
+    assert.deepStrictEqual(payloadPedidoTransferencia({ ...c, banco: 'pichincha' }, 'https://foto').items.map((i) => i.area), esperado)
+  }
+})
+
 test('transferencia: sigue igual (retenida, pago pendiente por el total de prendas)', () => {
   const p = payloadPedidoTransferencia({ ...compra, banco: 'pichincha' }, 'https://foto')
   assert.strictEqual(p.retenerTransferencia, true)
