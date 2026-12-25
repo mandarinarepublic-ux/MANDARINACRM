@@ -12,6 +12,7 @@ import SubirBiblioteca from '@/components/SubirBiblioteca'
 const COLECCIONES = [
   { id: '', nombre: 'Todo' },
   { id: 'mandarina', nombre: 'Mandarina' },
+  { id: 'dtf', nombre: 'Diseños DTF' },
   { id: 'anime', nombre: 'Anime y personajes' },
   { id: 'bordados_propios', nombre: 'Bordados propios' },
   { id: 'otras', nombre: 'Otras carpetas' },

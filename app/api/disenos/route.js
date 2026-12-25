@@ -12,7 +12,7 @@ import { tipoArchivo } from '@/lib/biblioteca'
 export const dynamic = 'force-dynamic'
 
 const LIMITE = 60
-const COLECCIONES = new Set(['anime', 'mandarina', 'bordados_propios', 'otras', 'pedidos'])
+const COLECCIONES = new Set(['anime', 'mandarina', 'dtf', 'bordados_propios', 'otras', 'pedidos'])
 
 export async function GET(req) {
   const ctx = await contextoDisenos()

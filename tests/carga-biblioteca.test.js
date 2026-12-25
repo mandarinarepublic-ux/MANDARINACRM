@@ -72,3 +72,16 @@ test('las rutas de muestras exigen sesión/ADMIN antes de firmar nada', () => {
   assert.ok(g.indexOf('contextoDisenos()') > 0 && g.indexOf('contextoDisenos()') < g.indexOf('urlDescarga('))
   assert.match(g, /MD5_RE\.test/)
 })
+
+test('la colección «Diseños DTF» existe en la carga, la subida, la API y las pantallas', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { COLECCIONES_SUBIDA, origenPorColeccion } = await import('../lib/disenos.js')
+  assert.equal(filaDiseno({ ...reg, coleccion: 'dtf', origen: 'tercero' }).coleccion, 'dtf')
+  assert.ok(COLECCIONES_SUBIDA.includes('dtf'))
+  assert.equal(origenPorColeccion('dtf'), 'tercero')
+  // Si falta en una, el filtro se ignora en silencio o el selector sale con el nombre vacío.
+  for (const f of ['app/api/disenos/route.js', 'app/dashboard/biblioteca/page.js', 'app/dashboard/biblioteca/vitrina/elegir/page.js',
+    'components/SubirBiblioteca.js', 'components/orquestador/ElegirDiseno.js']) {
+    assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /'dtf'|dtf:/, f)
+  }
+})

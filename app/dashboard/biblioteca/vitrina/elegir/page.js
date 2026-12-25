@@ -18,7 +18,7 @@ const COMUNES = [
 ]
 const GRUPOS = {
   BORDADO: [['propios', 'Nuestros', { coleccion: 'bordados_propios', origen: 'nuestros' }], ...COMUNES],
-  DTF: [...COMUNES.slice(0, 1), ['otras', 'Otras carpetas', { coleccion: 'otras' }], ...COMUNES.slice(1)],
+  DTF: [['dtf', 'Diseños DTF', { coleccion: 'dtf' }], ...COMUNES.slice(0, 1), ['otras', 'Otras carpetas', { coleccion: 'otras' }], ...COMUNES.slice(1)],
 }
 const TEC = {
   BORDADO: ['🧵 Para bordado', 'Todo lo que tiene archivo .DST', 'dst'],

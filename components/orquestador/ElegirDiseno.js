@@ -7,7 +7,7 @@ import { COLECCIONES_SUBIDA, ORIGENES } from '@/lib/disenos'
 import { iconoExt } from '@/lib/biblioteca'
 
 export const ACEPTA = EXT_ARTE.map((e) => `.${e}`).join(',')
-const NOMBRE_COLECCION = { mandarina: 'Mandarina', anime: 'Anime y personajes', bordados_propios: 'Bordados propios', otras: 'Otras carpetas' }
+const NOMBRE_COLECCION = { mandarina: 'Mandarina', dtf: 'Diseños DTF', anime: 'Anime y personajes', bordados_propios: 'Bordados propios', otras: 'Otras carpetas' }
 const NOMBRE_ORIGEN = {
   propio: 'Propio (lo hicimos nosotros)', personaje: 'Personaje (no se publica en tienda)',
   cliente: 'De un cliente', marca: 'Marca / logo de empresa', tercero: 'Comprado a terceros (no revender)',
