@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { ProductoDetail, ProductoPersonalizado, armarItemShopify } from '@/components/pedido/BuscadorProductos'
 import { filtrarProductos, precioDesde } from '@/lib/filtrarProductos'
 import { imagenAncho } from '@/lib/imagenes'
@@ -36,10 +36,23 @@ function Tarjeta({ foto, titulo, onClick, children }) {
   )
 }
 
+// YAW no tiene catálogo propio: sus pedidos abren en Personalizado.
+const vistaDe = (tienda) => (VISTAS.some(v => v.key === tienda) ? tienda : 'PERSONALIZADO')
+
+// Sin `onTienda` (Editar pedido) la tienda es fija: los botones solo cambian lo
+// que se mira. Con `confirmarSucursal`, la prenda de sucursal pide confirmar: ahí
+// se guarda de una en un pedido que ya existe.
 export default function PasoProductos({
-  user, tienda, onTienda, onAdd, onAddSucursal, pendientes, onPendiente, revelar, fotoFrente, onFrenteUsada,
+  user, tienda, onTienda, onAdd, onAddSucursal, confirmarSucursal = false, onPendiente, revelar, fotoFrente, onFrenteUsada,
 }) {
-  const [vista, setVista] = useState(fotoFrente ? 'PERSONALIZADO' : tienda)
+  const [vista, setVista] = useState(fotoFrente ? 'PERSONALIZADO' : vistaDe(tienda))
+  const [porConfirmar, setPorConfirmar] = useState(null)
+  // Lo último que reportó cada formulario, para saber si ya escribieron algo.
+  const pendientesRef = useRef({})
+  const reportar = useCallback((clave, valor) => {
+    pendientesRef.current[clave] = valor
+    onPendiente?.(clave, valor)
+  }, [onPendiente])
   const [query, setQuery] = useState('')
   const [productos, setProductos] = useState([])
   const [cargando, setCargando] = useState(true)
@@ -53,14 +66,14 @@ export default function PasoProductos({
 
   // Recuperar un borrador cambia la tienda desde afuera.
   useEffect(() => {
-    setVista(v => (v === 'SUCURSAL' || v === 'PERSONALIZADO' ? v : tienda))
+    setVista(v => (v === 'SUCURSAL' || v === 'PERSONALIZADO' ? v : vistaDe(tienda)))
   }, [tienda])
 
   // "Siguiente" encontró un producto a medias: se muestra, aunque esté en otra vista.
   useEffect(() => {
     if (!revelar) return
     if (revelar.clave === 'personalizado') setVista('PERSONALIZADO')
-    else if (elegido) { setVista(elegido.tienda); onTienda(elegido.tienda) }
+    else if (elegido) { setVista(elegido.tienda); onTienda?.(elegido.tienda) }
   }, [revelar?.n])  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -78,10 +91,11 @@ export default function PasoProductos({
 
   function ver(v) {
     // Un producto abierto solo para mirar se cierra; si ya escribieron, se conserva.
-    if (elegido && (pendientes?.shopify?.faltan?.length ?? 0) >= 5) setElegido(null)
+    if (elegido && (pendientesRef.current.shopify?.faltan?.length ?? 0) >= 5) setElegido(null)
     if (v !== vista) setQuery('')
+    setPorConfirmar(null)
     setVista(v)
-    if (v !== 'SUCURSAL' && v !== 'PERSONALIZADO') onTienda(v)
+    if (v !== 'SUCURSAL' && v !== 'PERSONALIZADO') onTienda?.(v)
   }
 
   function abrir(prod) {
@@ -116,9 +130,23 @@ export default function PasoProductos({
       )}
 
       <div className="flex justify-between gap-3 text-xs text-gray-500">
-        <span>El pedido se registra en <strong className="text-gray-300">{tienda}</strong></span>
+        <span>{onTienda ? 'El pedido se registra en' : 'Este pedido es de'} <strong className="text-gray-300">{tienda}</strong></span>
         {!esPersonalizado && !formAbierto && !cargando && !error && <span role="status">{lista.length} producto(s)</span>}
       </div>
+
+      {porConfirmar && (
+        <div className="card p-3 border-green-500/50 space-y-2" role="group" aria-label="Confirmar prenda de sucursal">
+          <div className="text-sm text-white">
+            ¿Agregar <strong>{porConfirmar.NOMBRE}</strong> ({porConfirmar.TALLA}{porConfirmar.COLOR ? ` · ${porConfirmar.COLOR}` : ''}) por ${parseFloat(porConfirmar.PRECIO || 0).toFixed(2)}?
+          </div>
+          <div className="text-xs text-gray-400">Se suma al pedido y se descuenta 1 del stock de la sucursal.</div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setPorConfirmar(null)} className="btn-secondary flex-1 text-sm">No</button>
+            <button type="button" onClick={() => { const p = porConfirmar; setPorConfirmar(null); onAddSucursal(p) }}
+              className="flex-1 min-h-[44px] rounded-xl text-sm font-semibold text-white bg-green-700 hover:bg-green-600">Sí, agregar</button>
+          </div>
+        </div>
+      )}
 
       {!esPersonalizado && !formAbierto && (
         cargando ? (
@@ -140,7 +168,7 @@ export default function PasoProductos({
           <div className="max-h-[60vh] overflow-y-auto pr-1">
             <div className="grid gap-3" style={REJILLA}>
               {esSucursal ? lista.map(p => (
-                <Tarjeta key={p.ID} foto={p.FOTO_URL} titulo={p.NOMBRE} onClick={() => onAddSucursal(p)}>
+                <Tarjeta key={p.ID} foto={p.FOTO_URL} titulo={p.NOMBRE} onClick={() => (confirmarSucursal ? setPorConfirmar(p) : onAddSucursal(p))}>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-gray-400">{p.TALLA}{p.COLOR ? ` · ${p.COLOR}` : ''}</span>
                     <span className="font-bold text-green-400">{p.STOCK} uds</span>
@@ -164,13 +192,13 @@ export default function PasoProductos({
           <ProductoDetail key={`${elegido.tienda}-${elegido.prod.id}`} producto={elegido.prod}
             onAdd={(...args) => { onAdd(armarItemShopify(...args)); setElegido(null) }}
             onCancel={() => setElegido(null)}
-            onPendiente={onPendiente} />
+            onPendiente={reportar} />
         </div>
       )}
       <div className={esPersonalizado ? '' : 'hidden'}>
         <ProductoPersonalizado fotoFrente={fotoFrente} ocultarCancelar
           onAdd={data => { onAdd(data); if (fotoFrente) onFrenteUsada?.() }}
-          onPendiente={onPendiente} />
+          onPendiente={reportar} />
       </div>
     </div>
   )

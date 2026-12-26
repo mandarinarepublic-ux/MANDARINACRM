@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { imagenAncho } from '@/lib/imagenes'
 import { useTeclaEscape } from '@/lib/useTeclaEscape'
+import { LLAVE_COMPRA_SUCURSAL } from '@/lib/itemSucursal'
 import InputDinero from '@/components/InputDinero'
 
 // Redimensiona y comprime la foto en el navegador ANTES de subirla.
@@ -327,15 +328,7 @@ export default function CatalogoPage() {
                         {/* Acciones */}
                         <button
                           onClick={() => {
-                            sessionStorage.setItem('sucursal_preselecc', JSON.stringify({
-                              tipo: 'SUCURSAL',
-                              sucursalId: p.ID,
-                              nombre: p.NOMBRE,
-                              talla: p.TALLA,
-                              color: p.COLOR,
-                              precio: p.PRECIO,
-                              tienda: p.TIENDA,
-                            }))
+                            sessionStorage.setItem(LLAVE_COMPRA_SUCURSAL, JSON.stringify(p))
                             router.push('/dashboard/nuevo-pedido')
                           }}
                           className="w-full mt-2 py-1.5 rounded-lg text-xs font-bold text-white transition-colors"

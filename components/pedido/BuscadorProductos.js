@@ -3,6 +3,7 @@ import AvisoDetalleCliente from './AvisoDetalleCliente'
 import { useState, useEffect, useRef, useId } from 'react'
 import { subirFoto } from '@/lib/subirImagen'
 import ZonaSubida from '@/components/diseno/ZonaSubida'
+import SelectorColor from '@/components/pedido/SelectorColor'
 import SelectorTipoPrenda from '@/components/pedido/SelectorTipoPrenda'
 import { imagenAncho } from '@/lib/imagenes'
 import { faltantesShopify, faltantesPersonalizado, personalizadoTocado } from '@/lib/productoPendiente'
@@ -478,12 +479,12 @@ export function ProductoPersonalizado({ onAdd, onCancel, ocultarCancelar = false
             <p className="text-xs text-red-400 mt-1" role="alert">⚠️ {errorCatalogo}</p>
           )}
         </div>
-        <div>
+        <div className="col-span-2">
           <label className="label" htmlFor={idCampo('color')}>Color *</label>
-          <input id={idCampo('color')} className="input" placeholder="Celeste/blanco" value={data.color}
-            onChange={e => setData(p => ({...p, color: e.target.value}))} />
+          <SelectorColor id={idCampo('color')} valor={data.color}
+            onChange={color => setData(p => ({...p, color}))} />
         </div>
-        <div>
+        <div className="col-span-2">
           <label className="label" htmlFor={idCampo('talla')}>Talla *</label>
           <select id={idCampo('talla')} className="input" value={data.talla} onChange={e => setData(p => ({...p, talla: e.target.value}))}>
             <OpcionesTalla />

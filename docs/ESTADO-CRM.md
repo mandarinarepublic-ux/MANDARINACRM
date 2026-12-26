@@ -64,6 +64,8 @@ La predicción del ~16-nov apuntaba a `gastoPorAnuncio` (por tienda), que todav�
 - La dirección termina con la línea `URL de dirección: …` (`direccionDelMapa`); borrarla quita el punto. La etiqueta sale sin ella.
 - ⚠️ La app instalada desde `mandarina-pro-sales.vercel.app` muestra el mapa en negro (403 de Google): se reinstala desde `crm.apps.mandarinaec.com`.
 - **Paso 2 (productos)**: `components/pedido/PasoProductos.js`, cuatro botones, buscador y tarjetas. SUCURSAL y PERSONALIZADO son solo vistas; la tienda del pedido es la última elegida entre Mandarina e Indstore.
+- Editar pedido usa el mismo catálogo con la tienda fija; una prenda de sucursal pide confirmar y descuenta stock.
+- **Color del personalizado**: `SelectorColor` con los 54 de la página Personaliza (`lib/coloresPrenda.js`), y texto libre para combinaciones.
 - **RETIRO EN TIENDA** (botón morado): ciudad `QUITO`, dirección `Local Mandarina Republic` (`lib/direccionPedido.js`). No se copia a la ficha del cliente, para no pisar su dirección.
 - El link y el **QR** de la hoja salen de `latitud/longitud`, nunca del texto. Si un PATCH cambia la dirección sin mandar el punto, el servidor lo borra.
 - La llave está limitada a `crm.apps.mandarinaec.com`: **en local y en Preview el mapa no carga**. Tope de 150 usos al día por cuota en Google Cloud.

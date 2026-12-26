@@ -3,7 +3,8 @@ import AvisoDetalleCliente from '@/components/pedido/AvisoDetalleCliente'
 import { useState, useEffect, useRef, useId, useCallback } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import BuscadorProductos from '@/components/pedido/BuscadorProductos'
+import PasoProductos from '@/components/pedido/PasoProductos'
+import { itemDeSucursal } from '@/lib/itemSucursal'
 import ItemDetalle from '@/components/pedido/ItemDetalle'
 import { subirFoto } from '@/lib/subirImagen'
 import { TIPOS_ID, tipoIdMeta, validarIdentificacion, inferirTipo } from '@/lib/identificacion'
@@ -278,8 +279,21 @@ export default function EditarPedidoPage() {
       const res = await fetch(`/api/pedidos/${params.id}`, { method:'PATCH', headers:headersAdmin(user), body:JSON.stringify({nuevoItem:item,_usuarioId:user?.id}) })
       if (!res.ok) throw new Error((await res.json().catch(()=>({}))).error || 'No se pudo agregar el producto')
       setShowNuevoProducto(false); setSuccess('Producto agregado'); loadPedido()
+      return true
     } catch(e) { setError(e.message) }
     finally { setSaving(false) }
+  }
+
+  // Igual que en Nueva Venta: primero la prenda en el pedido, después el stock.
+  async function addDeSucursal(prod) {
+    if (saving || !(await addItem(itemDeSucursal(prod)))) return
+    try {
+      const res = await fetch('/api/sucursal', {
+        method:'PATCH', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ id:prod.ID, accion:'vender', usuario:user?.nombre || user?.id || 'desconocido' }),
+      })
+      if (!res.ok) throw new Error((await res.json().catch(()=>({}))).error || `Error ${res.status}`)
+    } catch(e) { setError(`La prenda sí se agregó, pero no se descontó del stock de sucursal (${e.message}). Corrígelo en Catálogo > Sucursal.`) }
   }
 
   async function addPago() {
@@ -449,7 +463,7 @@ export default function EditarPedidoPage() {
                 {showNuevoProducto?'✕ Cancelar':'+ Agregar producto'}
               </button>
             </div>
-            {showNuevoProducto && <div className="p-4 border-b border-gray-800"><BuscadorProductos tienda={pedido.TIENDA_ID} onAdd={addItem} onPendiente={reportarProductoNuevo} /></div>}
+            {showNuevoProducto && <div className="p-4 border-b border-gray-800"><PasoProductos user={user} tienda={pedido.TIENDA_ID} onAdd={addItem} onAddSucursal={addDeSucursal} confirmarSucursal onPendiente={reportarProductoNuevo} /></div>}
             <div className="divide-y divide-gray-800">
               {items.filter(i=>i.SUBESTADO!=='ELIMINADO').map(item=>(
                 <div key={item.ITEM_ID}>

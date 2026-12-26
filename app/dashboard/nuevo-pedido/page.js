@@ -16,6 +16,7 @@ import { DIAS_ENTREGA, DIAS_ENTREGA_MIN_ELEGIDA, fechaEntregaPedido, fechaMinima
 import { avisarPedidoCreado } from '@/lib/aviso-padre'
 import { emailPareceValido, limpiarEmail } from '@/lib/email-cliente'
 import { direccionSinCiudad, RETIRO_EN_TIENDA, esRetiroEnTienda } from '@/lib/direccionPedido'
+import { itemDeSucursal, leerCompraSucursal, LLAVE_COMPRA_SUCURSAL } from '@/lib/itemSucursal'
 import { nuevoUid } from '@/lib/itemPlegado'
 import { resolverPendientes } from '@/lib/productoPendiente'
 import { llaveBorrador, armarBorrador, borradorVigente, hayTrabajo, resumenBorrador, haceCuanto } from '@/lib/borradorPedido'
@@ -324,26 +325,7 @@ function NuevoPedidoContenido() {
 
   function agregarDesdeSucursal(prod) {
     setSucursalIdVendido(prod.ID)
-    // Los nombres de campo deben ser los MISMOS que usa BuscadorProductos
-    // (productoNombre / detalle / imagen / fotoPecho): son los que leen
-    // ItemProducto y el POST de /api/pedidos. Con `nombre` y `descripcion`
-    // las prendas de sucursal se guardaban sin nombre y llegaban en blanco
-    // a la orden de fábrica.
-    setItems(p => [...p, {
-      _uid: nuevoUid(),
-      tipo: 'SUCURSAL',
-      sucursalId: prod.ID,
-      productoNombre: prod.NOMBRE,
-      talla: prod.TALLA,
-      color: prod.COLOR,
-      imagen: prod.FOTO_URL,
-      imagenShopify: prod.FOTO_URL || null,
-      fotoPecho: prod.FOTO_URL || null,
-      cantidad: 1,
-      precioUnit: prod.PRECIO || '',
-      area: '',
-      detalle: `${prod.NOMBRE} - Talla ${prod.TALLA}${prod.COLOR ? ' - ' + prod.COLOR : ''}`,
-    }])
+    setItems(p => [...p, { _uid: nuevoUid(), ...itemDeSucursal(prod) }])
     mostrarAgregado()
   }
 
@@ -454,6 +436,23 @@ function NuevoPedidoContenido() {
     fotosEnEsperaRef.current = []
     espera.forEach(aplicarFoto)
   }, [listoParaGuardar, aplicarFoto])
+
+  // Botón Comprar de CATÁLOGO > Sucursal. Espera, como las fotos, a que se
+  // conteste «¿recuperar el pedido?»: recuperar reemplaza los productos.
+  useEffect(() => {
+    if (!listoParaGuardar || esEmbed || user?.rol === 'VENDEDOR_YAW') return
+    let prod = null
+    try {
+      prod = leerCompraSucursal(sessionStorage.getItem(LLAVE_COMPRA_SUCURSAL))
+      sessionStorage.removeItem(LLAVE_COMPRA_SUCURSAL)
+    } catch {}
+    if (!prod) return
+    const suya = String(prod.TIENDA).toUpperCase() === 'INDSTORE' ? 'INDSTORE' : 'MANDARINA'
+    if (!items.length && puedeVerTienda(user, suya)) setTienda(suya)
+    setSucursalIdVendido(prod.ID)
+    setItems(p => [...p, { _uid: nuevoUid(), ...itemDeSucursal(prod) }])
+    setAvisoFoto(`🏬 ${prod.NOMBRE} (${prod.TALLA}) ya está en el paso 2. Llena los datos del cliente.`)
+  }, [listoParaGuardar])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // 📌 Con el formulario YA abierto, el inbox manda la foto por postMessage
   // para sumarla sin borrar lo escrito. Solo en modo embed y solo de quien nos
@@ -1449,7 +1448,7 @@ function NuevoPedidoContenido() {
                   user={user} tienda={tienda} onTienda={setTienda}
                   onAdd={item => { setItems(p => [...p, normalizarItem(item)]); mostrarAgregado() }}
                   onAddSucursal={agregarDesdeSucursal}
-                  pendientes={pendientes} onPendiente={reportarPendiente} revelar={revelar}
+                  onPendiente={reportarPendiente} revelar={revelar}
                   fotoFrente={fotoFrente}
                   onFrenteUsada={() => setFotoFrente(null)}
                 />
