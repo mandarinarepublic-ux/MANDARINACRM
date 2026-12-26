@@ -1448,7 +1448,7 @@ function NuevoPedidoContenido() {
                   user={user} tienda={tienda} onTienda={setTienda}
                   onAdd={item => { setItems(p => [...p, normalizarItem(item)]); mostrarAgregado() }}
                   onAddSucursal={agregarDesdeSucursal}
-                  onPendiente={reportarPendiente} revelar={revelar}
+                  onPendiente={reportarPendiente} revelar={revelar} agregados={items.length}
                   fotoFrente={fotoFrente}
                   onFrenteUsada={() => setFotoFrente(null)}
                 />

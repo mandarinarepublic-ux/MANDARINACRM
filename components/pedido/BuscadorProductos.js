@@ -473,6 +473,7 @@ export function ProductoPersonalizado({ onAdd, onCancel, ocultarCancelar = false
     setData({ color: '', talla: '', cantidad: '', precio: '', area: '', detalle: '' })
     setFotos({})
     limpiarDiseno()
+    if (conDisenador) setTipo(null)   // vuelve a los tres botones
   }
 
   function limpiarDiseno() {

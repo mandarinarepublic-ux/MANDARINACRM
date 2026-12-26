@@ -64,6 +64,7 @@ En Nueva Venta y Editar pedido, Personalizado pide primero **Hoodie / Camiseta**
 - Imágenes ORIGINALES: suben sin recomprimir a Cloudinary y se guardan como líneas `📎 Imagen N (lado): enlace` al final del detalle (`lib/imagenesDetalle.js`), la misma forma de los pedidos web. Producción, Corte y el pedido muestran «abrir» y «bajar»; la hoja del cliente dice «ver en el sistema». En los formularios se separan del texto.
 - La **X** roja sobre el diseño lo quita (ocupa la esquina de arriba a la derecha; el tamaño se cambia con las otras tres).
 - ☠️ Corre en el dominio del CRM, con la sesión del vendedor: por eso NO carga diseños por enlace (`#d=` de IND se quitó), fabric está en el repo y `/disenador` tiene su propia CSP en `next.config.js`. Al traer una versión nueva de IND hay que repetir esos cambios.
+- Paso 2: el botón «Ocultar / Mostrar productos» pliega el catálogo o el formulario (sin borrar lo escrito); en Nueva Venta se pliega solo al agregar una prenda.
 - «Atrás» del celular cierra el diseñador, no la venta. Un diseño sin pasar al formulario frena «Siguiente».
 - El recorte de fondo con IA corre en el navegador (baja el modelo de jsdelivr y Hugging Face); si falla, recorta por color.
 

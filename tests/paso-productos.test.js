@@ -29,6 +29,14 @@ test('☠️ SUCURSAL y PERSONALIZADO son vistas: nunca la tienda del pedido', (
   assert.match(paso, /if \(v !== 'SUCURSAL' && v !== 'PERSONALIZADO'\) onTienda\?\.\(v\)/)
 })
 
+test('☠️ ocultar los productos no pierde un formulario a medias, y Siguiente lo vuelve a mostrar', () => {
+  const paso = leer('../components/pedido/PasoProductos.js')
+  assert.match(paso, /className=\{abierto \? 'space-y-3' : 'hidden'\}/)
+  assert.match(paso, /if \(!revelar\) return\n\s+setAbierto\(true\)/)
+})
+test('☠️ inicio: en el celular ninguna rejilla crece más que la pantalla', () => {
+  assert.ok(!/"grid md:grid-cols/.test(leer('../components/inicio/TableroAdmin.js')))
+})
 test('una prenda de sucursal lleva los campos que lee el pedido', () => {
   const p = { ID: 's1', NOMBRE: 'Gorra', TALLA: 'M', COLOR: 'Negro', PRECIO: 10, FOTO_URL: 'https://x/a.jpg' }
   const it = itemDeSucursal(p)

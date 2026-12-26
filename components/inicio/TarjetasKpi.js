@@ -56,8 +56,8 @@ export default function TarjetasKpi({ kpis, comparado, modoDia, promedioDia, eti
             <div className={`text-2xl font-bold font-display tabular-nums whitespace-nowrap ${f.color}`}>{f.valor}</div>
             <div className="text-xs text-gray-500 mt-1">{f.titulo}</div>
             {v ? (
-              <div className={`text-xs font-medium whitespace-nowrap ${v.pct === 0 ? 'text-gray-400' : bueno ? 'text-green-400' : 'text-red-400'}`}>
-                {v.pct === 0 ? '= ' : v.sube ? '▲ ' : '▼ '}{Math.abs(v.pct)} % <span className="text-gray-600 font-normal">{contra}</span>
+              <div className={`text-xs font-medium ${v.pct === 0 ? 'text-gray-400' : bueno ? 'text-green-400' : 'text-red-400'}`}>
+                {v.pct === 0 ? '= ' : v.sube ? '▲ ' : '▼ '}{Math.abs(v.pct)} % <span className="text-gray-600 font-normal inline-block">{contra}</span>
               </div>
             ) : (
               <div className="text-xs text-gray-600">

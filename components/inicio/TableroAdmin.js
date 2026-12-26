@@ -228,7 +228,9 @@ export default function TableroAdmin({ user, propio = false }) {
         <GraficoEvolutivo evolutivo={data.evolutivo} hoy={hoy} primerPedido={data.primerPedido}
           tiendas={TIENDAS} onMes={elegirMes} mesSeleccionado={mesSeleccionado} />
 
-        <div className="grid md:grid-cols-2 gap-4 mb-4">
+        {/* ☠️ grid-cols-1 en el celular: sin él la columna crece con su contenido, la
+            página queda más ancha que la pantalla y el menú ☰ se va por el costado. */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div className="card p-4">
             <h3 className="font-semibold text-white mb-3 text-sm">📊 Estado de pedidos <span className="text-gray-500 font-normal">({nombrePeriodo})</span></h3>
             <div className="space-y-2">
@@ -297,14 +299,14 @@ export default function TableroAdmin({ user, propio = false }) {
             </>)}
           </div>
         </div>
-        <div className="grid md:grid-cols-2 gap-4 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <RepartoBarra titulo={`🏪 Reparto por tienda (${nombrePeriodo})`} mapa={data.porTienda} colores={colorTiendas}
             etiquetas={nombreTiendas} onElegir={(v) => alternar('tienda', v)} seleccionada={filtro.tienda} />
           <RepartoBarra titulo={`🧭 Reparto por origen (${nombrePeriodo})`} mapa={data.porOrigen}
             etiquetas={ETIQUETAS_ORIGEN} onElegir={(v) => alternar('origen', v)} seleccionada={filtro.origen} />
         </div>
 
-        <div className="grid md:grid-cols-2 gap-4 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div className="card p-4">
             <h3 className="font-semibold text-white text-sm mb-3">👕 Prendas que más se venden <span className="text-gray-500 font-normal">({nombrePeriodo})</span></h3>
             {(data.topPrendas || []).length ? (
@@ -312,14 +314,14 @@ export default function TableroAdmin({ user, propio = false }) {
                 <thead><tr className="text-gray-500 text-left">
                   <th className="py-1 font-normal">Prenda</th>
                   <th className="py-1 font-normal text-right">Unidades</th>
-                  <th className="py-1 font-normal text-right">Monto</th>
+                  <th className="py-1 pl-3 font-normal text-right">Monto</th>
                 </tr></thead>
                 <tbody>
                   {data.topPrendas.map((p) => (
                     <tr key={p.producto} className="border-t border-gray-800 text-gray-300">
-                      <td className="py-1.5 pr-2 truncate max-w-[12rem]">{p.producto}</td>
+                      <td className="py-1.5 pr-2 truncate w-full max-w-0">{p.producto}</td>
                       <td className="py-1.5 text-right text-white">{Number(p.unidades || 0).toLocaleString('es-EC')}</td>
-                      <td className="py-1.5 text-right">{formatoUSD(p.monto, { decimales: 0 })}</td>
+                      <td className="py-1.5 pl-3 text-right">{formatoUSD(p.monto, { decimales: 0 })}</td>
                     </tr>
                   ))}
                 </tbody>

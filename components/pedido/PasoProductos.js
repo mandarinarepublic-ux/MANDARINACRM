@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useId } from 'react'
 import { ProductoDetail, ProductoPersonalizado, armarItemShopify } from '@/components/pedido/BuscadorProductos'
 import { filtrarProductos, precioDesde } from '@/lib/filtrarProductos'
 import { imagenAncho } from '@/lib/imagenes'
@@ -42,10 +42,15 @@ const vistaDe = (tienda) => (VISTAS.some(v => v.key === tienda) ? tienda : 'PERS
 // Sin `onTienda` (Editar pedido) la tienda es fija: los botones solo cambian lo
 // que se mira. Con `confirmarSucursal`, la prenda de sucursal pide confirmar: ahí
 // se guarda de una en un pedido que ya existe.
+// `agregados` (Nueva Venta) = cuántas prendas lleva el pedido: al agregar una, los
+// productos se ocultan solos y la prenda queda a la vista.
 export default function PasoProductos({
-  user, tienda, onTienda, onAdd, onAddSucursal, confirmarSucursal = false, onPendiente, revelar, fotoFrente, onFrenteUsada,
+  user, tienda, onTienda, onAdd, onAddSucursal, confirmarSucursal = false, onPendiente, revelar, fotoFrente, onFrenteUsada, agregados,
 }) {
   const [vista, setVista] = useState(fotoFrente ? 'PERSONALIZADO' : vistaDe(tienda))
+  // Ocultar no cierra nada: lo que está a medio llenar sigue ahí.
+  const [abierto, setAbierto] = useState(!agregados || !!fotoFrente)
+  const ocultarAlAgregar = () => { if (agregados !== undefined) setAbierto(false) }
   const [porConfirmar, setPorConfirmar] = useState(null)
   // Lo último que reportó cada formulario, para saber si ya escribieron algo.
   const pendientesRef = useRef({})
@@ -61,8 +66,9 @@ export default function PasoProductos({
   // { prod, tienda }: el producto de Shopify con el formulario abierto.
   const [elegido, setElegido] = useState(null)
   const formRef = useRef(null)
+  const idProductos = useId()
 
-  useEffect(() => { if (fotoFrente) setVista('PERSONALIZADO') }, [fotoFrente?.n])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (fotoFrente) { setVista('PERSONALIZADO'); setAbierto(true) } }, [fotoFrente?.n])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // Recuperar un borrador cambia la tienda desde afuera.
   useEffect(() => {
@@ -72,6 +78,7 @@ export default function PasoProductos({
   // "Siguiente" encontró un producto a medias: se muestra, aunque esté en otra vista.
   useEffect(() => {
     if (!revelar) return
+    setAbierto(true)
     if (revelar.clave === 'personalizado') setVista('PERSONALIZADO')
     else if (elegido) { setVista(elegido.tienda); onTienda?.(elegido.tienda) }
   }, [revelar?.n])  // eslint-disable-line react-hooks/exhaustive-deps
@@ -94,6 +101,7 @@ export default function PasoProductos({
     if (elegido && (pendientesRef.current.shopify?.faltan?.length ?? 0) >= 5) setElegido(null)
     if (v !== vista) setQuery('')
     setPorConfirmar(null)
+    setAbierto(true)
     setVista(v)
     if (v !== 'SUCURSAL' && v !== 'PERSONALIZADO') onTienda?.(v)
   }
@@ -123,6 +131,13 @@ export default function PasoProductos({
         ))}
       </div>
 
+      <button type="button" onClick={() => setAbierto(a => !a)} aria-expanded={abierto} aria-controls={idProductos}
+        className="w-full flex items-center justify-center gap-2 min-h-[44px] px-3 rounded-xl border border-gray-700 bg-gray-900 hover:border-gray-500 text-sm font-semibold text-gray-200 transition-colors">
+        <span aria-hidden="true">{abierto ? '▲' : '▼'}</span>
+        {abierto ? (agregados ? `Ocultar y ver lo agregado (${agregados})` : 'Ocultar productos') : 'Mostrar productos para agregar'}
+      </button>
+
+      <div id={idProductos} className={abierto ? 'space-y-3' : 'hidden'}>
       {!esPersonalizado && !formAbierto && (
         <input className="input" type="search" enterKeyHint="search" autoComplete="off" spellCheck={false}
           placeholder={esSucursal ? 'Buscar en sucursal: nombre, color o talla…' : 'Buscar producto…'}
@@ -142,7 +157,7 @@ export default function PasoProductos({
           <div className="text-xs text-gray-400">Se suma al pedido y se descuenta 1 del stock de la sucursal.</div>
           <div className="flex gap-2">
             <button type="button" onClick={() => setPorConfirmar(null)} className="btn-secondary flex-1 text-sm">No</button>
-            <button type="button" onClick={() => { const p = porConfirmar; setPorConfirmar(null); onAddSucursal(p) }}
+            <button type="button" onClick={() => { const p = porConfirmar; setPorConfirmar(null); onAddSucursal(p); ocultarAlAgregar() }}
               className="flex-1 min-h-[44px] rounded-xl text-sm font-semibold text-white bg-green-700 hover:bg-green-600">Sí, agregar</button>
           </div>
         </div>
@@ -168,7 +183,7 @@ export default function PasoProductos({
           <div className="max-h-[60vh] overflow-y-auto pr-1">
             <div className="grid gap-3" style={REJILLA}>
               {esSucursal ? lista.map(p => (
-                <Tarjeta key={p.ID} foto={p.FOTO_URL} titulo={p.NOMBRE} onClick={() => (confirmarSucursal ? setPorConfirmar(p) : onAddSucursal(p))}>
+                <Tarjeta key={p.ID} foto={p.FOTO_URL} titulo={p.NOMBRE} onClick={() => { if (confirmarSucursal) setPorConfirmar(p); else { onAddSucursal(p); ocultarAlAgregar() } }}>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-gray-400">{p.TALLA}{p.COLOR ? ` · ${p.COLOR}` : ''}</span>
                     <span className="font-bold text-green-400">{p.STOCK} uds</span>
@@ -190,15 +205,16 @@ export default function PasoProductos({
       {elegido && (
         <div ref={formRef} className={formAbierto ? '' : 'hidden'}>
           <ProductoDetail key={`${elegido.tienda}-${elegido.prod.id}`} producto={elegido.prod}
-            onAdd={(...args) => { onAdd(armarItemShopify(...args)); setElegido(null) }}
+            onAdd={(...args) => { onAdd(armarItemShopify(...args)); setElegido(null); ocultarAlAgregar() }}
             onCancel={() => setElegido(null)}
             onPendiente={reportar} />
         </div>
       )}
       <div className={esPersonalizado ? '' : 'hidden'}>
         <ProductoPersonalizado fotoFrente={fotoFrente} ocultarCancelar conDisenador
-          onAdd={data => { onAdd(data); if (fotoFrente) onFrenteUsada?.() }}
+          onAdd={data => { onAdd(data); if (fotoFrente) onFrenteUsada?.(); ocultarAlAgregar() }}
           onPendiente={reportar} />
+      </div>
       </div>
     </div>
   )
