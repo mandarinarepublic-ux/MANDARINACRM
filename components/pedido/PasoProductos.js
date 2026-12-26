@@ -1,0 +1,177 @@
+'use client'
+import { useState, useEffect, useRef } from 'react'
+import { ProductoDetail, ProductoPersonalizado, armarItemShopify } from '@/components/pedido/BuscadorProductos'
+import { filtrarProductos, precioDesde } from '@/lib/filtrarProductos'
+import { imagenAncho } from '@/lib/imagenes'
+import { puedeVerTienda } from '@/lib/tiendasUsuario'
+
+// Paso 2 de Nueva Venta: cuatro botones, el buscador y los productos en tarjetas.
+//
+// ☠️ Qué se MIRA y en qué tienda se REGISTRA el pedido son dos cosas. Sucursal y
+// Personalizado son solo vistas: `tienda` se queda en la última elegida. Si
+// SUCURSAL llegara a ser la tienda, el pedido saldría con una que no existe.
+const VISTAS = [
+  { key: 'MANDARINA', label: '🍊 Mandarina', color: '#FF6B00' },
+  { key: 'INDSTORE', label: '🏪 Indstore', color: '#E91E8C' },
+  { key: 'SUCURSAL', label: '🏬 Sucursal', color: '#10B981' },
+  { key: 'PERSONALIZADO', label: '✏️ Personalizado', color: '#7C3AED' },
+]
+const REJILLA = { gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }
+
+function Tarjeta({ foto, titulo, onClick, children }) {
+  return (
+    <button type="button" onClick={onClick}
+      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 230px' }}
+      className="card text-left overflow-hidden transition-colors hover:border-gray-500 focus-visible:border-mandarina-500">
+      <div className="aspect-square bg-gray-800">
+        {foto
+          ? <img src={imagenAncho(foto, 300)} alt="" loading="lazy" className="w-full h-full object-cover" />
+          : <div className="w-full h-full flex items-center justify-center text-3xl text-gray-600" aria-hidden="true">👕</div>}
+      </div>
+      <div className="p-2">
+        <div className="text-xs font-medium text-white leading-tight line-clamp-2 mb-1">{titulo}</div>
+        {children}
+      </div>
+    </button>
+  )
+}
+
+export default function PasoProductos({
+  user, tienda, onTienda, onAdd, onAddSucursal, pendientes, onPendiente, revelar, fotoFrente, onFrenteUsada,
+}) {
+  const [vista, setVista] = useState(fotoFrente ? 'PERSONALIZADO' : tienda)
+  const [query, setQuery] = useState('')
+  const [productos, setProductos] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
+  const [reintento, setReintento] = useState(0)
+  // { prod, tienda }: el producto de Shopify con el formulario abierto.
+  const [elegido, setElegido] = useState(null)
+  const formRef = useRef(null)
+
+  useEffect(() => { if (fotoFrente) setVista('PERSONALIZADO') }, [fotoFrente?.n])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Recuperar un borrador cambia la tienda desde afuera.
+  useEffect(() => {
+    setVista(v => (v === 'SUCURSAL' || v === 'PERSONALIZADO' ? v : tienda))
+  }, [tienda])
+
+  // "Siguiente" encontró un producto a medias: se muestra, aunque esté en otra vista.
+  useEffect(() => {
+    if (!revelar) return
+    if (revelar.clave === 'personalizado') setVista('PERSONALIZADO')
+    else if (elegido) { setVista(elegido.tienda); onTienda(elegido.tienda) }
+  }, [revelar?.n])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (vista === 'PERSONALIZADO') return
+    // Al cambiar de botón rápido, la respuesta que llega tarde no pisa a la nueva.
+    let vigente = true
+    setCargando(true); setError(''); setProductos([])
+    fetch(vista === 'SUCURSAL' ? '/api/sucursal' : `/api/shopify/products?tienda=${vista}`)
+      .then(async r => { if (!r.ok) throw new Error(`Error ${r.status}`); return r.json() })
+      .then(d => { if (vigente) setProductos(d.products || d.productos || []) })
+      .catch(() => { if (vigente) setError('No se pudieron cargar los productos.') })
+      .finally(() => { if (vigente) setCargando(false) })
+    return () => { vigente = false }
+  }, [vista, reintento])
+
+  function ver(v) {
+    // Un producto abierto solo para mirar se cierra; si ya escribieron, se conserva.
+    if (elegido && (pendientes?.shopify?.faltan?.length ?? 0) >= 5) setElegido(null)
+    if (v !== vista) setQuery('')
+    setVista(v)
+    if (v !== 'SUCURSAL' && v !== 'PERSONALIZADO') onTienda(v)
+  }
+
+  function abrir(prod) {
+    setElegido({ prod, tienda: vista })
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+  }
+
+  const esSucursal = vista === 'SUCURSAL'
+  const esPersonalizado = vista === 'PERSONALIZADO'
+  const formAbierto = !!elegido && elegido.tienda === vista
+  const lista = filtrarProductos(productos, query, esSucursal ? p => [p.NOMBRE, p.COLOR, p.TALLA] : p => [p.title])
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Qué productos ver">
+        {VISTAS.filter(v => v.key === 'SUCURSAL' || v.key === 'PERSONALIZADO' || puedeVerTienda(user, v.key)).map(v => (
+          <button key={v.key} type="button" onClick={() => ver(v.key)} aria-pressed={vista === v.key}
+            className={`px-2 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold whitespace-nowrap transition-colors border
+              ${vista === v.key ? 'text-white border-transparent'
+                : v.key === 'PERSONALIZADO' ? 'text-purple-300 border-purple-500/60 hover:bg-purple-500/10'
+                : 'text-gray-400 border-gray-700 hover:border-gray-500'}`}
+            style={vista === v.key ? { backgroundColor: v.color } : {}}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+
+      {!esPersonalizado && !formAbierto && (
+        <input className="input" type="search" enterKeyHint="search" autoComplete="off" spellCheck={false}
+          placeholder={esSucursal ? 'Buscar en sucursal: nombre, color o talla…' : 'Buscar producto…'}
+          aria-label="Buscar producto" value={query} onChange={e => setQuery(e.target.value)} />
+      )}
+
+      <div className="flex justify-between gap-3 text-xs text-gray-500">
+        <span>El pedido se registra en <strong className="text-gray-300">{tienda}</strong></span>
+        {!esPersonalizado && !formAbierto && !cargando && !error && <span role="status">{lista.length} producto(s)</span>}
+      </div>
+
+      {!esPersonalizado && !formAbierto && (
+        cargando ? (
+          <div className="flex justify-center py-10" role="status">
+            <div className="w-6 h-6 border-2 border-mandarina-500 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+            <span className="sr-only">Cargando productos…</span>
+          </div>
+        ) : error ? (
+          <div className="card p-6 text-center text-sm text-gray-400" role="alert">
+            {error}
+            <button type="button" onClick={() => setReintento(n => n + 1)} className="block mx-auto mt-2 text-orange-400 underline min-h-[40px]">Volver a intentar</button>
+          </div>
+        ) : lista.length === 0 ? (
+          <div className="card p-6 text-center text-sm text-gray-500">
+            {query ? `No hay productos con «${query}»` : esSucursal ? 'No hay productos en sucursal con stock disponible' : 'No hay productos en esta tienda'}
+          </div>
+        ) : (
+          // Con tope de alto: los productos ya agregados quedan justo debajo.
+          <div className="max-h-[60vh] overflow-y-auto pr-1">
+            <div className="grid gap-3" style={REJILLA}>
+              {esSucursal ? lista.map(p => (
+                <Tarjeta key={p.ID} foto={p.FOTO_URL} titulo={p.NOMBRE} onClick={() => onAddSucursal(p)}>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-gray-400">{p.TALLA}{p.COLOR ? ` · ${p.COLOR}` : ''}</span>
+                    <span className="font-bold text-green-400">{p.STOCK} uds</span>
+                  </div>
+                  {p.PRECIO > 0 && <div className="text-xs text-mandarina-400 font-medium mt-1">${parseFloat(p.PRECIO).toFixed(2)}</div>}
+                </Tarjeta>
+              )) : lista.map(p => (
+                <Tarjeta key={p.id} foto={p.image} titulo={p.title} onClick={() => abrir(p)}>
+                  <div className="text-xs text-mandarina-400 font-medium">{precioDesde(p.variants)}</div>
+                </Tarjeta>
+              ))}
+            </div>
+          </div>
+        )
+      )}
+
+      {/* Los formularios se esconden en vez de cerrarse: cambiar de botón no borra
+          lo escrito, y "Siguiente" avisa si quedó algo a medias. */}
+      {elegido && (
+        <div ref={formRef} className={formAbierto ? '' : 'hidden'}>
+          <ProductoDetail key={`${elegido.tienda}-${elegido.prod.id}`} producto={elegido.prod}
+            onAdd={(...args) => { onAdd(armarItemShopify(...args)); setElegido(null) }}
+            onCancel={() => setElegido(null)}
+            onPendiente={onPendiente} />
+        </div>
+      )}
+      <div className={esPersonalizado ? '' : 'hidden'}>
+        <ProductoPersonalizado fotoFrente={fotoFrente} ocultarCancelar
+          onAdd={data => { onAdd(data); if (fotoFrente) onFrenteUsada?.() }}
+          onPendiente={onPendiente} />
+      </div>
+    </div>
+  )
+}

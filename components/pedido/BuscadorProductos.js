@@ -35,7 +35,7 @@ function OpcionesArea() {
 
 // El ítem que se agrega al pedido. Una sola fuente: lo usan el botón
 // "+ Agregar al pedido" y el agregado automático al dar "Siguiente".
-function armarItemShopify(prod, variant, talla, area, detalle, cantidad, color, fotos, precioEdit) {
+export function armarItemShopify(prod, variant, talla, area, detalle, cantidad, color, fotos, precioEdit) {
   return {
     productoNombre: prod.title,
     shopifyVariantId: variant?.id || '',
@@ -257,7 +257,7 @@ function FotoUploader({ fotos, onChange }) {
   )
 }
 
-function ProductoDetail({ producto, onAdd, onCancel, onPendiente }) {
+export function ProductoDetail({ producto, onAdd, onCancel, onPendiente }) {
   const [variant, setVariant] = useState(producto.variants[0])
   const [talla, setTalla] = useState('')
   const [area, setArea] = useState('')
@@ -377,7 +377,7 @@ function ProductoDetail({ producto, onAdd, onCancel, onPendiente }) {
   )
 }
 
-function ProductoPersonalizado({ onAdd, onCancel, ocultarCancelar = false, onPendiente, fotoFrente = null }) {
+export function ProductoPersonalizado({ onAdd, onCancel, ocultarCancelar = false, onPendiente, fotoFrente = null }) {
   const [catalogoProductos, setCatalogoProductos] = useState([])
   const [nombre, setNombre] = useState('')
   // FIX: defaults correctos — cantidad 0, precio 0, área vacía

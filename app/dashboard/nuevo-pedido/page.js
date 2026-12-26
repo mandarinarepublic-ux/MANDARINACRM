@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback, useId, Suspense } from 'react
 import { useRouter, useSearchParams } from 'next/navigation'
 import MapaPicker from '@/components/maps/MapaPicker'
 import BuscadorProductos from '@/components/pedido/BuscadorProductos'
+import PasoProductos from '@/components/pedido/PasoProductos'
 import ItemProducto from '@/components/pedido/ItemProducto'
 import BuscadorCliente from '@/components/pedido/BuscadorCliente'
 import SeccionPago from '@/components/pedido/SeccionPago'
@@ -24,7 +25,6 @@ import { puntoValido, direccionDelMapa, direccionSinUrl, puntoDeDireccion, urlCa
 import { claveCelular, celularEscrito, motivoSinFicha, celularSirveParaBuscar, fichasPorCelular, rellenarConFicha, mismaFicha } from '@/lib/clientePorCelular'
 import { fotosDeUrl, leerFotoPedido, agregarFotoPago } from '@/lib/fotoDesdeInbox'
 
-const TIENDAS = ['MANDARINA', 'INDSTORE', 'SUCURSAL']
 
 const TIENDA_COLORS = {
   MANDARINA: '#FF6B00',
@@ -147,6 +147,7 @@ function NuevoPedidoContenido() {
   // Productos llenados en el buscador pero sin "+ Agregar al pedido" todavía.
   // Al dar Siguiente se agregan solos si están completos (lib/productoPendiente.js).
   const [pendientes, setPendientes] = useState({})
+  const [revelar, setRevelar] = useState(null)  // { clave, n }: el formulario a medias que hay que mostrar
   const reportarPendiente = useCallback((clave, valor) => {
     setPendientes(prev => {
       if (!valor) {
@@ -174,8 +175,6 @@ function NuevoPedidoContenido() {
   const [step, setStep] = useState(1)
 
   // Sucursal
-  const [sucursalProductos, setSucursalProductos] = useState([])
-  const [loadingSucursal, setLoadingSucursal] = useState(false)
   const [sucursalIdVendido, setSucursalIdVendido] = useState(null)
 
   // Borrador (ver "Borrador: que refrescar no borre el pedido", más abajo)
@@ -296,10 +295,6 @@ function NuevoPedidoContenido() {
     }
   }, [])
 
-  useEffect(() => {
-    if (tienda === 'SUCURSAL') loadSucursal()
-  }, [tienda])
-
   // Cada cambio de paso empieza arriba. Sin esto, al volver del paso 4 (que es
   // alto por el preview del documento) al de Productos se aterrizaba al FINAL de
   // la lista, con el buscador fuera de pantalla: parecía que ya no se podían
@@ -321,14 +316,10 @@ function NuevoPedidoContenido() {
     return () => cancelAnimationFrame(id)
   }, [step])
 
-  async function loadSucursal() {
-    setLoadingSucursal(true)
-    try {
-      const res = await fetch('/api/sucursal')
-      const data = await res.json()
-      setSucursalProductos(data.productos || [])
-    } catch (e) { console.error(e) }
-    finally { setLoadingSucursal(false) }
+  // Lleva la vista al producto recién agregado (queda debajo del catálogo).
+  const listaRef = useRef(null)
+  function mostrarAgregado() {
+    setTimeout(() => listaRef.current?.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
   }
 
   function agregarDesdeSucursal(prod) {
@@ -353,7 +344,7 @@ function NuevoPedidoContenido() {
       area: '',
       detalle: `${prod.NOMBRE} - Talla ${prod.TALLA}${prod.COLOR ? ' - ' + prod.COLOR : ''}`,
     }])
-    setTienda('MANDARINA') // volver a Shopify después de agregar
+    mostrarAgregado()
   }
 
   /**
@@ -483,7 +474,7 @@ function NuevoPedidoContenido() {
   function recuperarBorrador() {
     const d = borradorOfrecido?.datos
     if (!d) return
-    if (d.tienda) setTienda(d.tienda)
+    if (d.tienda && d.tienda !== 'SUCURSAL') setTienda(d.tienda)
     // Un borrador anterior no trae `cedulaFicha`: no se sabe de quién era la ficha,
     // así que se suelta y el servidor busca al cliente por su cédula.
     const fichaConocida = d.clienteId && d.cedulaFicha !== undefined
@@ -742,7 +733,10 @@ function NuevoPedidoContenido() {
         // Un producto llenado y no agregado se perdía al avanzar (el paso 2 se
         // desmonta). Completo → entra solo; a medias → no avanza y dice qué falta.
         const { agregar, error: errPendiente } = resolverPendientes(Object.values(pendientes))
-        if (errPendiente) { setError(errPendiente); scrollToError(); return }
+        if (errPendiente) {
+          setRevelar({ clave: Object.keys(pendientes).find(k => pendientes[k]?.tocado && pendientes[k].faltan?.length), n: Date.now() })
+          setError(errPendiente); scrollToError(); return
+        }
         const lista = agregar.length ? [...items, ...agregar.map(normalizarItem)] : items
         const err = validateStep2(lista)
         if (err) { setError(err); scrollToError(); return }
@@ -759,6 +753,7 @@ function NuevoPedidoContenido() {
       }
     }
     setError('')
+    setRevelar(null)
     setStep(s)
   }
 
@@ -1430,64 +1425,6 @@ function NuevoPedidoContenido() {
           {/* STEP 2 */}
           {step === 2 && (
             <div className="space-y-4">
-              {/* Selector de tienda — oculto para YAW.
-                  Solo se ofrecen las tiendas asignadas al vendedor en Usuarios.
-                  SUCURSAL no es una tienda: es la vía de venta desde stock de
-                  sucursal, así que se muestra siempre. */}
-              {!isYAW && (
-                <div className="flex gap-2" role="group" aria-label="Tienda">
-                  {[
-                    { key: 'MANDARINA', label: '🍊 Mandarina', color: '#FF6B00' },
-                    { key: 'INDSTORE',  label: '🏪 Indstore',  color: '#E91E8C' },
-                    { key: 'SUCURSAL',  label: '🏬 Sucursal',  color: '#10B981' },
-                  ].filter(t => t.key === 'SUCURSAL' || puedeVerTienda(user, t.key)).map(t => (
-                    <button key={t.key} type="button" onClick={() => setTienda(t.key)} aria-pressed={tienda === t.key}
-                      className={`flex-1 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold transition-colors border
-                        ${tienda === t.key ? 'text-white border-transparent' : 'bg-transparent text-gray-500 border-gray-700'}`}
-                      style={tienda === t.key ? { backgroundColor: t.color } : {}}>
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Vista Sucursal */}
-              {tienda === 'SUCURSAL' && !isYAW && (
-                <div>
-                  {loadingSucursal ? (
-                    <div className="flex justify-center py-8" role="status">
-                      <div className="w-6 h-6 border-2 border-green-500 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
-                      <span className="sr-only">Cargando productos de sucursal…</span>
-                    </div>
-                  ) : sucursalProductos.length === 0 ? (
-                    <div className="card p-6 text-center text-gray-500 border-dashed">
-                      <div className="text-3xl mb-2">🏬</div>
-                      <div className="text-sm">No hay productos en sucursal con stock disponible</div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-3">
-                      {sucursalProductos.map(p => (
-                        <button key={p.ID} type="button" onClick={() => agregarDesdeSucursal(p)}
-                          className="card text-left hover:border-green-500/50 overflow-hidden transition-colors">
-                          <div className="aspect-square bg-gray-800">
-                            {p.FOTO_URL
-                              ? <img src={p.FOTO_URL} alt="" loading="lazy" className="w-full h-full object-cover" />
-                              : <div className="w-full h-full flex items-center justify-center text-3xl text-gray-600">👕</div>}
-                          </div>
-                          <div className="p-2">
-                            <div className="text-xs font-medium text-white line-clamp-2 mb-1">{p.NOMBRE}</div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs text-gray-500">{p.TALLA}{p.COLOR ? ` · ${p.COLOR}` : ''}</span>
-                              <span className="text-xs font-bold text-green-400">{p.STOCK} uds</span>
-                            </div>
-                            {p.PRECIO > 0 && <div className="text-xs text-mandarina-400 font-medium mt-1">${parseFloat(p.PRECIO).toFixed(2)}</div>}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
               {/* Banner YAW — muestra tienda y cliente fijo */}
               {isYAW && (
                 <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-purple-500/30 bg-purple-500/5">
@@ -1498,29 +1435,41 @@ function NuevoPedidoContenido() {
                   </div>
                 </div>
               )}
-              {/* soloPersonalizado=true para YAW: no muestra búsqueda Shopify ni catálogo */}
-              <BuscadorProductos
-                tienda={tienda}
-                soloPersonalizado={isYAW}
-                onAdd={item => setItems(p => [...p, normalizarItem(item)])}
-                onPendiente={reportarPendiente}
-                fotoFrente={fotoFrente}
-                onFrenteUsada={() => setFotoFrente(null)}
-              />
+              {isYAW ? (
+                <BuscadorProductos
+                  tienda={tienda}
+                  soloPersonalizado
+                  onAdd={item => setItems(p => [...p, normalizarItem(item)])}
+                  onPendiente={reportarPendiente}
+                  fotoFrente={fotoFrente}
+                  onFrenteUsada={() => setFotoFrente(null)}
+                />
+              ) : (
+                <PasoProductos
+                  user={user} tienda={tienda} onTienda={setTienda}
+                  onAdd={item => { setItems(p => [...p, normalizarItem(item)]); mostrarAgregado() }}
+                  onAddSucursal={agregarDesdeSucursal}
+                  pendientes={pendientes} onPendiente={reportarPendiente} revelar={revelar}
+                  fotoFrente={fotoFrente}
+                  onFrenteUsada={() => setFotoFrente(null)}
+                />
+              )}
               {items.length === 0 && (
                 <div className="card p-6 text-center text-gray-500 border-dashed">
                   <div className="text-3xl mb-2">👕</div>
-                  <div className="text-sm">{isYAW ? 'Agrega un producto personalizado' : 'Busca un producto o agrega uno personalizado'}</div>
+                  <div className="text-sm">{isYAW ? 'Agrega un producto personalizado' : 'Todavía no agregas productos a este pedido'}</div>
                 </div>
               )}
               {items.length > 0 && (
                 <div className="space-y-3">
+                  <div ref={listaRef} className="space-y-3">
                   {items.map((item, idx) => (
                     <ItemProducto key={item._uid || idx} item={item} index={idx}
                       onChange={updated => setItems(p => p.map((it, i) => i === idx ? updated : it))}
                       onRemove={() => setItems(p => p.filter((_, i) => i !== idx))}
                       onDuplicate={() => duplicarItem(idx)} />
                   ))}
+                  </div>
                   <div className="card p-4 flex justify-between items-center">
                     <span className="text-gray-400 text-sm">{items.reduce((s,i) => s + parseInt(i.cantidad||1), 0)} prendas</span>
                     <span className="text-white font-bold text-lg">${montoTotal.toFixed(2)}</span>
