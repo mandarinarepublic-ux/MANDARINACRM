@@ -1,4 +1,5 @@
 'use client'
+import { useState } from 'react'
 import { atajos, etiquetaPeriodo } from '@/lib/tablero'
 
 // La barra de filtros del tablero de ADMIN del INICIO.
@@ -60,6 +61,8 @@ const pastilla = 'text-xs bg-gray-800 hover:bg-gray-700 text-white rounded-full 
  */
 export default function BarraFiltrosInicio({ filtro, periodo, opciones, hoy, onCambiar, sinVendedor = false }) {
   const a = atajos(hoy)
+  // Solo en el celular: ahí la barra fija tapaba un tercio de la pantalla.
+  const [abierto, setAbierto] = useState(false)
   // Con MI_TABLERO el vendedor lo fija el servidor: un selector que no hace
   // nada (o que ofrece nombres ajenos) sobra.
   const listas = sinVendedor ? LISTAS.filter((l) => l.clave !== 'vendedor') : LISTAS
@@ -91,7 +94,15 @@ export default function BarraFiltrosInicio({ filtro, periodo, opciones, hoy, onC
   const periodoDeEntrada = esAtajo('mes')
 
   return (
-    <div className="sticky top-0 z-20 bg-gray-950/95 backdrop-blur border-b border-gray-800 -mx-4 px-4 py-3 mb-4">
+    // En el celular se pega DEBAJO de la cabecera fija; con top-0 quedaba tapada por ella.
+    <div className="sticky top-[var(--alto-cabecera-movil)] md:top-0 z-20 bg-gray-950/95 backdrop-blur border-b border-gray-800 -mx-4 px-4 py-2 md:py-3 mb-4">
+      <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} aria-controls="filtros-inicio"
+        className="md:hidden w-full min-h-[44px] flex items-center justify-between gap-3 px-4 rounded-xl border border-gray-700 bg-gray-900 text-sm font-semibold text-white">
+        <span><span aria-hidden="true">⚙ </span>{abierto ? 'Cerrar filtros' : `Filtros${activos.length ? ` (${activos.length})` : ''}`}</span>
+        <span className="text-xs font-normal text-gray-400 truncate">{etiquetaPeriodo(periodo.desde, periodo.hasta)} <span aria-hidden="true">{abierto ? '▲' : '▼'}</span></span>
+      </button>
+
+      <div id="filtros-inicio" className={`${abierto ? 'mt-3' : 'hidden'} md:block md:mt-0`}>
       <div className="flex flex-wrap items-center gap-2">
         {ATAJOS.map((t) => (
           <button key={t.clave} type="button" aria-pressed={esAtajo(t.clave)}
@@ -134,7 +145,9 @@ export default function BarraFiltrosInicio({ filtro, periodo, opciones, hoy, onC
           </label>
         ))}
       </div>
+      </div>
 
+      {/* Fuera del panel a propósito: plegado, son la única señal de qué se está escondiendo. */}
       {(activos.length > 0 || !periodoDeEntrada) && (
         <div className="flex flex-wrap items-center gap-2 mt-2">
           {!periodoDeEntrada && (

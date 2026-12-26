@@ -17,3 +17,6 @@ html,body{margin:0;background:#eef2ef}
 #est .u8-arm,#est .u8-pg[data-c=diseno]>h3,#est .u8-pg[data-c=diseno]>.u8-tabs,#est .u8-pg[data-c=diseno]>.u8-grid,
 #est .u8-riel [data-c=foto]{display:none!important}
 #est .u8-riel{grid-template-columns:repeat(4,1fr)!important}
+/* El nombre del color elegido, debajo de la prenda. */
+#est .crm-color{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 8px;font:600 15px/1.25 Manrope,sans-serif;color:#10282d;text-align:center}
+#est .crm-color i{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid #8b9994}#est .crm-color b{font-weight:800}

@@ -112,6 +112,13 @@ test('sin_rastro se nombra, no se esconde', () => {
   assert.match(tablero, /ETIQUETAS_ORIGEN/)
 })
 
+test('☠️ celular: los filtros se pliegan, pero lo que está filtrado sigue a la vista', () => {
+  assert.match(barra, /aria-controls="filtros-inicio"/)
+  const panel = barra.slice(barra.indexOf('id="filtros-inicio"'), barra.indexOf('Fuera del panel a propósito'))
+  assert.ok(panel.includes('tablero-comparar') && !panel.includes('Quitar filtro'))
+  assert.match(barra, /top-\[var\(--alto-cabecera-movil\)\] md:top-0/)
+})
+
 test('tocar un segmento del reparto aplica ese filtro', () => {
   assert.match(reparto, /aria-pressed=\{sel\}/)
   assert.match(tablero, /<RepartoBarra[^>]*onElegir=\{\(v\) => alternar\('tienda', v\)\}/)

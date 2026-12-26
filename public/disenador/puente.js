@@ -128,6 +128,20 @@
   new MutationObserver(pintarLados).observe($('.est-views'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] })
   pintarLados()
 
+  // El color elegido, escrito debajo de la prenda (si las partes van en otro color, también lo dice).
+  var tono = document.createElement('p')
+  tono.className = 'crm-color'; tono.setAttribute('role', 'status')
+  tono.innerHTML = '<i aria-hidden="true"></i><span>Color: <b></b></span>'
+  $('.est-views').before(tono)
+  function pintarColor() {
+    var n = C.color(), b = tono.querySelector('b')
+    if (b.textContent !== n) b.textContent = n
+    tono.firstChild.style.background = C.S.color.hex
+  }
+  // Cambia por la paleta, por partes, por prenda o al deshacer: siempre tras un toque.
+  document.addEventListener('click', function () { setTimeout(pintarColor, 0); setTimeout(pintarColor, 400) }, true)
+  pintarColor()
+
   // Sin ventanas del navegador (en el celular estorban y en un marco pueden no abrir):
   // «Empezar de cero» pide un segundo toque y los avisos salen abajo.
   window.confirm = function () { return true }
