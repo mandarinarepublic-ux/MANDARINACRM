@@ -54,6 +54,25 @@
     }
   }
 
+  // La X sobre el diseño: ocupa la esquina de arriba a la derecha; el tamaño se
+  // cambia con las otras tres. Se puede deshacer con la flecha.
+  var equis = new fabric.Control({
+    x: 0.5, y: -0.5, cursorStyle: 'pointer', actionName: 'quitar',
+    sizeX: 28, sizeY: 28, touchSizeX: 44, touchSizeY: 44,
+    actionHandler: function () { return false },
+    mouseUpHandler: function () { $('.est-borrar').click(); return true },
+    render: function (c, x, y) {
+      c.save(); c.translate(x, y)
+      c.beginPath(); c.arc(0, 0, 13, 0, Math.PI * 2)
+      c.fillStyle = '#d92d20'; c.fill()
+      c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke()
+      c.beginPath(); c.moveTo(-4.5, -4.5); c.lineTo(4.5, 4.5); c.moveTo(4.5, -4.5); c.lineTo(-4.5, 4.5)
+      c.lineWidth = 2.5; c.lineCap = 'round'; c.stroke(); c.restore()
+    },
+  })
+  fabric.Object.prototype.controls.tr = equis
+  if (fabric.Textbox) fabric.Textbox.prototype.controls.tr = equis
+
   // ¿Hay algo armado que todavía no pasó al formulario? Lo pregunta el CRM al cerrar.
   function huella() {
     C.guardar()

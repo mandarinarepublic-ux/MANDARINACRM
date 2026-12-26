@@ -5836,7 +5836,7 @@
       var ll = fino ? "f" : "n";
       return (
         IA[ll] ||
-          ((IA[ll] = new Function("u", "return import(u)")(
+          ((IA[ll] = import(
             "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5",
           ).then(function (T) {
             T.env.allowLocalModels = !1;
@@ -6689,7 +6689,7 @@
               '" aria-label="Poner ' +
               esc(x.f.name) +
               '"><img src="' +
-              (x.liso ? x.cut : x.ia || x.url) +
+              esc(x.liso ? x.cut : x.ia || x.url) +
               '" alt=""></button>'
             );
           })
@@ -8167,6 +8167,7 @@
                 }))
               : r.k === "i"
                 ? (p = new Promise(function (res) {
+                    if (!/^(data:image\/(png|jpe?g|webp);base64,|blob:)/.test(r.src || "")) return res(null);
                     fabric.Image.fromURL(r.src, function (img) {
                       if (!img || !img.width) return res(null);
                       fetch(r.src)
@@ -8624,31 +8625,7 @@
             }));
         }
         window.__estAbrir = function () {
-          if (location.hash.indexOf("#d=") === 0)
-            try {
-              var e = dec(location.hash.slice(3));
-              aplicarEstado(e).then(function () {
-                var a = document.getElementById("armador");
-                (a && a.scrollIntoView(),
-                  aviso(
-                    "Este es el dise\xF1o que te compartieron. C\xE1mbialo como quieras.",
-                  ));
-              });
-              return;
-            } catch (x) {}
-          var mi = /^#idea=([a-z]+)/.exec(location.hash),
-            pi =
-              mi &&
-              PLANT.find(function (p) {
-                return p[0] === mi[1];
-              });
-          if (pi) {
-            ponerIdea(pi).then(function () {
-              var a = document.getElementById("armador");
-              a && a.scrollIntoView();
-            });
-            return;
-          }
+          // CRM: sin diseños por enlace (#d=, #idea=): nadie de afuera debe poder cargar algo aquí.
           var g0 = null;
           try {
             g0 = JSON.parse(sessionStorage.getItem(LLAVE) || "null");
@@ -9632,7 +9609,7 @@
         } catch (x) {
           visto = !0;
         }
-        if (!visto && !/^#(d|idea)=/.test(location.hash)) {
+        if (!visto) {
           var cc = document.createElement("div");
           ((cc.className = "ux-coach"),
             cc.setAttribute("role", "dialog"),
@@ -12465,7 +12442,7 @@
           muestras(),
           paleta(),
           partes(),
-          ir(/^#(d|idea)=/.test(location.hash) ? "color" : "prenda"),
+          ir("prenda"),
           setTimeout(function () {
             (tarjetas(), partes(), marcas());
           }, 900));

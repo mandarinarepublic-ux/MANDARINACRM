@@ -54,6 +54,17 @@ const nextConfig = {
           },
         ],
       },
+      // /disenador: solo corre su propio código y el recorte de fondo con IA (esa versión
+      // exacta). Nada de scripts sueltos en la página.
+      {
+        source: '/disenador/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "script-src 'self' blob: 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5 https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5/; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self' https://inbox.apps.mandarinaec.com https://ind-inbox.apps.mandarinaec.com",
+          },
+        ],
+      },
       // /pagar: el pago (tarjeta Payphone / transferencia) dentro de la tienda, en un
       // recuadro sobre el carrito (11-nov-2026). Orígenes de las DOS tiendas
       // (ORIGENES_TIENDA + ORIGENES_TIENDA_IND), escritos a mano: tests/csp.test.js los compara.

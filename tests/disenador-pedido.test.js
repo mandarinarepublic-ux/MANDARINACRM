@@ -19,6 +19,18 @@ test('las imágenes van y vuelven del detalle sin perder lo escrito', () => {
 test('lee también las líneas de los pedidos web', () => {
   assert.deepEqual(separarImagenes(`Tela: x\n📎 Imagen 1: ${U}`), { texto: 'Tela: x', imagenes: [{ lados: '', url: U }] })
 })
+test('☠️ un enlace ajeno no se vuelve foto ni botón Bajar', () => {
+  for (const u of ['https://malo.com/a.png', 'https://res.cloudinary.com/otra/image/upload/a.png']) {
+    const d = `📎 Imagen 1 (Pecho): ${u}`
+    assert.deepEqual(separarImagenes(d), { texto: d, imagenes: [] })
+  }
+})
+test('☠️ el diseñador no carga nada desde el enlace ni scripts de afuera', () => {
+  assert.ok(!/location\.hash|new Function|cdnjs/.test(leer('../public/disenador/disenador.js')))
+  assert.ok(!/<script[^>]+src="https?:/.test(leer('../public/disenador/index.html')))
+  const csp = leer('../next.config.js').match(/script-src[^"]*/)[0]
+  assert.ok(!/unsafe-inline|'unsafe-eval'/.test(csp))
+})
 test('bajar: solo cambia los enlaces de Cloudinary, y una sola vez', () => {
   assert.match(urlDescarga(U), /\/image\/upload\/fl_attachment\/v1\//)
   assert.equal(urlDescarga(urlDescarga(U)), urlDescarga(U))
