@@ -14,7 +14,7 @@ import { parseFechaCalendario } from '@/lib/parseFecha'
 import { DIAS_ENTREGA, DIAS_ENTREGA_MIN_ELEGIDA, fechaEntregaPedido, fechaMinimaElegida, resolverFechaEntrega } from '@/lib/plazoEntrega'
 import { avisarPedidoCreado } from '@/lib/aviso-padre'
 import { emailPareceValido, limpiarEmail } from '@/lib/email-cliente'
-import { direccionSinCiudad } from '@/lib/direccionPedido'
+import { direccionSinCiudad, RETIRO_EN_TIENDA, esRetiroEnTienda } from '@/lib/direccionPedido'
 import { nuevoUid } from '@/lib/itemPlegado'
 import { resolverPendientes } from '@/lib/productoPendiente'
 import { llaveBorrador, armarBorrador, borradorVigente, hayTrabajo, resumenBorrador, haceCuanto } from '@/lib/borradorPedido'
@@ -123,6 +123,7 @@ function NuevoPedidoContenido() {
   const cedulaFichaRef = useRef('')      // la cédula de la ficha cargada (clienteId)
   const celularBuscadoRef = useRef('')   // el último consultado: no se pregunta dos veces por el mismo
   const [avisoCelular, setAvisoCelular] = useState('') // qué pasó con la búsqueda por celular
+  const antesDeRetiroRef = useRef(null)  // la dirección que había antes de marcar RETIRO EN TIENDA
   const refDireccion = useRef(null)
   // Paso 1 sin regaños antes de empezar: los avisos de "falta" (bordes
   // amarillos, "necesitas el correo") salían con el formulario VACÍO, antes de
@@ -606,17 +607,47 @@ function NuevoPedidoContenido() {
     }
   }
 
+  const retiro = esRetiroEnTienda(cliente.direccion)
+
+  function ponerRetiro() {
+    antesDeRetiroRef.current = { ciudad: cliente.ciudad, direccion: cliente.direccion }
+    setCliente(p => ({ ...p, ...RETIRO_EN_TIENDA }))
+    setLatitud(null)
+    setLongitud(null)
+    setUsarMapa(false)
+  }
+
+  // Vuelve la dirección que había (y su punto, si traía link).
+  function quitarRetiro() {
+    const antes = antesDeRetiroRef.current || { ciudad: '', direccion: PLANTILLA_DIRECCION }
+    antesDeRetiroRef.current = null
+    setCliente(p => ({ ...p, ...antes }))
+    puntoDeLaFicha(antes.direccion)
+  }
+
+  // Pone al cliente elegido. Si ya marcaron retiro, se respeta: la dirección de
+  // su ficha queda lista por si lo desmarcan.
+  function ponerCliente(nuevo) {
+    if (retiro) {
+      antesDeRetiroRef.current = { ciudad: nuevo.ciudad, direccion: nuevo.direccion }
+      setCliente({ ...nuevo, ...RETIRO_EN_TIENDA })
+      return
+    }
+    setCliente(nuevo)
+    puntoDeLaFicha(nuevo.direccion)
+  }
+
   // Carga una ficha en el formulario.
   function usarFicha(f) {
     // Si ya había OTRA ficha cargada, sus datos no se mezclan con los de esta.
-    const base = clienteId ? { direccion: PLANTILLA_DIRECCION } : cliente
+    const base = clienteId ? { direccion: PLANTILLA_DIRECCION }
+      : retiro ? { ...cliente, ...(antesDeRetiroRef.current || { ciudad: '', direccion: PLANTILLA_DIRECCION }) }
+      : cliente
     const ced = String(f.CEDULA || base.cedula || '').trim()
     setClienteId(f.CLIENTE_ID)
     cedulaFichaRef.current = String(f.CEDULA || '')
     celularBuscadoRef.current = claveCelular(base.celular || f.CELULAR)
-    const nuevo = rellenarConFicha(base, f, direccionSinCiudad(f.DIRECCION))
-    setCliente(nuevo)
-    puntoDeLaFicha(nuevo.direccion)
+    ponerCliente(rellenarConFicha(base, f, direccionSinCiudad(f.DIRECCION)))
     if (ced) {
       const t = inferirTipo(ced)
       setTipoId(t); setEmitirFactura(tipoIdMeta(t).factura)
@@ -834,8 +865,8 @@ function NuevoPedidoContenido() {
           CEDULA: String(cliente.cedula),
           CELULAR: String(cliente.celular),
           EMAIL: cliente.email || '',
-          CIUDAD: cliente.ciudad || '',
-          DIRECCION: direccionFinal,
+          // Retiro en tienda: no se pisa la dirección de su casa con la del local.
+          ...(retiro ? {} : { CIUDAD: cliente.ciudad || '', DIRECCION: direccionFinal }),
         }),
       })
       } catch (e) {
@@ -1177,8 +1208,7 @@ function NuevoPedidoContenido() {
                 const ced = String(c.CEDULA||c.cedula||'').trim()
                 cedulaFichaRef.current = ced
                 celularBuscadoRef.current = claveCelular(c.CELULAR||c.celular)
-                puntoDeLaFicha(c.DIRECCION||c.direccion)
-                setCliente({ nombre: c.NOMBRE||c.nombre||'', cedula: ced, celular: String(c.CELULAR||c.celular||''), email: c.EMAIL||c.email||'', ciudad: c.CIUDAD||c.ciudad||'', direccion: direccionSinCiudad(c.DIRECCION||c.direccion) || PLANTILLA_DIRECCION })
+                ponerCliente({ nombre: c.NOMBRE||c.nombre||'', cedula: ced, celular: String(c.CELULAR||c.celular||''), email: c.EMAIL||c.email||'', ciudad: c.CIUDAD||c.ciudad||'', direccion: direccionSinCiudad(c.DIRECCION||c.direccion) || PLANTILLA_DIRECCION })
                 const t = inferirTipo(ced); setTipoId(t); setEmitirFactura(tipoIdMeta(t).factura)
                 setClienteKey(k => k + 1)
                 setUsarMapa(false)
@@ -1190,7 +1220,7 @@ function NuevoPedidoContenido() {
                     <span className="text-green-400 text-sm">✅</span>
                     <span className="text-green-400 text-xs font-medium">Cliente existente cargado</span>
                   </div>
-                  <button type="button" onClick={() => { setClienteId(null); cedulaFichaRef.current = ''; celularBuscadoRef.current = ''; setAvisoCelular(''); quitarPunto(); setClienteKey(k => k + 1); setCliente({ nombre: '', cedula: '', celular: '', email: '', ciudad: '', direccion: PLANTILLA_DIRECCION }); setTipoId('CEDULA'); setEmitirFactura(true) }}
+                  <button type="button" onClick={() => { setClienteId(null); antesDeRetiroRef.current = null; cedulaFichaRef.current = ''; celularBuscadoRef.current = ''; setAvisoCelular(''); quitarPunto(); setClienteKey(k => k + 1); setCliente({ nombre: '', cedula: '', celular: '', email: '', ciudad: '', direccion: PLANTILLA_DIRECCION }); setTipoId('CEDULA'); setEmitirFactura(true) }}
                     className="text-xs text-gray-500 hover:text-red-400 px-2 -my-2 -mr-2 min-h-[40px] transition-colors">
                     <span aria-hidden="true">✕ </span>Limpiar
                   </button>
@@ -1330,9 +1360,13 @@ function NuevoPedidoContenido() {
                 </label>
               )}
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <div className="label mb-0" id={idCampo('direccion-titulo')}>Dirección de entrega *</div>
-                  <button type="button" onClick={() => setUsarMapa(!usarMapa)} aria-pressed={usarMapa}
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <div className="label mb-0 mr-auto" id={idCampo('direccion-titulo')}>Dirección de entrega *</div>
+                  <button type="button" onClick={retiro ? quitarRetiro : ponerRetiro} aria-pressed={retiro}
+                    className={`text-xs px-3 min-h-[36px] rounded-full border transition-colors ${retiro ? 'bg-purple-600 border-purple-600 text-white font-semibold' : 'border-purple-500/60 text-purple-300 hover:bg-purple-500/10'}`}>
+                    <span aria-hidden="true">{retiro ? '✓ ' : '🏪 '}</span>RETIRO EN TIENDA
+                  </button>
+                  <button type="button" onClick={() => { if (retiro) quitarRetiro(); setUsarMapa(!usarMapa) }} aria-pressed={usarMapa}
                     className={`text-xs px-3 min-h-[36px] rounded-full border transition-colors ${usarMapa ? 'text-white border-transparent' : 'border-gray-700 text-gray-500'}`}
                     style={usarMapa ? { backgroundColor: tiendaColor } : {}}>
                     <span aria-hidden="true">📍 </span>{usarMapa ? 'Ocultar mapa' : 'Usar mapa'}

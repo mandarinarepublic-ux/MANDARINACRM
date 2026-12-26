@@ -1,3 +1,4 @@
+import { esRetiroEnTienda } from '@/lib/direccionPedido'
 import { fechaAhora } from '@/lib/sheets'
 import { generateItemId, subestadoInicial, logCambio } from '@/lib/pedidos'
 import { estadoInicialPedido } from '@/lib/estadoInicialPedido'
@@ -153,8 +154,10 @@ export async function POST(req) {
       nombre:    cliente.nombre,
       celular:   cliente.celular,
       email:     cliente.email,
-      ciudad:    cliente.ciudad,
-      direccion: direccionTexto || cliente.direccion,
+      // Retiro en tienda: la dirección del local es del PEDIDO, no del cliente.
+      // Vacías, el upsert conserva la de su casa.
+      ciudad:    esRetiroEnTienda(direccionTexto) ? '' : cliente.ciudad,
+      direccion: esRetiroEnTienda(direccionTexto) ? '' : (direccionTexto || cliente.direccion),
     }
     // ☠️ 12-nov: la TIENDA WEB es pública y cualquiera puede escribir la cédula de
     // otro. Desde ahí una ficha existente solo se LLENA (nunca se pisa ni se
