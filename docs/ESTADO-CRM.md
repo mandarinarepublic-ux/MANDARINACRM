@@ -827,6 +827,8 @@ Ficha del diseño → «Exponer a web» (DISEÑO o ADMIN proponen) → `/dashboa
 
 ## IMPRIME ETIQUETAS (25-dic-2026)
 
+Detalle y pendientes: `docs/HANDOFF-2026-12-25-imprime-etiquetas.md`.
+
 `/dashboard/etiquetas` (ADMIN y DESPACHO): se marcan pedidos y salen sus etiquetas adhesivas por la Zebra ZD230.
 - Solo MANDARINA e INDSTORE, creados desde el 25-dic-2026 (`ETIQUETAS_DESDE` en `lib/etiqueta.js`), sin cancelados.
 - Diseño y medidas en `lib/etiqueta.js`: el mismo HTML sirve para la vista previa y para imprimir. Lo que no entra se achica (`ajustarEtiquetas`).
