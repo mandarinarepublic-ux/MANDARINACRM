@@ -60,3 +60,9 @@ test('☠️ celular: la prenda no cambia de tamaño con el dedo encima, y arras
   assert.match(p, /Math\.hypot\(x - t\.ex, y - t\.ey\) < 25/)
   assert.match(leer('../public/disenador/puente.css'), /\.u8-riel\{position:sticky/)
 })
+test('Colores: la paleta va antes que las partes, y se apoya en lo que dibuja disenador.js', () => {
+  const p = leer('../public/disenador/puente.js'), d = leer('../public/disenador/disenador.js')
+  assert.match(p, /pal\.after\(preg, partes\)/)
+  // Si la copia de la tienda cambia estos nombres, las partes dejarían de reacomodarse.
+  for (const x of ['u8-gr', 'u8-partes', 'u8-pal', 'fila("Prenda"', 'fila("Capucha"', 'fila("Mangas"']) assert.ok(d.includes(x), x)
+})

@@ -156,6 +156,64 @@
   document.addEventListener('click', function () { setTimeout(pintarColor, 0); setTimeout(pintarColor, 400) }, true)
   pintarColor()
 
+  // Colores (pedido de Rodrigo): primero los colores y debajo las partes en UNA fila; las de
+  // cada lado (izquierda, derecha, forro) salen solo al tocar Capucha, Mangas o Puños.
+  // disenador.js vuelve a dibujar .u8-partes en cada toque: aquí se reacomodan SUS botones.
+  var pgc = $('.u8-pg[data-c=color]'), partes = pgc.querySelector('.u8-partes'), pal = pgc.querySelector('.u8-pal')
+  var preg = document.createElement('p')
+  preg.className = 'crm-preg'; preg.textContent = '¿Una parte de otro color?'
+  pal.after(preg, partes)
+  function aLaVista(caja, el) {
+    if (!el || !caja.clientWidth) return
+    var c = caja.getBoundingClientRect(), r = el.getBoundingClientRect()
+    if (r.left < c.left + 14 || r.right > c.right - 14) caja.scrollLeft += r.left - c.left - (c.width - r.width) / 2
+  }
+  var corrida = 0, elegida = ''
+  function ordenar() {
+    var grupos = [].slice.call(partes.querySelectorAll('.u8-gr'))
+    if (!grupos.length) return
+    var fila = document.createElement('div'), sub = null
+    fila.className = 'crm-fila'
+    fila.addEventListener('scroll', function () { corrida = fila.scrollLeft })
+    grupos.forEach(function (g) {
+      var n = g.querySelector('span').textContent, bs = [].slice.call(g.querySelectorAll('button'))
+      if (n === 'Prenda') return bs.forEach(function (x) { fila.appendChild(x) })
+      var si = bs.some(function (x) { return x.classList.contains('on') }), r = document.createElement('button')
+      r.type = 'button'; r.className = 'crm-grupo' + (si ? ' on' : ''); r.dataset.g = n
+      r.setAttribute('aria-expanded', si)
+      r.append(bs[0].querySelector('i').cloneNode(), n)
+      r.onclick = function () { bs[0].click() }
+      fila.appendChild(r)
+      if (si && bs.length > 1) {
+        sub = document.createElement('div')
+        sub.className = 'crm-sub'; sub.setAttribute('role', 'group'); sub.setAttribute('aria-label', n)
+        bs.forEach(function (x) { sub.appendChild(x) })
+      }
+    })
+    // Lo que más se pinta va primero.
+    ;['[data-z=bolsillo]', '[data-z=cuello]', '[data-z=pretina]', '[data-z=cintura]'].forEach(function (q) {
+      var x = fila.querySelector(q); if (x) fila.appendChild(x)
+    })
+    partes.replaceChildren(fila); if (sub) partes.appendChild(sub)
+    fila.scrollLeft = corrida
+    var on = partes.querySelector('.crm-sub .on') || fila.querySelector('.on')
+    if (on && on.dataset.z !== elegida) { elegida = on.dataset.z; verElegidos() }
+  }
+  function verElegidos() {
+    var f = partes.querySelector('.crm-fila')
+    if (f) aLaVista(f, f.querySelector('.on'))
+    setTimeout(function () { aLaVista(pal, pal.querySelector('.on')) }, 0)
+    // Izquierda/Derecha no se quedan detrás de la barra de abajo.
+    var s = partes.querySelector('.crm-sub'), b = $('.u8-bar')
+    if (s && b && s.offsetHeight && innerWidth <= 860) {
+      var falta = s.getBoundingClientRect().bottom + 6 - b.getBoundingClientRect().top
+      if (falta > 0) scrollBy(0, falta)
+    }
+  }
+  new MutationObserver(ordenar).observe(partes, { childList: true })
+  ordenar()
+  $('.u8-riel [data-c=color]').addEventListener('click', function () { setTimeout(verElegidos, 60) })
+
   // En el celular la prenda cambia de tamaño al elegir un diseño (puente.css): el lienzo
   // se reajusta y el menú se pega justo debajo, mida lo que mida.
   var alto = $('.col-stage')

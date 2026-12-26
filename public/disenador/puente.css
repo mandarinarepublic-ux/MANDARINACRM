@@ -20,6 +20,12 @@ html,body{margin:0;background:#eef2ef}
 /* El nombre del color elegido, debajo de la prenda. */
 #est .crm-color{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 8px;font:600 15px/1.25 Manrope,sans-serif;color:#10282d;text-align:center}
 #est .crm-color i{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid #8b9994}#est .crm-color b{font-weight:800}
+/* Colores: los colores primero y las partes debajo, en una fila (lo arma puente.js). */
+#est .u8-pg[data-c=color]>h3,#est .u8-pg[data-c=color]>.u8-ayuda{display:none!important}
+#est.ux8 .u8-pg[data-c=color] .u8-cn{margin:2px 0 6px!important}
+#est .crm-preg{margin:16px 0 8px;font:800 14.5px Manrope,sans-serif;color:#10282d}
+#est .crm-fila,#est .crm-sub{display:flex;flex-wrap:wrap;gap:8px}
+#est .crm-sub{padding:8px;border-radius:14px;background:#eef2ef}#est .crm-sub s{text-decoration:none}
 /* Celular (pedido de Rodrigo): prenda 30% más chica (era 38vh) y el menú Prenda/Colores/Diseños/Texto siempre a la vista.
    Con un diseño elegido (.crm-grande) la prenda crece para ubicarlo; con OK vuelve a su tamaño. --crm-alto lo mide puente.js. */
 @media(max-width:860px){
@@ -36,8 +42,22 @@ html,body{margin:0;background:#eef2ef}
 #est.ux8 .u8{padding-top:0}
 /* Lo que el diseñador trae a la vista (p. ej. «escribe tu texto») queda debajo del menú fijo, no detrás. */
 #est .u8-pg input,#est .u8-pg textarea{scroll-margin-top:calc(var(--crm-alto,0px) + 80px)}
+#est.ux8 .u8-pal{display:flex;gap:14px;overflow-x:auto;margin:0 -14px;padding:0 14px 6px;scrollbar-width:none}
+#est.ux8 .u8-pal>div{flex:none}#est.ux8 .u8-pal span{margin-bottom:5px}
+#est.ux8 .u8-pal p{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,40px);gap:7px}
+#est.ux8 .u8-pal button{width:40px;height:40px}
+#est.ux8 .u8-pal::-webkit-scrollbar,#est .crm-fila::-webkit-scrollbar{display:none}
+#est .crm-preg{margin:6px 0}
+#est .crm-fila{flex-wrap:nowrap;gap:6px;overflow-x:auto;margin:0 -14px;padding:0 14px;scrollbar-width:none}
+#est .crm-sub{padding:5px;gap:5px}#est .crm-sub s{display:none}
+#est.ux8 .crm-fila button,#est.ux8 .crm-sub button{gap:6px;padding:3px 11px 3px 6px;font-size:13px;min-height:40px}
+/* Con varias partes pintadas el nombre no empuja los colores: cada parte ya muestra el suyo en su bolita. */
+#est .crm-color span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #est.ux8 .u8-riel button{gap:0;padding:2px 0 0}#est.ux8 .u8-riel i{height:32px}#est.ux8 .u8-riel button.on i{transform:none}
 #est.ux8.crm-grande .stage .u7-hist{left:-8px;margin-left:0}#est.ux8.crm-grande .stage .ux-realbtn{right:-8px;margin-right:0}
 #est.ux8 .u8-res small{display:none}#est.ux8 .u8-res b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #est.ux8 .u8-bar .u8-ver{min-height:46px}
 }
+/* Teléfonos bajos: menos filas de colores, para que las partes se vean sin bajar. */
+@media(max-width:860px) and (max-height:750px){#est.ux8 .u8-pal p{grid-template-rows:repeat(2,40px)}}
+@media(max-width:860px) and (max-height:690px){#est.ux8 .u8-pal span{display:none}#est.ux8 .u8-pal{padding-top:4px}}
