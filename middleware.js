@@ -68,6 +68,10 @@ const RUTAS_PUBLICAS = [
   //   de largo constante; sin token configurado responde 401 a todos) y solo crea
   //   pedidos de $0 de UNA prenda (lib/canjeFidelidad.js).
   '/api/fidelidad/canje',
+  // '/api/banco-consulta' — «¿entró este pago?» (25-dic-2026). La llama el loop del
+  //   inbox, sin sesión. Se defiende SOLA: su propia clave (la base guarda solo el
+  //   sha256) o la sesión de Rodrigo; cualquier otro recibe 401/403. Solo lee.
+  '/api/banco-consulta',
 ]
 
 function esPublica(pathname) {
