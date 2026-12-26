@@ -619,7 +619,10 @@ function NuevoPedidoContenido() {
 
   // Vuelve la dirección que había (y su punto, si traía link).
   function quitarRetiro() {
-    const antes = antesDeRetiroRef.current || { ciudad: '', direccion: PLANTILLA_DIRECCION }
+    const previa = antesDeRetiroRef.current
+    // Hay fichas cuya dirección guardada YA es la del local: volver a esa dejaría
+    // el botón marcado. Ahí se deja en blanco para escribir la entrega.
+    const antes = previa && !esRetiroEnTienda(previa.direccion) ? previa : { ciudad: '', direccion: PLANTILLA_DIRECCION }
     antesDeRetiroRef.current = null
     setCliente(p => ({ ...p, ...antes }))
     puntoDeLaFicha(antes.direccion)
