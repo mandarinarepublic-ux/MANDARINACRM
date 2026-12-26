@@ -210,7 +210,7 @@ export default function BancoPedidos() {
                 <span className="order-2 text-right font-semibold tabular-nums text-white md:order-none">{formatoUSD(a.valor)}</span>
                 <span className="order-4 text-right text-sm text-gray-300 md:order-none md:text-left">{bancoCorto(a.banco)}</span>
                 <span className="order-3 min-w-0 text-sm md:order-none">
-                  {p ? <><b className="block truncate text-white">{p.pedido}{a.pagos.length > 1 ? ` y ${a.pagos.length - 1} más` : ''}</b><span className="block truncate text-gray-400">{p.cliente}, {p.celular}</span></>
+                  {p ? <><b className="block truncate text-white">{p.pedido}{a.pagos.length > 1 ? ` y ${a.pagos.length - 1} más` : ''}</b><span className="block truncate text-gray-400">{p.cliente || 'Sin nombre'}</span><span className="block text-gray-400">{p.celular || 'Sin celular'}</span></>
                     : <span className="text-gray-400">{probableTienda(a) ? 'Probable: tienda, Jackeline' : 'Todavía sin pedido'}</span>}
                 </span>
                 <span className="order-6 text-right md:order-none"><Chip cls={e.cls}>{e.txt}</Chip></span>
