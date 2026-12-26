@@ -150,19 +150,22 @@ export async function POST(req) {
 
     // Cliente: upsert por cédula (dual-write). Si existe, actualiza conservando
     // lo previo cuando el nuevo venga vacío; si no, lo crea. Devuelve su CLIENTE_ID.
+    const esTiendaWeb = !!idTiendaWeb && String(vendedorId) === idTiendaWeb
+    // Solo desde el CRM: en la tienda web el texto lo escribe cualquiera, y con esto
+    // se saltaría el aviso de datos que no coinciden (decidirClienteWeb).
+    const retiro = !esTiendaWeb && esRetiroEnTienda(direccionTexto)
     const datosCliente = {
       nombre:    cliente.nombre,
       celular:   cliente.celular,
       email:     cliente.email,
       // Retiro en tienda: la dirección del local es del PEDIDO, no del cliente.
       // Vacías, el upsert conserva la de su casa.
-      ciudad:    esRetiroEnTienda(direccionTexto) ? '' : cliente.ciudad,
-      direccion: esRetiroEnTienda(direccionTexto) ? '' : (direccionTexto || cliente.direccion),
+      ciudad:    retiro ? '' : cliente.ciudad,
+      direccion: retiro ? '' : (direccionTexto || cliente.direccion),
     }
     // ☠️ 12-nov: la TIENDA WEB es pública y cualquiera puede escribir la cédula de
     // otro. Desde ahí una ficha existente solo se LLENA (nunca se pisa ni se
     // escribe el celular); si algo no coincide, el pedido avisa (lib/clienteTiendaWeb.js).
-    const esTiendaWeb = !!idTiendaWeb && String(vendedorId) === idTiendaWeb
     let notaCliente = ''
     let clienteId
     if (esTiendaWeb) {
