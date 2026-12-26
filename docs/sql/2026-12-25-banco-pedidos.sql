@@ -121,7 +121,7 @@ end $$;
 -- ¿Ese comprobante ya está escrito en algún pago del CRM? (DeUna no manda avisos.)
 create or replace function public.mm_comprobante_registrado(p_comprobante text)
 returns jsonb language sql stable security definer set search_path = mandarinamoney, pg_temp as $$
-  select coalesce(jsonb_agg(jsonb_build_object('pedido',g.pedido_id,'monto',g.monto,'registrado',g.fecha,'cliente',trim(c.nombre),'celular',c.celular) order by g.fecha),'[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('pedido',g.pedido_id,'tienda',p.tienda_id,'monto',g.monto,'registrado',g.fecha,'cliente',trim(c.nombre),'celular',c.celular) order by g.fecha),'[]'::jsonb)
   from crm.pagos g join crm.pedidos p on p.pedido_id=g.pedido_id left join crm.clientes c on c.cliente_id=p.cliente_id
   where p_comprobante ~ '^[1-9][0-9]{5,}$' and p.estado_pedido<>'CANCELADO' and position(p_comprobante in g.notas)>0
     and g.notas ~ ('(^|[^0-9])0*'||p_comprobante||'([^0-9]|$)')
@@ -155,4 +155,14 @@ revoke all on function public.mm_relacionar(timestamptz), public.mm_banco_pedido
   public.mm_consulta_guardar(jsonb), public.mm_consultas(int), public.mm_clave_ok(text), public.mm_corte() from public, anon, authenticated;
 grant execute on function public.mm_relacionar(timestamptz), public.mm_banco_pedidos(timestamptz), public.mm_comprobante_registrado(text),
   public.mm_consulta_guardar(jsonb), public.mm_consultas(int), public.mm_clave_ok(text), public.mm_corte() to service_role;
+-- Pagos con tarjeta o link de ese celular y valor desde que se creó el link.
+create or replace function public.mm_link_registrado(p_celular text, p_valor numeric, p_desde timestamptz)
+returns jsonb language sql stable security definer set search_path = mandarinamoney, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object('pedido',g.pedido_id,'tienda',p.tienda_id,'monto',g.monto,'registrado',g.fecha,'cliente',trim(c.nombre),'celular',c.celular) order by g.fecha),'[]'::jsonb)
+  from crm.pagos g join crm.pedidos p on p.pedido_id=g.pedido_id join crm.clientes c on c.cliente_id=p.cliente_id
+  where p_celular ~ '^[0-9]{9}$' and right(regexp_replace(c.celular,'\D','','g'),9)=p_celular and g.fecha>=p_desde
+    and abs(g.monto-p_valor)<=0.05 and g.tipo in ('TARJETA','LINK_PAGO') and p.estado_pedido<>'CANCELADO'
+$$;
+revoke all on function public.mm_link_registrado(text,numeric,timestamptz) from public, anon, authenticated;
+grant execute on function public.mm_link_registrado(text,numeric,timestamptz) to service_role;
 notify pgrst, 'reload schema';

@@ -36,7 +36,7 @@ test('ya usado, entero o en parte → no se confirma y dice en qué pedido', () 
   assert.match(c({ valor: 25, comprobante: '30109987' }, [aviso({ pagos: [pago('MAN-AND-1', 10)] })]).detalle, /Quedan \$15\.00/)
 })
 test('DeUna: sin aviso, pero el comprobante ya está en un pedido → ya usado', () => {
-  const r = c({ valor: 25, comprobante: '148000771' }, [], { registrados: [{ pedido: 'MAN-AND-9', monto: 25, cliente: 'Ana', celular: '0995550101' }] })
+  const r = c({ valor: 25, comprobante: '148000771' }, [], { registrados: [{ pedido: 'MAN-AND-9', tienda: 'MANDARINA', monto: 25, cliente: 'Ana', celular: '0995550101' }] })
   assert.equal(r.estado, 'ya_usado'); assert.deepEqual(r.pedidos, ['MAN-AND-9'])
 })
 test('nombre y valor → parecido, nunca confirmar; un solo nombre no alcanza', () => {
@@ -56,6 +56,21 @@ test('link de pago: pagado y libre, usado, y sin pagar', () => {
   assert.equal(c({ valor: 60 }, [], { link: { ...l, estado: 'PENDIENTE' } }).estado, 'no_aparece')
   assert.equal(elegirLink([{ ...l, estado: 'PENDIENTE' }, { ...l, estado: 'PAGADO', registrados: [1] }, { ...l, id: 'x', estado: 'PAGADO' }]).id, 'x')
   assert.equal(elegirLink([]), null)
+})
+test('link pagado sin transacción o de dLocal: no se confirma solo', () => {
+  const l = { valor: 60, celular: '593995550105', estado: 'PAGADO', registrados: [] }
+  assert.equal(c({ valor: 60 }, [], { link: { ...l, proveedor: 'PAYPHONE', transaction_id: '95000412' } }).accion, 'confirmar')
+  assert.equal(c({ valor: 60 }, [], { link: { ...l, proveedor: 'PAYPHONE', transaction_id: null } }).accion, 'preguntar')
+  assert.equal(c({ valor: 60 }, [], { link: { ...l, proveedor: 'DLOCAL', transaction_id: '95000412' } }).accion, 'preguntar')
+})
+test('un pago de la otra tienda se niega sin mostrar de quién es', () => {
+  const ind = aviso({ pagos: [pago('IND-XAV-1', 25, { tienda: 'INDSTORE', cliente: 'Secreto Uno' })] })
+  for (const r of [c({ valor: 25, comprobante: '30109987' }, [ind]),
+    c({ valor: 25, comprobante: '148000771' }, [], { registrados: [{ pedido: 'IND-XAV-2', tienda: 'INDSTORE', cliente: 'Secreto Dos', celular: '0995550102', monto: 25 }] })]) {
+    assert.equal(r.estado, 'ya_usado'); assert.equal(r.accion, 'preguntar')
+    assert.doesNotMatch(JSON.stringify(r), /IND-|Secreto|RUIZ|09955/)
+  }
+  assert.equal(c({ valor: 25, nombre: 'Ana Ruiz' }, [ind]).estado, 'no_aparece')
 })
 test('estado del aviso: repartido cuadra, de más no', () => {
   assert.equal(estadoAviso(aviso()), 'sin')
