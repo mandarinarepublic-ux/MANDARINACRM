@@ -68,3 +68,23 @@ test('los enlaces del PDF caen sobre la dirección, también con la hoja escalad
   }
   assert.deepEqual(enlacesDeHoja(hoja), [{ url: 'https://maps.google.com/?q=1,2', x: 105, y: 0, w: 105, h: 297 }])
 })
+
+test('fichas de Google con conectores sueltos (Quicentro, 25-dic-2026)', () => {
+  const lugar = {
+    formattedAddress: 'El Comercio & y Av. 6 de Diciembre &, Quito, Ecuador',
+    addressComponents: [{ longText: 'El Comercio &', types: ['route'] }, { longText: 'Quito', types: ['locality'] }],
+  }
+  assert.deepEqual(partesDeGoogle([lugar]), { ciudad: 'Quito', principal: 'El Comercio', secundaria: 'Av. 6 de Diciembre' })
+  const yy = { formattedAddress: 'Yaguachi y y, Quito', addressComponents: [{ longText: 'Yaguachi y y', types: ['route'] }] }
+  assert.deepEqual(partesDeGoogle([yy]), { ciudad: '', principal: 'Yaguachi', secundaria: '' })
+})
+
+test('respuestas reales de Google: Guayaquil no repite el número y «Vía Sin Nombre» no es calle', () => {
+  const c = (t, l) => ({ types: [t], long_name: l })
+  assert.deepEqual(partesDeGoogle([{
+    formatted_address: 'Policentro y Av del Periodista 97, 090510 Guayaquil, Ecuador',
+    address_components: [c('street_number', '97'), c('route', 'Policentro'), c('locality', 'Guayaquil')],
+  }]), { ciudad: 'Guayaquil', principal: 'Policentro 97', secundaria: 'Av del Periodista' })
+  assert.deepEqual(partesDeGoogle([{ address_components: [c('route', 'Vía Sin Nombre'), c('locality', 'Zumbagua')] }]),
+    { ciudad: 'Zumbagua', principal: '', secundaria: '' })
+})
