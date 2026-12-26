@@ -59,7 +59,7 @@ La predicción del ~16-nov apuntaba a `gastoPorAnuncio` (por tienda), que todav�
 ## Qué está en producción
 
 ### Pedido nuevo: celular y mapa (25-dic-2026)
-- El **celular** rellena igual que la cédula (`lib/clientePorCelular.js`). Varias fichas → elige el vendedor; en 4 o más es un número compartido y no ofrece nada. Si cambian la cédula de una ficha cargada, ya no se pisa la ficha.
+- El **celular** rellena igual que la cédula (`lib/clientePorCelular.js`). Varias fichas → elige el vendedor; en 10 o más es un número compartido y no ofrece nada. Si cambian la cédula de una ficha cargada, ya no se pisa la ficha.
 - El **mapa** llena ciudad y calles, que siguen visibles y editables (`lib/ubicacionMapa.js`, `MapaPicker.js`). Usa Places API (New): `AutocompleteSuggestion`, no `Autocomplete`.
 - La dirección termina con la línea `URL de dirección: …` (`direccionDelMapa`); borrarla quita el punto. La etiqueta sale sin ella.
 - ⚠️ La app instalada desde `mandarina-pro-sales.vercel.app` muestra el mapa en negro (403 de Google): se reinstala desde `crm.apps.mandarinaec.com`.

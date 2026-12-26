@@ -10,7 +10,8 @@ test('el mismo celular en cualquier formato', () => {
   assert.equal(claveCelular('123'), '')
 })
 test('los números de relleno no buscan y los compartidos por muchas fichas no ofrecen', () => {
-  assert.deepEqual(fichasPorCelular([A, B, A, B], '0981112223'), [])
+  assert.deepEqual(fichasPorCelular(Array(10).fill(A), '0981112223'), [])
+  assert.equal(fichasPorCelular(Array(5).fill(A), '0981112223').length, 5) // se muestra la lista
   for (const c of ['0000000000', '0999999999', '']) assert.equal(celularSirveParaBuscar(c), false)
   assert.equal(celularSirveParaBuscar('0981112223'), true)
 })
@@ -33,7 +34,7 @@ test('otra cédula = otra persona; ficha sin cédula se puede completar', () => 
 
 test('siempre se dice por qué no se ofreció una ficha', () => {
   assert.match(motivoSinFicha([], '0981112223'), /Cliente nuevo/)
-  assert.match(motivoSinFicha([A, B, A, B], '0981112223'), /varias fichas/)
+  assert.match(motivoSinFicha(Array(10).fill(A), '0981112223'), /demasiadas fichas/)
   assert.match(motivoSinFicha([A], '0981112223'), /otra cédula/)
 })
 
