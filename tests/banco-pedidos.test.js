@@ -51,7 +51,7 @@ test('nada → no aparece y esperar', () => {
 test('link de pago: pagado y libre, usado, y sin pagar', () => {
   const l = { valor: 60, celular: '593995550105', proveedor: 'PAYPHONE', transaction_id: '95000412', creado_en: '2026-12-25T10:00:00Z', registrados: [] }
   assert.equal(c({ valor: 60 }, [], { link: { ...l, estado: 'PAGADO' } }).estado, 'si_entro')
-  assert.equal(c({ valor: 60 }, [], { link: { ...l, estado: 'PAGADO', registrados: [{ pedido: 'MAN-AND-2' }] } }).estado, 'ya_usado')
+  assert.equal(c({ valor: 60 }, [], { link: { ...l, estado: 'PAGADO', registrados: [{ pedido: 'MAN-AND-2', tienda: 'MANDARINA' }] } }).estado, 'ya_usado')
   assert.equal(c({ valor: 60 }, [aviso({ banco: 'PayPhone', valor: 60, comprobante: '0095000412', pagos: [pago('MAN-AND-3', 60)] })], { link: { ...l, estado: 'PAGADO' } }).estado, 'ya_usado')
   assert.equal(c({ valor: 60 }, [], { link: { ...l, estado: 'PENDIENTE' } }).estado, 'no_aparece')
   assert.equal(elegirLink([{ ...l, estado: 'PENDIENTE' }, { ...l, estado: 'PAGADO', registrados: [1] }, { ...l, id: 'x', estado: 'PAGADO' }]).id, 'x')
@@ -70,6 +70,10 @@ test('un pago de la otra tienda se niega sin mostrar de quién es', () => {
     assert.equal(r.estado, 'ya_usado'); assert.equal(r.accion, 'preguntar')
     assert.doesNotMatch(JSON.stringify(r), /IND-|Secreto|RUIZ|09955/)
   }
+  const mixto = c({ valor: 25, comprobante: '30109987' }, [aviso({ pagos: [pago('MAN-AND-1', 10), pago('IND-XAV-1', 15, { tienda: 'INDSTORE', cliente: 'Secreto Tres' })] })])
+  assert.equal(mixto.estado, 'ya_usado'); assert.deepEqual(mixto.pedidos, ['MAN-AND-1']); assert.doesNotMatch(JSON.stringify(mixto), /IND-|Secreto|Quedan/)
+  const link = c({ valor: 60 }, [], { link: { valor: 60, celular: '1', proveedor: 'PAYPHONE', transaction_id: '95000412', estado: 'PAGADO', registrados: [{ pedido: 'IND-XAV-9', tienda: 'INDSTORE' }] } })
+  assert.equal(link.estado, 'ya_usado'); assert.doesNotMatch(JSON.stringify(link), /IND-/)
   assert.equal(c({ valor: 25, nombre: 'Ana Ruiz' }, [ind]).estado, 'no_aparece')
 })
 test('estado del aviso: repartido cuadra, de más no', () => {
