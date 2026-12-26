@@ -106,3 +106,10 @@ test('la dirección guardada devuelve su punto', () => {
   assert.deepEqual(puntoDeDireccion(ponerUrlEnDireccion('x', -0.18, -78.46)), { lat: -0.18, lng: -78.46 })
   assert.equal(puntoDeDireccion('Calle principal: x'), null)
 })
+
+test('una esquina del buscador llena las dos calles (Francisco Nieto y Montalvo)', () => {
+  assert.deepEqual(partesDeGoogle([{
+    formattedAddress: 'Franciso Nieto & Montalvo, 170138 Quito',
+    addressComponents: [{ longText: 'Franciso Nieto & Montalvo', types: ['intersection'] }, { longText: 'Quito', types: ['locality'] }],
+  }]), { ciudad: 'Quito', principal: 'Franciso Nieto', secundaria: 'Montalvo' })
+})
