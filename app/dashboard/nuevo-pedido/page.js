@@ -398,7 +398,7 @@ function NuevoPedidoContenido() {
   //      "¿Deseas volver a llenar el pedido?". Regla en lib/borradorPedido.js.
   const llave = user ? llaveBorrador(user.id, { embed: esEmbed, celular: searchParams?.get('celular') || '' }) : null
   const estadoBorrador = {
-    tienda, clienteId, cliente, tipoId, emitirFactura, usarMapa, items, pagos,
+    tienda, clienteId, cedulaFicha: cedulaFichaRef.current, cliente, tipoId, emitirFactura, usarMapa, items, pagos,
     latitud, longitud, fechaEntrega, notasVendedor, step, sucursalIdVendido,
   }
   const conTrabajo = hayTrabajo(estadoBorrador)
@@ -481,8 +481,11 @@ function NuevoPedidoContenido() {
     const d = borradorOfrecido?.datos
     if (!d) return
     if (d.tienda) setTienda(d.tienda)
-    setClienteId(d.clienteId ?? null)
-    cedulaFichaRef.current = d.clienteId ? String(d.cliente?.cedula || '') : ''
+    // Un borrador anterior no trae `cedulaFicha`: no se sabe de quién era la ficha,
+    // así que se suelta y el servidor busca al cliente por su cédula.
+    const fichaConocida = d.clienteId && d.cedulaFicha !== undefined
+    setClienteId(fichaConocida ? d.clienteId : null)
+    cedulaFichaRef.current = fichaConocida ? d.cedulaFicha : ''
     celularBuscadoRef.current = claveCelular(d.cliente?.celular)
     setClienteExistente(null)
     // Borradores de antes: con el mapa activo la dirección iba en `direccionTexto`.

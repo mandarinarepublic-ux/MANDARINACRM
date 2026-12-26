@@ -89,3 +89,9 @@ test('la pantalla: guarda, pregunta, bloquea el gesto de refrescar y limpia al c
   assert.ok(crear.indexOf('borrarBorrador()') > -1 && crear.indexOf('borrarBorrador()') < crear.indexOf('router.push'),
     'si no se borra, el pedido ya creado se volvería a ofrecer y saldría DOS veces')
 })
+
+test('guarda la cédula de la ficha cargada, aunque en el formulario ya haya otra', () => {
+  const b = armarBorrador({ clienteId: 'C1', cedulaFicha: '1710034065', cliente: { cedula: '0926687856' } })
+  assert.equal(b.datos.cedulaFicha, '1710034065')
+  assert.equal(b.datos.cliente.cedula, '0926687856')
+})
