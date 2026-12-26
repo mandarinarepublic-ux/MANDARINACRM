@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import {
-  htmlEtiquetas, medidasSeguras, fundasSeguras, faltantes, direccionEnUnaLinea, TIENDAS_ETIQUETA, MEDIDAS_BASE,
+  htmlEtiquetas, medidasSeguras, fundasSeguras, faltantes, direccionEnUnaLinea, estadoImpresion, textoImpresion, NO_SALIO, TIENDAS_ETIQUETA, MEDIDAS_BASE,
 } from '../lib/etiqueta.js'
 import { getNavItems } from '../lib/menu.js'
 
@@ -54,4 +54,20 @@ test('solo ADMIN y DESPACHO: menú y API dicen lo mismo', () => {
   const ve = (rol) => getNavItems({ rol }).some((n) => n.href === '/dashboard/etiquetas')
   assert.ok(ve('ADMIN') && ve('DESPACHO') && !ve('VENDEDOR') && !ve('DISEÑO'))
   assert.match(readFileSync(new URL('../app/api/etiquetas/route.js', import.meta.url), 'utf8'), /ROLES_PERMITIDOS = \['ADMIN', 'DESPACHO'\]/)
+})
+
+test('pendiente o impreso sale de la bitácora, y NO_SALIO anula solo la última', () => {
+  const l = (log_id, valor_despues) => ({ log_id, valor_despues, fecha: `2026-12-2${log_id}`, usuario: `U${log_id}` })
+  assert.equal(estadoImpresion([]).VECES, 0)
+  assert.equal(estadoImpresion(undefined).VECES, 0)
+  assert.deepEqual(estadoImpresion([l(2, 'x'), l(1, 'x')]), { IMPRESA_EL: '2026-12-22', IMPRESA_POR: 'U2', VECES: 2 })
+  assert.equal(estadoImpresion([l(1, 'x'), l(2, NO_SALIO)]).VECES, 0)
+  assert.equal(estadoImpresion([l(1, 'x'), l(2, 'x'), l(3, NO_SALIO)]).IMPRESA_POR, 'U1')
+  assert.equal(estadoImpresion([l(1, NO_SALIO), l(2, 'x')]).VECES, 1)
+})
+
+test('lo que se anota se entiende en la bitácora', () => {
+  assert.equal(textoImpresion(1, MEDIDAS_BASE), '1 etiqueta de 100 x 150 mm')
+  assert.equal(textoImpresion('2', { ancho: 100, alto: 75 }), '2 etiquetas de 100 x 75 mm')
+  assert.match(readFileSync(new URL('../app/dashboard/pedido/[id]/page.js', import.meta.url), 'utf8'), /c==='ETIQUETA'/)
 })

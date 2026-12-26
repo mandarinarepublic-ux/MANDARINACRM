@@ -13,12 +13,12 @@ import {
  *
  * Se marcan los pedidos y salen sus etiquetas adhesivas por la Zebra (o la
  * impresora que se elija en el cuadro del navegador). Solo pedidos desde
- * ETIQUETAS_DESDE. Las medidas y lo ya impreso se recuerdan EN ESTA COMPUTADORA:
- * la medida depende del rollo que tiene puesto su impresora.
+ * ETIQUETAS_DESDE. PENDIENTES y YA IMPRESOS salen de la bitácora de cada pedido.
+ * La medida se recuerda EN ESTA COMPUTADORA: depende del rollo de su impresora.
  */
 
 const K_MEDIDAS = 'etiquetas_medidas'
-const K_IMPRESAS = 'etiquetas_impresas'
+const MAX_PEDIDOS = 200 // el mismo tope de la API
 const CERRADOS = ['COMPLETADO', 'ENTREGADO']
 const PX_MM = 96 / 25.4
 
@@ -41,16 +41,17 @@ export default function EtiquetasPage() {
   const [pedidos, setPedidos] = useState(null)
   const [error, setError] = useState('')
   const [medidas, setMedidas] = useState(MEDIDAS_BASE) // lo escrito, puede estar a medias
-  const [impresas, setImpresas] = useState({})
   const [sel, setSel] = useState(() => new Set())
   const [fundas, setFundas] = useState({})
   const [verId, setVerId] = useState(null)
   const [q, setQ] = useState('')
   const [tienda, setTienda] = useState('')
-  const [soloNuevas, setSoloNuevas] = useState(true)
+  const [vista, setVista] = useState('PENDIENTES')
   const [cerrados, setCerrados] = useState(false)
   const [trabajo, setTrabajo] = useState(null)   // { html, ids } mientras se imprime
-  const [ultimas, setUltimas] = useState([])     // para «No salieron»
+  const [ultimas, setUltimas] = useState(null)   // { pedidos, medidas } para «No salieron»
+  const [sinAnotar, setSinAnotar] = useState(null) // lo impreso que no llegó a la bitácora
+  const [anotando, setAnotando] = useState(false)
   const trabajoRef = useRef(null)
   const vistaRef = useRef(null)
 
@@ -67,7 +68,6 @@ export default function EtiquetasPage() {
 
   useEffect(() => {
     setMedidas(medidasSeguras(leer(K_MEDIDAS, MEDIDAS_BASE)))
-    setImpresas(leer(K_IMPRESAS, {}))
     cargar()
   }, [cargar])
 
@@ -78,14 +78,18 @@ export default function EtiquetasPage() {
     setMedidas(m); guardar(K_MEDIDAS, medidasSeguras(m))
   }
 
-  const lista = useMemo(() => {
+  // Los entregados solo estorban en PENDIENTES; en YA IMPRESOS salen siempre.
+  const grupos = useMemo(() => {
     const t = q.trim().toLowerCase()
-    return (pedidos || []).filter((p) =>
+    const todos = (pedidos || []).filter((p) =>
       (!tienda || p.TIENDA_ID === tienda)
-      && (!soloNuevas || !impresas[p.PEDIDO_ID])
-      && (cerrados || !CERRADOS.includes(p.ESTADO_PEDIDO))
       && (!t || [p.PEDIDO_ID, p.CLIENTE, p.CELULAR, p.CEDULA, p.CIUDAD].join(' ').toLowerCase().includes(t)))
-  }, [pedidos, q, tienda, soloNuevas, cerrados, impresas])
+    return {
+      PENDIENTES: todos.filter((p) => !p.VECES && (cerrados || !CERRADOS.includes(p.ESTADO_PEDIDO))),
+      IMPRESOS: todos.filter((p) => p.VECES).sort((a, b) => String(b.IMPRESA_EL).localeCompare(String(a.IMPRESA_EL))),
+    }
+  }, [pedidos, q, tienda, cerrados])
+  const lista = grupos[vista]
 
   // Lo marcado se imprime SOLO si está a la vista: un filtro no puede esconder
   // una etiqueta que igual va a salir.
@@ -105,37 +109,68 @@ export default function EtiquetasPage() {
     setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   }
 
-  function imprimir() {
-    if (!marcados.length || trabajo) return
-    setError('')
-    setTrabajo({ html: htmlEtiquetas(marcados.map(conFundas), { ancho, alto }), ids: marcados.map((p) => p.PEDIDO_ID) })
+  function cambiarVista(v) { setVista(v); setSel(new Set()); setVerId(null) }
+
+  /** Escribe en la bitácora. Lanza si no quedó: nadie puede creer que se registró. */
+  async function anotar(accion, t) {
+    const r = await fetch('/api/etiquetas', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accion, pedidos: t.pedidos, medidas: t.medidas }),
+    })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(j.error || `Error ${r.status}`)
+  }
+
+  async function imprimir() {
+    if (!marcados.length || trabajo || anotando) return
+    if (marcados.length > MAX_PEDIDOS) { setError(`Marca hasta ${MAX_PEDIDOS} pedidos por vez.`); return }
+    setError(''); setUltimas(null); setAnotando(true)
+    try {
+      // La sesión se revisa ANTES: si venció, saldría el papel y nada quedaría registrado.
+      const r = await fetch('/api/auth/yo', { cache: 'no-store' }).catch(() => null)
+      if (r?.status === 401 || r?.status === 403) { router.push('/?volver=/dashboard/etiquetas'); return }
+      if (!r?.ok) { setError('No hay conexión con el CRM. No se imprimió nada.'); return }
+      setTrabajo({
+        html: htmlEtiquetas(marcados.map(conFundas), { ancho, alto }),
+        pedidos: marcados.map((p) => ({ id: p.PEDIDO_ID, fundas: fundasSeguras(fundas[p.PEDIDO_ID]) })),
+        medidas: { ancho, alto },
+      })
+    } finally { setAnotando(false) }
+  }
+
+  async function registrar(t) {
+    setAnotando(true)
+    try {
+      await anotar('IMPRESA', t)
+      setSinAnotar(null); setUltimas(t); setSel(new Set())
+      await cargar()
+    } catch (e) { setSinAnotar({ ...t, motivo: e.message }) } finally { setAnotando(false) }
   }
 
   async function alCargarTrabajo() {
     const marco = trabajoRef.current
     if (!marco || !trabajo) return
-    const { ids } = trabajo
+    const t = { pedidos: trabajo.pedidos, medidas: trabajo.medidas }
     try {
       await alistar(marco)
       // print() se queda esperando hasta que cierran el cuadro de impresión.
       marco.contentWindow.focus()
       marco.contentWindow.print()
-      const ahora = new Date().toISOString()
-      const n = { ...leer(K_IMPRESAS, {}) }
-      ids.forEach((id) => { n[id] = ahora })
-      setImpresas(n); guardar(K_IMPRESAS, n)
-      setUltimas(ids); setSel(new Set())
     } catch (e) {
       setError(`No se pudo abrir la impresión: ${e.message}`)
+      return
     } finally { setTrabajo(null) }
+    await registrar(t)
   }
 
   // El navegador no avisa si cancelaron o si la impresora falló: lo dice la persona.
-  function noSalieron() {
-    const n = { ...impresas }
-    ultimas.forEach((id) => { delete n[id] })
-    setImpresas(n); guardar(K_IMPRESAS, n)
-    setSel(new Set(ultimas)); setUltimas([])
+  async function noSalieron() {
+    setAnotando(true); setError('')
+    try {
+      await anotar('NO_SALIO', ultimas)
+      await cargar()
+      setSel(new Set(ultimas.pedidos.map((p) => p.id))); setUltimas(null)
+    } catch (e) { setError(`No se pudo anotar que no salieron: ${e.message}`) } finally { setAnotando(false) }
   }
 
   return (
@@ -144,16 +179,31 @@ export default function EtiquetasPage() {
       <p className="text-sm text-gray-400 mt-1">Pedidos creados desde el 25 de diciembre de 2026. Marca los que quieras y manda a imprimir.</p>
 
       {error && <div role="alert" className="mt-3 text-sm text-red-400">⚠️ {error} <button onClick={cargar} className="underline min-h-[44px] px-2">Reintentar</button></div>}
-      {ultimas.length > 0 && (
+      {sinAnotar && (
+        <div role="alert" className="card p-3 mt-3 flex flex-wrap items-center gap-3 text-sm text-amber-200 border-amber-500">
+          <span className="flex-1 min-w-[200px]">Se imprimió, pero NO quedó registrado en la bitácora: {sinAnotar.motivo}</span>
+          <button onClick={() => registrar({ pedidos: sinAnotar.pedidos, medidas: sinAnotar.medidas })} disabled={anotando} className="btn-primary min-h-[44px] px-4 disabled:opacity-50">Registrar otra vez</button>
+          <button onClick={() => setSinAnotar(null)} className="btn-secondary min-h-[44px]">No salieron</button>
+        </div>
+      )}
+      {ultimas && (
         <div role="status" className="card p-3 mt-3 flex flex-wrap items-center gap-3 text-sm text-gray-200">
-          <span className="flex-1 min-w-[200px]">Etiquetas de {ultimas.length} {ultimas.length === 1 ? 'pedido enviadas' : 'pedidos enviadas'} a imprimir.</span>
-          <button onClick={noSalieron} className="btn-secondary min-h-[44px]">No salieron</button>
-          <button onClick={() => setUltimas([])} className="btn-secondary min-h-[44px]">Listo</button>
+          <span className="flex-1 min-w-[200px]">Etiquetas de {ultimas.pedidos.length} {ultimas.pedidos.length === 1 ? 'pedido enviadas' : 'pedidos enviadas'} a imprimir y registradas en la bitácora.</span>
+          <button onClick={noSalieron} disabled={anotando} className="btn-secondary min-h-[44px] disabled:opacity-50">No salieron</button>
+          <button onClick={() => setUltimas(null)} className="btn-secondary min-h-[44px]">Listo</button>
         </div>
       )}
 
       <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
         <div className="min-w-0">
+          <div className="grid grid-cols-2 gap-2 mb-3" role="group" aria-label="Qué pedidos ver">
+            {[['PENDIENTES', 'PENDIENTES'], ['IMPRESOS', 'YA IMPRESOS']].map(([v, txt]) => (
+              <button key={v} onClick={() => cambiarVista(v)} aria-pressed={vista === v}
+                className={`min-h-[44px] rounded-xl font-bold text-sm border ${vista === v ? 'bg-mandarina-500 border-mandarina-500 text-white' : 'border-gray-700 text-gray-300 hover:border-gray-500'}`}>
+                {txt} ({grupos[v].length})
+              </button>
+            ))}
+          </div>
           <div className="flex flex-wrap gap-2">
             <input id="etq-buscar" className="input flex-1 min-w-[200px]" value={q} onChange={(e) => setQ(e.target.value)}
               aria-label="Buscar pedido" placeholder="Pedido, cliente, celular o ciudad" autoComplete="off" />
@@ -164,8 +214,7 @@ export default function EtiquetasPage() {
             <button onClick={cargar} className="btn-secondary min-h-[44px]">Actualizar</button>
           </div>
           <div className="flex flex-wrap gap-x-5 text-sm text-gray-300 mt-2">
-            <label className="flex items-center gap-2 min-h-[44px]"><input type="checkbox" className="w-5 h-5" checked={soloNuevas} onChange={(e) => setSoloNuevas(e.target.checked)} /> Solo sin imprimir</label>
-            <label className="flex items-center gap-2 min-h-[44px]"><input type="checkbox" className="w-5 h-5" checked={cerrados} onChange={(e) => setCerrados(e.target.checked)} /> Ver también los entregados</label>
+            {vista === 'PENDIENTES' && <label className="flex items-center gap-2 min-h-[44px]"><input type="checkbox" className="w-5 h-5" checked={cerrados} onChange={(e) => setCerrados(e.target.checked)} /> Ver también los entregados</label>}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 py-2">
@@ -174,15 +223,15 @@ export default function EtiquetasPage() {
                 onChange={() => setSel(todos ? new Set() : new Set(lista.map((p) => p.PEDIDO_ID)))} />
               Marcar todos ({lista.length})
             </label>
-            <button onClick={imprimir} disabled={!marcados.length || !!trabajo} className="btn-primary min-h-[44px] px-5 disabled:opacity-50">
-              {trabajo ? 'Preparando…' : total ? `🖨️ Imprimir ${total} ${total === 1 ? 'etiqueta' : 'etiquetas'}` : '🖨️ Imprimir'}
+            <button onClick={imprimir} disabled={!marcados.length || !!trabajo || anotando} className="btn-primary min-h-[44px] px-5 disabled:opacity-50">
+              {trabajo || anotando ? 'Un momento…' : total ? `🖨️ ${vista === 'IMPRESOS' ? 'Reimprimir' : 'Imprimir'} ${total} ${total === 1 ? 'etiqueta' : 'etiquetas'}` : `🖨️ ${vista === 'IMPRESOS' ? 'Reimprimir' : 'Imprimir'}`}
             </button>
           </div>
 
           {!pedidos && !error && <p className="text-sm text-gray-400 py-6">Cargando pedidos…</p>}
           {pedidos && !lista.length && (
             <p className="card p-5 text-sm text-gray-300">
-              {pedidos.length ? 'Ningún pedido con estos filtros. Prueba quitando «Solo sin imprimir».' : 'Todavía no hay pedidos desde el 25 de diciembre.'}
+              {q || tienda ? 'Ningún pedido con esta búsqueda.' : vista === 'IMPRESOS' ? 'Todavía no se ha impreso ninguna etiqueta.' : 'No hay etiquetas pendientes.'}
             </p>
           )}
           <ul className="flex flex-col gap-2">
@@ -198,7 +247,7 @@ export default function EtiquetasPage() {
                       <span className="block text-sm text-gray-200">{p.CLIENTE || 'Sin nombre'} · {p.CELULAR || 'sin celular'}</span>
                       <span className="block text-sm text-gray-400 break-words">{p.CIUDAD || 'Sin ciudad'} · {p.PRENDAS} {p.PRENDAS === 1 ? 'prenda' : 'prendas'}</span>
                       {falta.length > 0 && <span className="block text-sm text-amber-300">⚠️ Falta: {falta.join(', ')}</span>}
-                      {impresas[id] && <span className="block text-sm text-emerald-300">✓ Impresa el {formatFechaCorta(impresas[id])}</span>}
+                      {p.VECES > 0 && <span className="block text-sm text-emerald-300">✓ Impresa {formatFechaCorta(p.IMPRESA_EL)}{p.IMPRESA_POR && ` por ${p.IMPRESA_POR}`}{p.VECES > 1 && ` · ${p.VECES} veces`}</span>}
                     </span>
                   </label>
                   <div className="flex flex-col items-end gap-1 flex-none">

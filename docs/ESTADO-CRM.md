@@ -830,5 +830,6 @@ Ficha del diseño → «Exponer a web» (DISEÑO o ADMIN proponen) → `/dashboa
 `/dashboard/etiquetas` (ADMIN y DESPACHO): se marcan pedidos y salen sus etiquetas adhesivas por la Zebra ZD230.
 - Solo MANDARINA e INDSTORE, creados desde el 25-dic-2026 (`ETIQUETAS_DESDE` en `lib/etiqueta.js`), sin cancelados.
 - Diseño y medidas en `lib/etiqueta.js`: el mismo HTML sirve para la vista previa y para imprimir. Lo que no entra se achica (`ajustarEtiquetas`).
-- Medida (100 x 150 mm por defecto) y «ya impresa» viven en el `localStorage` de cada computadora, NO en la base.
+- PENDIENTES / YA IMPRESOS salen de la bitácora (`logs_pedidos`, campo `ETIQUETA`): imprimir anota quién, cuándo, cuántas y la medida; «No salieron» anota `NO_SALIO`, que anula la última.
+- La medida (100 x 150 mm por defecto) vive en el `localStorage` de cada computadora.
 - Imprime con el cuadro del navegador y el driver ZDesigner; no hay impresión automática todavía.

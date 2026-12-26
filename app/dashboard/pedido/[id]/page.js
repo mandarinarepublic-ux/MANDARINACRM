@@ -1235,6 +1235,7 @@ export default function PedidoDetailPage() {
                                 if(c.startsWith('SUBESTADO')) return `🔧 ${c.replace('SUBESTADO ','')}: ${log.antes} → ${log.despues}`
                                 if(c.startsWith('EDICION')) return `✏️ ${c.replace('EDICION ','')} editado`
                                 if(c.startsWith('NOTA')) return `📝 Nota: ${log.despues}`
+                                if(c==='ETIQUETA') return log.despues==='NO_SALIO' ? '🏷️ La etiqueta de despacho no salió' : `🏷️ Etiqueta de despacho impresa: ${log.despues}`
                                 if(c==='IMPRESION_PRODUCCION') {
                                   // El valor guardado es la fecha cruda del backend (ISO en Supabase).
                                   // El campo del pedido se SOBRESCRIBE en cada impresión, así que este
