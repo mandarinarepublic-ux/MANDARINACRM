@@ -21,7 +21,7 @@ import { llaveBorrador, armarBorrador, borradorVigente, hayTrabajo, resumenBorra
 import { useDialogo } from '@/lib/useDialogo'
 import EnlaceMapa from '@/components/maps/EnlaceMapa'
 import { puntoValido, ponerCallesEnDireccion } from '@/lib/ubicacionMapa'
-import { claveCelular, celularSirveParaBuscar, fichasPorCelular, rellenarConFicha, mismaFicha } from '@/lib/clientePorCelular'
+import { claveCelular, celularEscrito, motivoSinFicha, celularSirveParaBuscar, fichasPorCelular, rellenarConFicha, mismaFicha } from '@/lib/clientePorCelular'
 import { fotosDeUrl, leerFotoPedido, agregarFotoPago } from '@/lib/fotoDesdeInbox'
 
 const TIENDAS = ['MANDARINA', 'INDSTORE', 'SUCURSAL']
@@ -121,6 +121,7 @@ function NuevoPedidoContenido() {
   const [clienteExistente, setClienteExistente] = useState(null)
   const cedulaFichaRef = useRef('')      // la cédula de la ficha cargada (clienteId)
   const celularBuscadoRef = useRef('')   // el último consultado: no se pregunta dos veces por el mismo
+  const [avisoCelular, setAvisoCelular] = useState('') // qué pasó con la búsqueda por celular
   const refDireccion = useRef(null)
   // Paso 1 sin regaños antes de empezar: los avisos de "falta" (bordes
   // amarillos, "necesitas el correo") salían con el formulario VACÍO, antes de
@@ -578,6 +579,7 @@ function NuevoPedidoContenido() {
     const clave = claveCelular(celular)
     if (!celularSirveParaBuscar(celular) || clave === celularBuscadoRef.current) return
     celularBuscadoRef.current = clave
+    setAvisoCelular('Buscando cliente…')
     try {
       const r = await fetch(`/api/clientes?q=${clave}`)
       if (!r.ok) throw new Error(`Error ${r.status}`)
@@ -585,9 +587,12 @@ function NuevoPedidoContenido() {
       // Mientras se buscaba cambiaron el celular: esta respuesta ya no aplica.
       if (celularBuscadoRef.current !== clave) return
       const fichas = fichasPorCelular(d.clientes, celular, cedula)
+      setAvisoCelular(fichas.length ? '' : motivoSinFicha(d.clientes, celular))
       if (fichas.length) setClienteExistente(fichas)
     } catch (e) {
+      if (celularBuscadoRef.current !== clave) return
       celularBuscadoRef.current = '' // que se pueda volver a intentar
+      setAvisoCelular('No se pudo buscar el cliente. Vuelve a escribir el celular.')
     }
   }
 
@@ -1175,7 +1180,7 @@ function NuevoPedidoContenido() {
                     <span className="text-green-400 text-sm">✅</span>
                     <span className="text-green-400 text-xs font-medium">Cliente existente cargado</span>
                   </div>
-                  <button type="button" onClick={() => { setClienteId(null); cedulaFichaRef.current = ''; celularBuscadoRef.current = ''; quitarPunto(); setClienteKey(k => k + 1); setCliente({ nombre: '', cedula: '', celular: '', email: '', ciudad: '', direccion: PLANTILLA_DIRECCION }); setTipoId('CEDULA'); setEmitirFactura(true) }}
+                  <button type="button" onClick={() => { setClienteId(null); cedulaFichaRef.current = ''; celularBuscadoRef.current = ''; setAvisoCelular(''); quitarPunto(); setClienteKey(k => k + 1); setCliente({ nombre: '', cedula: '', celular: '', email: '', ciudad: '', direccion: PLANTILLA_DIRECCION }); setTipoId('CEDULA'); setEmitirFactura(true) }}
                     className="text-xs text-gray-500 hover:text-red-400 px-2 -my-2 -mr-2 min-h-[40px] transition-colors">
                     <span aria-hidden="true">✕ </span>Limpiar
                   </button>
@@ -1214,7 +1219,17 @@ function NuevoPedidoContenido() {
                       // Con una ficha ya cargada, un celular distinto es su número nuevo.
                       if (!clienteId && !validarCelular(e.target.value)) buscarPorCelular(e.target.value, cliente.cedula)
                     }}
-                    onChange={e => { const v = e.target.value.replace(/\s/g, ''); setCliente(p => ({...p, celular: v})); setCelularError(validarCelular(v) || '') }} />
+                    onChange={e => {
+                      const v = celularEscrito(e.target.value)
+                      setCliente(p => ({...p, celular: v}))
+                      setCelularError(validarCelular(v) || '')
+                      // Busca apenas está completo, sin esperar a que salga de la
+                      // casilla. Si lo borra y lo reescribe, vuelve a preguntar.
+                      if (clienteId) return
+                      if (!validarCelular(v)) buscarPorCelular(v, cliente.cedula)
+                      else { celularBuscadoRef.current = ''; setAvisoCelular('') }
+                    }} />
+                  {avisoCelular && !clienteId && <p role="status" className="text-gray-400 text-xs mt-1">{avisoCelular}</p>}
                   {celularError && <p id={idCampo('celular-err')} className="text-red-400 text-xs mt-1">{celularError}</p>}
                 </div>
                 <div className="col-span-2 sm:col-span-1">

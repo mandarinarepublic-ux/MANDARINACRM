@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { claveCelular, celularSirveParaBuscar, fichasPorCelular, rellenarConFicha, mismaFicha } from '../lib/clientePorCelular.js'
+import { celularEscrito, motivoSinFicha, claveCelular, celularSirveParaBuscar, fichasPorCelular, rellenarConFicha, mismaFicha } from '../lib/clientePorCelular.js'
 
 const A = { CLIENTE_ID: '1', NOMBRE: 'Ana', CEDULA: '1710034065', CELULAR: '0981112223', EMAIL: '', CIUDAD: 'Quito' }
 const B = { CLIENTE_ID: '2', NOMBRE: 'Beto', CEDULA: '0926687856', CELULAR: '+593 98 111 2223' }
@@ -29,4 +29,16 @@ test('otra cédula = otra persona; ficha sin cédula se puede completar', () => 
   assert.equal(mismaFicha('1710034065', '0926687856'), false)
   assert.equal(mismaFicha('1710034065', '1710034065 '), true)
   assert.equal(mismaFicha('', '1710034065'), true)
+})
+
+test('siempre se dice por qué no se ofreció una ficha', () => {
+  assert.match(motivoSinFicha([], '0981112223'), /Cliente nuevo/)
+  assert.match(motivoSinFicha([A, B, A, B], '0981112223'), /varias fichas/)
+  assert.match(motivoSinFicha([A], '0981112223'), /otra cédula/)
+})
+
+test('un celular pegado desde WhatsApp queda en formato local', () => {
+  assert.equal(celularEscrito('+593 98 765 4321'), '0987654321')
+  assert.equal(celularEscrito('098-765-4321'), '0987654321')
+  assert.equal(celularEscrito('09876'), '09876')
 })
