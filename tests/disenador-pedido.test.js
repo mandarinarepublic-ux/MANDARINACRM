@@ -56,7 +56,7 @@ test('Mandarina e Indstore usan el diseñador; YAW sigue con su formulario', () 
 })
 test('☠️ celular: la prenda no cambia de tamaño con el dedo encima, y arrastrar no borra', () => {
   const p = leer('../public/disenador/puente.js')
-  assert.match(p, /if \(!tocando\) .*crm-grande/)
+  assert.match(p, /if \(tocando\) return[\s\S]{0,120}crm-grande/)
   assert.match(p, /Math\.hypot\(x - t\.ex, y - t\.ey\) < 25/)
   assert.match(leer('../public/disenador/puente.css'), /\.u8-riel\{position:sticky/)
 })

@@ -26,10 +26,16 @@ html,body{margin:0;background:#eef2ef}
 #est.ux8 #armador .col-stage{padding-bottom:4px}
 #est.ux8 #armador .col-stage .stage{width:min(100%,26.6vh)}
 #est.ux8.crm-grande #armador .col-stage .stage{width:min(100%,46vh)}
+/* El panel de un texto es más alto (unos 295px): la prenda crece lo que quepa sin tapar los lados. */
+#est.ux8.crm-grande.crm-texto #armador .col-stage .stage{width:min(100%,46vh,max(26.6vh,100vh - 385px))}
 #est .crm-color{margin:2px 0 4px;font-size:14px}#est .crm-color i{width:16px;height:16px}
 #est.ux8.crm-grande .crm-color{display:none}
+/* La etiqueta de la zona va abajo: arriba tapaba la X. */
+#est.ux8.crm-grande .stage .ux-zona span{top:auto;bottom:-10px}
 #est.ux8 .u8-riel{position:sticky;top:var(--crm-alto,0px);z-index:5;background:#fff;margin:0 -14px;padding:4px 14px 6px}
 #est.ux8 .u8{padding-top:0}
+/* Lo que el diseñador trae a la vista (p. ej. «escribe tu texto») queda debajo del menú fijo, no detrás. */
+#est .u8-pg input,#est .u8-pg textarea{scroll-margin-top:calc(var(--crm-alto,0px) + 80px)}
 #est.ux8 .u8-riel button{gap:0;padding:2px 0 0}#est.ux8 .u8-riel i{height:32px}#est.ux8 .u8-riel button.on i{transform:none}
 #est.ux8.crm-grande .stage .u7-hist{left:-8px;margin-left:0}#est.ux8.crm-grande .stage .ux-realbtn{right:-8px;margin-right:0}
 #est.ux8 .u8-res small{display:none}#est.ux8 .u8-res b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

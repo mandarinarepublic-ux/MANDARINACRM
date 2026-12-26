@@ -76,6 +76,15 @@
     },
   })
   fabric.Object.prototype.controls.tr = equis
+  // Los puntos y la X van en la capa de encima: en la de abajo, la vista realista los
+  // copiaba sobre la tela y los recortaba en el borde de la zona de estampado.
+  var dibujar = C.canvas.drawControls
+  C.canvas.drawControls = function (ctx) {
+    var o = this.getActiveObject()
+    if (o && o.isEditing) return dibujar.call(this, ctx)   // ahí esa capa es del cursor del texto
+    this.clearContext(this.contextTop)
+    dibujar.call(this, this.contextTop)
+  }
   if (fabric.Textbox) fabric.Textbox.prototype.controls.tr = equis
 
   // ¿Hay algo armado que todavía no pasó al formulario? Lo pregunta el CRM al cerrar.
@@ -157,7 +166,11 @@
   // ☠️ Solo con el dedo ya levantado: si la prenda crece mientras se toca el diseño, el
   // diseño salta de lugar.
   var tocando = false
-  function tamano() { if (!tocando) $('#est').classList.toggle('crm-grande', !!C.canvas.getActiveObject()) }
+  function tamano() {
+    if (tocando) return
+    var o = C.canvas.getActiveObject(), c = $('#est').classList
+    c.toggle('crm-grande', !!o); c.toggle('crm-texto', !!o && o.type === 'i-text')
+  }
   ;['selection:created', 'selection:updated', 'selection:cleared'].forEach(function (e) { C.canvas.on(e, function () { setTimeout(tamano, 0) }) })
   ;['mousedown', 'touchstart'].forEach(function (e) { C.canvas.upperCanvasEl.addEventListener(e, function () { tocando = true }, true) })
   ;['mouseup', 'touchend', 'touchcancel'].forEach(function (e) {
