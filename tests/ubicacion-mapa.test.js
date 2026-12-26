@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { puntoValido, linkGoogleMaps, partesDeGoogle, ponerCallesEnDireccion } from '../lib/ubicacionMapa.js'
+import { puntoValido, linkGoogleMaps, partesDeGoogle, ponerCallesEnDireccion, ponerUrlEnDireccion, direccionDelMapa, direccionSinUrl, puntoDeDireccion } from '../lib/ubicacionMapa.js'
 import { qrDataUrl } from '../lib/qr.js'
 import { enlacesDeHoja } from '../lib/generarPdf.js'
 
@@ -87,4 +87,22 @@ test('respuestas reales de Google: Guayaquil no repite el número y «Vía Sin N
   }]), { ciudad: 'Guayaquil', principal: 'Policentro 97', secundaria: 'Av del Periodista' })
   assert.deepEqual(partesDeGoogle([{ address_components: [c('route', 'Vía Sin Nombre'), c('locality', 'Zumbagua')] }]),
     { ciudad: 'Zumbagua', principal: '', secundaria: '' })
+})
+
+test('el link va al último, una sola vez, y mover el punto lo cambia', () => {
+  const uno = direccionDelMapa(PLANTILLA + 'casa blanca', { lat: -0.18, lng: -78.46, principal: 'Olmedo', secundaria: 'Montalvo' })
+  assert.equal(uno, 'Calle principal: Olmedo\nCalle secundaria: Montalvo\nLugar de referencia: casa blanca\nURL de dirección: https://maps.google.com/?q=-0.180000,-78.460000')
+  const dos = direccionDelMapa(uno, { lat: -1.24, lng: -78.62, principal: 'Bolívar' })
+  assert.equal(dos.match(/URL de dirección/g).length, 1)
+  assert.match(dos, /referencia: casa blanca\nURL de dirección: .*-1\.240000,-78\.620000$/)
+  assert.doesNotMatch(direccionSinUrl(dos), /http/)
+})
+test('texto libre: el link no se mete en la referencia; sin punto no queda link', () => {
+  const t = direccionDelMapa('Junto al parque\nURL de dirección: https://maps.google.com/?q=1,2', { lat: -1, lng: -78, principal: 'Sucre' })
+  assert.match(t, /referencia: Junto al parque\nURL de dirección: https:\S+-78\.000000$/)
+  assert.equal(ponerUrlEnDireccion('x\nURL de dirección: y', null, null), 'x')
+})
+test('la dirección guardada devuelve su punto', () => {
+  assert.deepEqual(puntoDeDireccion(ponerUrlEnDireccion('x', -0.18, -78.46)), { lat: -0.18, lng: -78.46 })
+  assert.equal(puntoDeDireccion('Calle principal: x'), null)
 })

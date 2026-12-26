@@ -13,7 +13,7 @@ import { emailPareceValido, limpiarEmail } from '@/lib/email-cliente'
 import { direccionSinCiudad } from '@/lib/direccionPedido'
 import MapaPicker from '@/components/maps/MapaPicker'
 import EnlaceMapa from '@/components/maps/EnlaceMapa'
-import { puntoValido, ponerCallesEnDireccion } from '@/lib/ubicacionMapa'
+import { puntoValido, direccionDelMapa, direccionSinUrl, puntoDeDireccion, urlCambio } from '@/lib/ubicacionMapa'
 import { AREAS, TALLAS, TALLAS_ADULTO, TALLAS_NINO, opcionesConValor, valorFueraDeLista } from '@/lib/catalogo-pedido'
 import InputDinero from '@/components/InputDinero'
 
@@ -384,8 +384,8 @@ export default function EditarPedidoPage() {
                 </div>
                 <div>
                   <label className="label" htmlFor={idCampo('direccion')}>Dirección completa</label>
-                  <textarea id={idCampo('direccion')} className="input resize-none text-sm leading-relaxed" rows={4} value={direccionEdit}
-                    autoComplete="off" onChange={e=>setDireccionEdit(e.target.value)} placeholder={'Calle principal: \nCalle secundaria: \nLugar de referencia: '} />
+                  <textarea id={idCampo('direccion')} className="input resize-none text-sm leading-relaxed" rows={6} value={direccionEdit}
+                    autoComplete="off" onChange={e=>{ const v = e.target.value; if (urlCambio(direccionEdit, v)) setPuntoEdit(puntoDeDireccion(v)); setDireccionEdit(v) }} placeholder={'Calle principal: \nCalle secundaria: \nLugar de referencia: '} />
                 </div>
                 <div className="space-y-2">
                   <button type="button" onClick={() => setVerMapa(v => !v)} aria-expanded={verMapa}
@@ -396,13 +396,13 @@ export default function EditarPedidoPage() {
                     <MapaPicker lat={puntoEdit?.lat} lng={puntoEdit?.lng} onSelect={(u) => {
                       setPuntoEdit({ lat: u.lat, lng: u.lng })
                       if (u.ciudad) setCiudadEdit(u.ciudad)
-                      setDireccionEdit(d => ponerCallesEnDireccion(d, u))
+                      setDireccionEdit(d => direccionDelMapa(d, u))
                     }} />
                   )}
                   {puntoEdit && (direccionEdit !== o?.direccion || ciudadEdit !== o?.ciudad) && JSON.stringify(puntoEdit) === o?.punto && (
                     <p role="status" className="text-yellow-400 text-xs">Cambiaste la dirección, pero el punto del mapa sigue siendo el anterior. Muévelo o quítalo: el QR de la hoja lleva ahí.</p>
                   )}
-                  <EnlaceMapa lat={puntoEdit?.lat} lng={puntoEdit?.lng} onQuitar={() => setPuntoEdit(null)} />
+                  <EnlaceMapa lat={puntoEdit?.lat} lng={puntoEdit?.lng} onQuitar={() => { setPuntoEdit(null); setDireccionEdit(direccionSinUrl) }} />
                 </div>
                 <div>
                   <label className="label" htmlFor={idCampo('email')}>Email</label>

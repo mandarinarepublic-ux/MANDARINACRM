@@ -20,7 +20,7 @@ import { resolverPendientes } from '@/lib/productoPendiente'
 import { llaveBorrador, armarBorrador, borradorVigente, hayTrabajo, resumenBorrador, haceCuanto } from '@/lib/borradorPedido'
 import { useDialogo } from '@/lib/useDialogo'
 import EnlaceMapa from '@/components/maps/EnlaceMapa'
-import { puntoValido, ponerCallesEnDireccion } from '@/lib/ubicacionMapa'
+import { puntoValido, direccionDelMapa, direccionSinUrl, puntoDeDireccion, urlCambio } from '@/lib/ubicacionMapa'
 import { claveCelular, celularEscrito, motivoSinFicha, celularSirveParaBuscar, fichasPorCelular, rellenarConFicha, mismaFicha } from '@/lib/clientePorCelular'
 import { fotosDeUrl, leerFotoPedido, agregarFotoPago } from '@/lib/fotoDesdeInbox'
 
@@ -60,7 +60,8 @@ function plantillaVacia(texto) {
   // ("Calle principal: valor") cuenta si tiene valor; una línea de TEXTO LIBRE
   // (sin ":") cuenta si tiene algo escrito. Así se acepta la dirección escrita
   // libremente, no solo con la plantilla.
-  return String(texto || '').split('\n').every(linea => {
+  // El link del mapa no cuenta: no reemplaza a la calle escrita.
+  return direccionSinUrl(texto).split('\n').every(linea => {
     const l = linea.trim()
     if (!l) return true
     if (l.includes(':')) return !l.split(':').slice(1).join(':').trim()
@@ -567,12 +568,21 @@ function NuevoPedidoContenido() {
   function ubicacionElegida(u) {
     setLatitud(u.lat)
     setLongitud(u.lng)
-    setCliente(p => ({ ...p, ciudad: u.ciudad || p.ciudad, direccion: ponerCallesEnDireccion(p.direccion, u) }))
+    setCliente(p => ({ ...p, ciudad: u.ciudad || p.ciudad, direccion: direccionDelMapa(p.direccion, u) }))
   }
 
   function quitarPunto() {
     setLatitud(null)
     setLongitud(null)
+    setCliente(p => ({ ...p, direccion: direccionSinUrl(p.direccion) }))
+  }
+
+  // El punto va siempre con la dirección cargada: si la guardada trae su link, se
+  // recupera; si no, se quita, o el QR llevaría a la casa de otro cliente.
+  function puntoDeLaFicha(direccion) {
+    const p = puntoDeDireccion(direccion)
+    setLatitud(p?.lat ?? null)
+    setLongitud(p?.lng ?? null)
   }
 
   async function buscarPorCelular(celular, cedula) {
@@ -596,8 +606,7 @@ function NuevoPedidoContenido() {
     }
   }
 
-  // Carga una ficha en el formulario. El punto del mapa era de la dirección
-  // anterior: se quita, o el QR llevaría a la casa de otro cliente.
+  // Carga una ficha en el formulario.
   function usarFicha(f) {
     // Si ya había OTRA ficha cargada, sus datos no se mezclan con los de esta.
     const base = clienteId ? { direccion: PLANTILLA_DIRECCION } : cliente
@@ -605,8 +614,9 @@ function NuevoPedidoContenido() {
     setClienteId(f.CLIENTE_ID)
     cedulaFichaRef.current = String(f.CEDULA || '')
     celularBuscadoRef.current = claveCelular(base.celular || f.CELULAR)
-    setCliente(rellenarConFicha(base, f, direccionSinCiudad(f.DIRECCION)))
-    quitarPunto()
+    const nuevo = rellenarConFicha(base, f, direccionSinCiudad(f.DIRECCION))
+    setCliente(nuevo)
+    puntoDeLaFicha(nuevo.direccion)
     if (ced) {
       const t = inferirTipo(ced)
       setTipoId(t); setEmitirFactura(tipoIdMeta(t).factura)
@@ -1167,7 +1177,7 @@ function NuevoPedidoContenido() {
                 const ced = String(c.CEDULA||c.cedula||'').trim()
                 cedulaFichaRef.current = ced
                 celularBuscadoRef.current = claveCelular(c.CELULAR||c.celular)
-                quitarPunto()
+                puntoDeLaFicha(c.DIRECCION||c.direccion)
                 setCliente({ nombre: c.NOMBRE||c.nombre||'', cedula: ced, celular: String(c.CELULAR||c.celular||''), email: c.EMAIL||c.email||'', ciudad: c.CIUDAD||c.ciudad||'', direccion: direccionSinCiudad(c.DIRECCION||c.direccion) || PLANTILLA_DIRECCION })
                 const t = inferirTipo(ced); setTipoId(t); setEmitirFactura(tipoIdMeta(t).factura)
                 setClienteKey(k => k + 1)
@@ -1349,14 +1359,19 @@ function NuevoPedidoContenido() {
                       <label htmlFor={idCampo('direccion')} className="block text-xs text-gray-500 mb-1">Dirección completa *</label>
                       {/* Llega con las etiquetas del formato de la empresa ya
                           escritas; el vendedor completa al lado de cada una. */}
-                      <textarea id={idCampo('direccion')} ref={refDireccion} autoComplete="off" name="x-direccion" rows={4}
+                      <textarea id={idCampo('direccion')} ref={refDireccion} autoComplete="off" name="x-direccion" rows={6}
                         className={`input resize-none leading-relaxed ${faltaVisible('direccion') && plantillaVacia(cliente.direccion) ? 'border-yellow-500/40' : ''}`}
                         placeholder={PLANTILLA_DIRECCION}
                         value={cliente.direccion}
                         aria-invalid={(faltaVisible('direccion') && plantillaVacia(cliente.direccion)) || undefined}
                         aria-describedby={idCampo('direccion-ayuda')}
                         onBlur={() => marcarTocado('direccion')}
-                        onChange={e => setCliente(p => ({...p, direccion: e.target.value}))} />
+                        onChange={e => {
+                          const v = e.target.value
+                          // Borrar o cambiar la línea del link también mueve el punto (y el QR).
+                          if (urlCambio(cliente.direccion, v)) puntoDeLaFicha(v)
+                          setCliente(p => ({...p, direccion: v}))
+                        }} />
                       <p id={idCampo('direccion-ayuda')} className="text-xs text-gray-600 mt-1">Completa cada línea. La ciudad se guarda aparte, en el campo de arriba.</p>
                     </div>
                     {buildDireccion() && (

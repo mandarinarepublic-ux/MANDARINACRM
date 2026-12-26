@@ -4,7 +4,7 @@ import { paginarItems, paginarItemsCliente, distribuirFilasCliente } from '@/lib
 import { imagenAncho, fotoPrincipal } from '@/lib/imagenes'
 import { entregadaEnTienda } from '@/lib/prenda-se-fabrica'
 import TextoLineas from './TextoLineas'
-import { linkGoogleMaps } from '@/lib/ubicacionMapa'
+import { linkGoogleMaps, direccionSinUrl } from '@/lib/ubicacionMapa'
 import { qrDataUrl } from '@/lib/qr'
 
 // Re-export por compatibilidad: las pantallas ya importaban paginarItems desde aquí.
@@ -256,7 +256,11 @@ export function PdfGraciasPagina({
                 <div style={{ fontSize:'13px', color:'#1a1a1a', fontWeight:'800', lineHeight:1.4, marginBottom:'2px' }}>Ciudad: {pedido?.CIUDAD_PEDIDO || cliente?.CIUDAD}</div>
               )}
               {(pedido?.DIRECCION_TEXTO || pedido?.DIRECCION_PEDIDO) && (
-                <TextoLineas texto={pedido.DIRECCION_TEXTO||pedido.DIRECCION_PEDIDO} style={{ fontSize:'13px', color:'#1a1a1a', fontWeight:'600', lineHeight:1.4 }} />
+                <TextoLineas texto={linkMapa ? direccionSinUrl(pedido.DIRECCION_TEXTO||pedido.DIRECCION_PEDIDO) : (pedido.DIRECCION_TEXTO||pedido.DIRECCION_PEDIDO)} style={{ fontSize:'13px', color:'#1a1a1a', fontWeight:'600', lineHeight:1.4 }} />
+              )}
+              {/* En letra chica: la primera hoja está justa y otra línea grande empuja las prendas. */}
+              {linkMapa && (
+                <div style={{ fontSize:'10px', color:'#1a56db', fontWeight:'600', lineHeight:1.4, wordBreak:'break-all' }}>URL de dirección: {linkMapa}</div>
               )}
             </div>
           )}

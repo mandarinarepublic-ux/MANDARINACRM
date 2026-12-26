@@ -13,7 +13,7 @@ import ConversacionPanel from '@/components/pedido/ConversacionPanel'
 import Origen from './Origen'
 import { capturarHojasComoJpg, pesoKbDataUrl, dejarPintar, pdfDataUrlDesdeIds, ponerEnlaces } from '@/lib/generarPdf'
 import EnlaceMapa from '@/components/maps/EnlaceMapa'
-import { linkGoogleMaps } from '@/lib/ubicacionMapa'
+import { linkGoogleMaps, direccionSinUrl } from '@/lib/ubicacionMapa'
 import { enviarHojaPedido, avisarHojaFallida } from '@/lib/aviso-padre'
 import { numeroWhatsapp, mensajeWhatsappPedido, urlWhatsapp, dataUrlABlob } from '@/lib/whatsappPedido'
 import { botonFactura } from '@/lib/facturas-visibilidad'
@@ -811,7 +811,8 @@ export default function PedidoDetailPage() {
                     {linkGoogleMaps(pedido.LATITUD, pedido.LONGITUD) ? (
                       <a href={linkGoogleMaps(pedido.LATITUD, pedido.LONGITUD)} target="_blank" rel="noopener noreferrer"
                         aria-label="Abrir la dirección en Google Maps" className="text-mandarina-400 hover:underline">
-                        <TextoLineas texto={pedido.DIRECCION_TEXTO||pedido.DIRECCION_PEDIDO} style={{ textAlign:"right" }} />
+                        {/* El link va justo debajo, con sus botones. */}
+                        <TextoLineas texto={direccionSinUrl(pedido.DIRECCION_TEXTO||pedido.DIRECCION_PEDIDO)} style={{ textAlign:"right" }} />
                       </a>
                     ) : (
                       <TextoLineas texto={pedido.DIRECCION_TEXTO||pedido.DIRECCION_PEDIDO} style={{ textAlign:"right" }} />
