@@ -66,6 +66,7 @@ En Nueva Venta y Editar pedido, Personalizado pide primero **Hoodie / Camiseta**
 - ☠️ Corre en el dominio del CRM, con la sesión del vendedor: por eso NO carga diseños por enlace (`#d=` de IND se quitó), fabric está en el repo y `/disenador` tiene su propia CSP en `next.config.js`. Al traer una versión nueva de IND hay que repetir esos cambios.
 - Paso 2: el botón «Ocultar / Mostrar productos» pliega el catálogo o el formulario (sin borrar lo escrito); en Nueva Venta se pliega solo al agregar una prenda.
 - Debajo de la prenda se escribe el color elegido (y el de cada parte, si va en otro).
+- Celular: la prenda va chica (26.6vh) y los lados y el menú Prenda/Colores/Diseños/Texto quedan fijos; al elegir un diseño crece (46vh, clase `crm-grande`) y con «✓ OK» vuelve. ☠️ El tamaño cambia solo con el dedo levantado: si cambia mientras se toca, el diseño salta de lugar.
 - «Atrás» del celular cierra el diseñador, no la venta. Un diseño sin pasar al formulario frena «Siguiente».
 - El recorte de fondo con IA corre en el navegador (baja el modelo de jsdelivr y Hugging Face); si falla, recorta por color.
 

@@ -20,3 +20,18 @@ html,body{margin:0;background:#eef2ef}
 /* El nombre del color elegido, debajo de la prenda. */
 #est .crm-color{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 8px;font:600 15px/1.25 Manrope,sans-serif;color:#10282d;text-align:center}
 #est .crm-color i{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid #8b9994}#est .crm-color b{font-weight:800}
+/* Celular (pedido de Rodrigo): prenda 30% más chica (era 38vh) y el menú Prenda/Colores/Diseños/Texto siempre a la vista.
+   Con un diseño elegido (.crm-grande) la prenda crece para ubicarlo; con OK vuelve a su tamaño. --crm-alto lo mide puente.js. */
+@media(max-width:860px){
+#est.ux8 #armador .col-stage{padding-bottom:4px}
+#est.ux8 #armador .col-stage .stage{width:min(100%,26.6vh)}
+#est.ux8.crm-grande #armador .col-stage .stage{width:min(100%,46vh)}
+#est .crm-color{margin:2px 0 4px;font-size:14px}#est .crm-color i{width:16px;height:16px}
+#est.ux8.crm-grande .crm-color{display:none}
+#est.ux8 .u8-riel{position:sticky;top:var(--crm-alto,0px);z-index:5;background:#fff;margin:0 -14px;padding:4px 14px 6px}
+#est.ux8 .u8{padding-top:0}
+#est.ux8 .u8-riel button{gap:0;padding:2px 0 0}#est.ux8 .u8-riel i{height:32px}#est.ux8 .u8-riel button.on i{transform:none}
+#est.ux8.crm-grande .stage .u7-hist{left:-8px;margin-left:0}#est.ux8.crm-grande .stage .ux-realbtn{right:-8px;margin-right:0}
+#est.ux8 .u8-res small{display:none}#est.ux8 .u8-res b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#est.ux8 .u8-bar .u8-ver{min-height:46px}
+}

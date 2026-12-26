@@ -58,9 +58,14 @@
   // cambia con las otras tres. Se puede deshacer con la flecha.
   var equis = new fabric.Control({
     x: 0.5, y: -0.5, cursorStyle: 'pointer', actionName: 'quitar',
-    sizeX: 28, sizeY: 28, touchSizeX: 44, touchSizeY: 44,
+    sizeX: 28, sizeY: 28, touchSizeX: 36, touchSizeY: 36,
+    // ☠️ Por fuera de la esquina: encima, tapaba los diseños chicos y al moverlos los borraba.
+    offsetX: 15, offsetY: -15,
     actionHandler: function () { return false },
-    mouseUpHandler: function () { $('.est-borrar').click(); return true },
+    mouseUpHandler: function (e, t, x, y) {
+      if (Math.hypot(x - t.ex, y - t.ey) < 25) $('.est-borrar').click()   // un toque, no un arrastre
+      return true
+    },
     render: function (c, x, y) {
       c.save(); c.translate(x, y)
       c.beginPath(); c.arc(0, 0, 13, 0, Math.PI * 2)
@@ -141,6 +146,25 @@
   // Cambia por la paleta, por partes, por prenda o al deshacer: siempre tras un toque.
   document.addEventListener('click', function () { setTimeout(pintarColor, 0); setTimeout(pintarColor, 400) }, true)
   pintarColor()
+
+  // En el celular la prenda cambia de tamaño al elegir un diseño (puente.css): el lienzo
+  // se reajusta y el menú se pega justo debajo, mida lo que mida.
+  var alto = $('.col-stage')
+  new ResizeObserver(function () {
+    $('#est').style.setProperty('--crm-alto', Math.floor(alto.offsetHeight) + 'px')
+    window.dispatchEvent(new Event('resize'))
+  }).observe(alto)
+  // ☠️ Solo con el dedo ya levantado: si la prenda crece mientras se toca el diseño, el
+  // diseño salta de lugar.
+  var tocando = false
+  function tamano() { if (!tocando) $('#est').classList.toggle('crm-grande', !!C.canvas.getActiveObject()) }
+  ;['selection:created', 'selection:updated', 'selection:cleared'].forEach(function (e) { C.canvas.on(e, function () { setTimeout(tamano, 0) }) })
+  ;['mousedown', 'touchstart'].forEach(function (e) { C.canvas.upperCanvasEl.addEventListener(e, function () { tocando = true }, true) })
+  ;['mouseup', 'touchend', 'touchcancel'].forEach(function (e) {
+    window.addEventListener(e, function (ev) { if (!(ev.touches && ev.touches.length)) { tocando = false; setTimeout(tamano, 0) } }, true)
+  })
+  var ok = $('.u7-cab button')
+  if (ok) ok.textContent = '✓ OK'
 
   // Sin ventanas del navegador (en el celular estorban y en un marco pueden no abrir):
   // «Empezar de cero» pide un segundo toque y los avisos salen abajo.

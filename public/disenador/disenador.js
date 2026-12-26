@@ -7772,6 +7772,7 @@
       },
       S: S,
       ORDER: ORDER,
+      canvas: canvas,
       guardar: saveView,
       lista: function () {
         return calcular().lista;
