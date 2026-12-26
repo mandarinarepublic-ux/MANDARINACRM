@@ -1,0 +1,70 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { puntoValido, linkGoogleMaps, partesDeGoogle, ponerCallesEnDireccion } from '../lib/ubicacionMapa.js'
+import { qrDataUrl } from '../lib/qr.js'
+import { enlacesDeHoja } from '../lib/generarPdf.js'
+
+const comp = (long_name, ...types) => ({ long_name, types })
+const PLANTILLA = 'Calle principal: \nCalle secundaria: \nLugar de referencia: '
+
+test('sin punto no hay link: vacío y null no son 0', () => {
+  for (const [a, b] of [['', ''], [null, null], [undefined, 1], [0, 0], [91, 0], ['x', 1]]) {
+    assert.equal(puntoValido(a, b), null)
+    assert.equal(linkGoogleMaps(a, b), '')
+  }
+})
+test('el link sale de las coordenadas, aunque vengan como texto de la base', () => {
+  assert.equal(linkGoogleMaps('-0.1807', '-78.4678'), 'https://maps.google.com/?q=-0.180700,-78.467800')
+})
+test('ciudad, calle con número y secundaria del cruce en el texto', () => {
+  assert.deepEqual(partesDeGoogle([{
+    formatted_address: 'Av. Amazonas N34-451 y Av. Atahualpa, Quito 170135, Ecuador',
+    address_components: [comp('N34-451', 'street_number'), comp('Avenida Amazonas', 'route'), comp('Quito', 'locality', 'political')],
+  }]), { ciudad: 'Quito', principal: 'Avenida Amazonas N34-451', secundaria: 'Av. Atahualpa' })
+})
+test('secundaria desde un cruce, solo si es de la misma calle', () => {
+  const calle = { formatted_address: 'Olmedo, Ambato', address_components: [comp('Olmedo', 'route'), comp('Ambato', 'locality')] }
+  const cruce = (t) => ({ formatted_address: t, address_components: [comp(t, 'intersection')] })
+  assert.equal(partesDeGoogle([calle, cruce('Montalvo & Olmedo')]).secundaria, 'Montalvo')
+  assert.equal(partesDeGoogle([calle, cruce('Bolívar & Sucre')]).secundaria, '')
+})
+test('«Ramón y Cajal» no se parte en dos calles', () => {
+  assert.equal(partesDeGoogle([{ formatted_address: 'Ramón y Cajal, Quito', address_components: [comp('Ramón y Cajal', 'route')] }]).secundaria, '')
+})
+test('código plus o calle sin nombre: no se inventa la calle', () => {
+  const r = partesDeGoogle([
+    { formatted_address: 'RG9J+2X Quito', address_components: [comp('RG9J+2X', 'plus_code'), comp('Quito', 'locality')] },
+    { formatted_address: 'Unnamed Road, Quito', address_components: [comp('Unnamed Road', 'route')] },
+  ])
+  assert.deepEqual(r, { ciudad: 'Quito', principal: '', secundaria: '' })
+})
+test('acepta la forma nueva de Places (longText)', () => {
+  assert.equal(partesDeGoogle([{ formattedAddress: 'x', addressComponents: [{ longText: 'Cuenca', types: ['locality'] }] }]).ciudad, 'Cuenca')
+  assert.deepEqual(partesDeGoogle(null), { ciudad: '', principal: '', secundaria: '' })
+})
+test('llena la plantilla y conserva la referencia', () => {
+  const t = ponerCallesEnDireccion(PLANTILLA + 'casa blanca', { principal: 'Olmedo', secundaria: 'Montalvo' })
+  assert.equal(t, 'Calle principal: Olmedo\nCalle secundaria: Montalvo\nLugar de referencia: casa blanca')
+})
+test('otra calle sin secundaria: la vieja se vacía; misma calle: se conserva', () => {
+  const t = 'Calle principal: Olmedo\nCalle secundaria: Montalvo\nLugar de referencia: x'
+  assert.match(ponerCallesEnDireccion(t, { principal: 'Bolívar' }), /secundaria: \n/)
+  assert.match(ponerCallesEnDireccion(t, { principal: 'OLMEDO' }), /secundaria: Montalvo/)
+})
+test('un texto libre no se pierde: pasa a la referencia', () => {
+  assert.match(ponerCallesEnDireccion('Junto al Supermaxi\ncasa 3', { principal: 'Olmedo' }), /referencia: Junto al Supermaxi, casa 3$/)
+})
+test('sin calle no se toca lo escrito', () => {
+  assert.equal(ponerCallesEnDireccion('lo mío', { secundaria: 'x' }), 'lo mío')
+})
+test('el QR es una imagen propia, sin servicio externo', () => {
+  assert.match(qrDataUrl(linkGoogleMaps(-0.18, -78.46)), /^data:image\/gif;base64,/)
+})
+test('los enlaces del PDF caen sobre la dirección, también con la hoja escalada', () => {
+  const caja = (left, top, width, height) => ({ getBoundingClientRect: () => ({ left, top, width, height }) })
+  const hoja = {
+    ...caja(100, 0, 397, 561.5),
+    querySelectorAll: () => [{ ...caja(100 + 198.5, 0, 198.5, 561.5), dataset: { linkMapa: 'https://maps.google.com/?q=1,2' } }],
+  }
+  assert.deepEqual(enlacesDeHoja(hoja), [{ url: 'https://maps.google.com/?q=1,2', x: 105, y: 0, w: 105, h: 297 }])
+})

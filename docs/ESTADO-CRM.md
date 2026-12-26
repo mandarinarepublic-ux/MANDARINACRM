@@ -58,6 +58,12 @@ La predicción del ~16-nov apuntaba a `gastoPorAnuncio` (por tienda), que todav�
 
 ## Qué está en producción
 
+### Pedido nuevo: celular y mapa (25-dic-2026)
+- El **celular** rellena igual que la cédula (`lib/clientePorCelular.js`). Varias fichas → elige el vendedor; en 4 o más es un número compartido y no ofrece nada. Si cambian la cédula de una ficha cargada, ya no se pisa la ficha.
+- El **mapa** llena ciudad y calles, que siguen visibles y editables (`lib/ubicacionMapa.js`, `MapaPicker.js`). Usa Places API (New): `AutocompleteSuggestion`, no `Autocomplete`.
+- El link y el **QR** de la hoja salen de `latitud/longitud`, nunca del texto. Si un PATCH cambia la dirección sin mandar el punto, el servidor lo borra.
+- La llave está limitada a `crm.apps.mandarinaec.com`: **en local y en Preview el mapa no carga**. Tope de 150 usos al día por cuota en Google Cloud.
+
 **🔮 Mandi, la ayudante de la tienda: `/mandi` (16-dic).** Se instala en el celular con su
 propio ícono. Busca por celular, número o nombre y dice en qué va el pedido, en pantalla y
 en voz. Solo lectura, SIN IA (`lib/mandi.js`), con la sesión y el alcance del Historial.

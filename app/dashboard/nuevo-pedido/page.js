@@ -19,6 +19,9 @@ import { nuevoUid } from '@/lib/itemPlegado'
 import { resolverPendientes } from '@/lib/productoPendiente'
 import { llaveBorrador, armarBorrador, borradorVigente, hayTrabajo, resumenBorrador, haceCuanto } from '@/lib/borradorPedido'
 import { useDialogo } from '@/lib/useDialogo'
+import EnlaceMapa from '@/components/maps/EnlaceMapa'
+import { puntoValido, ponerCallesEnDireccion } from '@/lib/ubicacionMapa'
+import { claveCelular, celularSirveParaBuscar, fichasPorCelular, rellenarConFicha, mismaFicha } from '@/lib/clientePorCelular'
 import { fotosDeUrl, leerFotoPedido, agregarFotoPago } from '@/lib/fotoDesdeInbox'
 
 const TIENDAS = ['MANDARINA', 'INDSTORE', 'SUCURSAL']
@@ -113,7 +116,11 @@ function NuevoPedidoContenido() {
   const [tipoId, setTipoId] = useState('CEDULA')
   const [cedulaError, setCedulaError] = useState('')
   const [celularError, setCelularError] = useState('')
+  // Fichas encontradas por cédula o celular, para ofrecer autocompletar. Una
+  // lista: el mismo celular puede estar en varias fichas y elige el vendedor.
   const [clienteExistente, setClienteExistente] = useState(null)
+  const cedulaFichaRef = useRef('')      // la cédula de la ficha cargada (clienteId)
+  const celularBuscadoRef = useRef('')   // el último consultado: no se pregunta dos veces por el mismo
   const refDireccion = useRef(null)
   // Paso 1 sin regaños antes de empezar: los avisos de "falta" (bordes
   // amarillos, "necesitas el correo") salían con el formulario VACÍO, antes de
@@ -147,7 +154,6 @@ function NuevoPedidoContenido() {
     })
   }, [])
   const [pagos, setPagos] = useState([{ tipo: 'EFECTIVO', monto: '', notas: '' }])
-  const [direccionTexto, setDireccionTexto] = useState('')
   const [latitud, setLatitud] = useState(null)
   const [longitud, setLongitud] = useState(null)
   // Vacío = la fecha automática (3 días laborables). Solo se llena si el vendedor
@@ -216,7 +222,7 @@ function NuevoPedidoContenido() {
   //   · Cliente ya registrado → Escape = "No, seguir".
   //   · Confirmar factura → Escape = Cancelar (no crea nada).
   const cajaBorradorRef = useDialogo(!!borradorOfrecido, null)
-  const cajaClienteRef = useDialogo(!!clienteExistente, () => setClienteExistente(null))
+  const cajaClienteRef = useDialogo(!!clienteExistente && !borradorOfrecido, () => setClienteExistente(null))
   const cajaFacturaRef = useDialogo(confirmFactura, () => cancelarFactura())
   // «Cancelar» del primer paso: con algo escrito pregunta antes de borrarlo.
   const [confirmCancelar, setConfirmCancelar] = useState(false)
@@ -267,6 +273,9 @@ function NuevoPedidoContenido() {
         setCedulaError(validarIdentificacion(t, cedulaUrl) || '')
       }
     }
+    // El celular que viene del inbox también rellena, salvo que el cliente ya
+    // haya mandado sus datos por el formulario de WhatsApp.
+    if (!cedulaUrl && u.rol !== 'VENDEDOR_YAW') buscarPorCelular(celularUrl, '')
     // Modo YAW: precargar cliente fijo y saltar directo a productos
     if (u.rol === 'VENDEDOR_YAW') {
       setTienda('YAW')
@@ -390,7 +399,7 @@ function NuevoPedidoContenido() {
   const llave = user ? llaveBorrador(user.id, { embed: esEmbed, celular: searchParams?.get('celular') || '' }) : null
   const estadoBorrador = {
     tienda, clienteId, cliente, tipoId, emitirFactura, usarMapa, items, pagos,
-    direccionTexto, latitud, longitud, fechaEntrega, notasVendedor, step, sucursalIdVendido,
+    latitud, longitud, fechaEntrega, notasVendedor, step, sucursalIdVendido,
   }
   const conTrabajo = hayTrabajo(estadoBorrador)
 
@@ -473,13 +482,16 @@ function NuevoPedidoContenido() {
     if (!d) return
     if (d.tienda) setTienda(d.tienda)
     setClienteId(d.clienteId ?? null)
-    if (d.cliente) setCliente(d.cliente)
+    cedulaFichaRef.current = d.clienteId ? String(d.cliente?.cedula || '') : ''
+    celularBuscadoRef.current = claveCelular(d.cliente?.celular)
+    setClienteExistente(null)
+    // Borradores de antes: con el mapa activo la dirección iba en `direccionTexto`.
+    if (d.cliente) setCliente(d.direccionTexto && plantillaVacia(d.cliente.direccion) ? { ...d.cliente, direccion: d.direccionTexto } : d.cliente)
     if (d.tipoId) setTipoId(d.tipoId)
     if (typeof d.emitirFactura === 'boolean') setEmitirFactura(d.emitirFactura)
     setUsarMapa(!!d.usarMapa)
     setItems((d.items || []).map(it => (it && it._uid ? it : { ...it, _uid: nuevoUid() })))
     if (Array.isArray(d.pagos) && d.pagos.length) setPagos(d.pagos)
-    setDireccionTexto(d.direccionTexto || '')
     setLatitud(d.latitud ?? null)
     setLongitud(d.longitud ?? null)
     // La fecha que eligió a mano se respeta solo si todavía cumple la regla (el
@@ -522,7 +534,6 @@ function NuevoPedidoContenido() {
   // Solo la dirección: la ciudad es un campo aparte (ciudadPedido). Si un
   // borrador viejo trae una línea "CIUDAD: X" dentro del texto, se quita.
   function buildDireccion() {
-    if (usarMapa) return direccionTexto
     return direccionSinCiudad(cliente.direccion)
   }
 
@@ -539,10 +550,63 @@ function NuevoPedidoContenido() {
     TIENDA_ID: tienda === 'SUCURSAL' ? 'MANDARINA' : tienda,
     DIRECCION_TEXTO: buildDireccion(),
     CIUDAD_PEDIDO: (cliente.ciudad || '').trim(),
+    LATITUD: latitud,
+    LONGITUD: longitud,
     MONTO_TOTAL: montoTotal.toFixed(2),
     MONTO_ABONADO: montoAbonado.toFixed(2),
     ESTADO_PAGO: montoAbonado >= montoTotal - 0.01 ? 'PAGADO' : 'ABONO',
     items: itemsParaPreview(items),
+  }
+
+  // Punto elegido en el mapa: llena ciudad y calles, que siguen editables. Lo
+  // que Google no sabe no se toca.
+  function ubicacionElegida(u) {
+    setLatitud(u.lat)
+    setLongitud(u.lng)
+    setCliente(p => ({ ...p, ciudad: u.ciudad || p.ciudad, direccion: ponerCallesEnDireccion(p.direccion, u) }))
+  }
+
+  function quitarPunto() {
+    setLatitud(null)
+    setLongitud(null)
+  }
+
+  async function buscarPorCelular(celular, cedula) {
+    const clave = claveCelular(celular)
+    if (!celularSirveParaBuscar(celular) || clave === celularBuscadoRef.current) return
+    celularBuscadoRef.current = clave
+    try {
+      const r = await fetch(`/api/clientes?q=${clave}`)
+      if (!r.ok) throw new Error(`Error ${r.status}`)
+      const d = await r.json()
+      // Mientras se buscaba cambiaron el celular: esta respuesta ya no aplica.
+      if (celularBuscadoRef.current !== clave) return
+      const fichas = fichasPorCelular(d.clientes, celular, cedula)
+      if (fichas.length) setClienteExistente(fichas)
+    } catch (e) {
+      celularBuscadoRef.current = '' // que se pueda volver a intentar
+    }
+  }
+
+  // Carga una ficha en el formulario. El punto del mapa era de la dirección
+  // anterior: se quita, o el QR llevaría a la casa de otro cliente.
+  function usarFicha(f) {
+    // Si ya había OTRA ficha cargada, sus datos no se mezclan con los de esta.
+    const base = clienteId ? { direccion: PLANTILLA_DIRECCION } : cliente
+    const ced = String(f.CEDULA || base.cedula || '').trim()
+    setClienteId(f.CLIENTE_ID)
+    cedulaFichaRef.current = String(f.CEDULA || '')
+    celularBuscadoRef.current = claveCelular(base.celular || f.CELULAR)
+    setCliente(rellenarConFicha(base, f, direccionSinCiudad(f.DIRECCION)))
+    quitarPunto()
+    if (ced) {
+      const t = inferirTipo(ced)
+      setTipoId(t); setEmitirFactura(tipoIdMeta(t).factura)
+      setCedulaError(validarIdentificacion(t, ced) || '')
+    }
+    setCelularError(validarCelular(String(base.celular || f.CELULAR || '')) || '')
+    setClienteKey(k => k + 1)
+    setClienteExistente(null)
   }
 
   // Cambiar tipo de identificación: revalida y ajusta la factura.
@@ -564,7 +628,7 @@ function NuevoPedidoContenido() {
     if (!cliente.ciudad.trim()) return 'La ciudad de entrega es obligatoria'
     // La dirección acepta TEXTO LIBRE; la plantilla es solo una recomendación de
     // formato. Solo se exige que haya contenido real (no las etiquetas vacías).
-    if (!usarMapa && (!cliente.direccion.trim() || plantillaVacia(cliente.direccion))) {
+    if (!cliente.direccion.trim() || plantillaVacia(cliente.direccion)) {
       return 'La dirección completa es obligatoria'
     }
     if (emitirFactura && !cliente.email.trim()) return '⚠️ Para emitir factura necesitas el correo del cliente'
@@ -736,12 +800,13 @@ function NuevoPedidoContenido() {
     // Una sola fuente para la dirección: la misma que se muestra en el preview y
     // en el PDF. Antes aquí se rearmaba con join(': ') y quedaba distinta.
     const direccionFinal = buildDireccion()
-    const clienteDireccion = usarMapa ? direccionTexto : direccionSinCiudad(cliente.direccion)
 
     // Para YAW no actualizamos el cliente (es un cliente compartido de tienda)
     // Si esto falla (sin internet), se suelta el candado: si no, el botón quedaría
     // en «Guardando…» para siempre.
-    if (clienteId && !isYAW) {
+    // Con OTRA cédula es otra persona: no se pisa la ficha cargada; el servidor
+    // busca o crea la que corresponde.
+    if (clienteId && !isYAW && mismaFicha(cedulaFichaRef.current, cliente.cedula)) {
       try {
       await fetch(`/api/clientes/${clienteId}`, {
         method: 'PATCH',
@@ -752,7 +817,7 @@ function NuevoPedidoContenido() {
           CELULAR: String(cliente.celular),
           EMAIL: cliente.email || '',
           CIUDAD: cliente.ciudad || '',
-          DIRECCION: clienteDireccion,
+          DIRECCION: direccionFinal,
         }),
       })
       } catch (e) {
@@ -1041,7 +1106,7 @@ function NuevoPedidoContenido() {
           )}
 
           {/* Modal: cliente ya existe (reemplaza window.confirm nativo) */}
-          {clienteExistente && (
+          {clienteExistente && !borradorOfrecido && (
             <div className="fixed inset-0 bg-black/80 z-50 flex items-end sm:items-center justify-center p-4"
               onClick={e => e.target === e.currentTarget && setClienteExistente(null)}>
               <div ref={cajaClienteRef} role="dialog" aria-modal="true" aria-labelledby={idCampo('existe-titulo')}
@@ -1050,24 +1115,37 @@ function NuevoPedidoContenido() {
                   <span className="text-2xl" aria-hidden="true">👤</span>
                   <h3 id={idCampo('existe-titulo')} className="text-white font-semibold text-base">Cliente ya registrado</h3>
                 </div>
-                <div className="bg-gray-800/60 rounded-xl px-4 py-3 space-y-1.5 text-sm">
-                  <div className="flex justify-between gap-4"><span className="text-gray-500">Nombre</span><span className="text-white text-right">{clienteExistente.NOMBRE}</span></div>
-                  <div className="flex justify-between gap-4"><span className="text-gray-500">Celular</span><span className="text-white text-right">{clienteExistente.CELULAR || '—'}</span></div>
-                  <div className="flex justify-between gap-4"><span className="text-gray-500">Dirección</span><span className="text-white text-right">{clienteExistente.DIRECCION || 'No registrada'}</span></div>
-                </div>
-                <p className="text-gray-400 text-sm">¿Autocompletar los datos de este cliente?</p>
+                {clienteExistente.length === 1 ? (
+                  <>
+                    <div className="bg-gray-800/60 rounded-xl px-4 py-3 space-y-1.5 text-sm">
+                      <div className="flex justify-between gap-4"><span className="text-gray-500">Nombre</span><span className="text-white text-right">{clienteExistente[0].NOMBRE}</span></div>
+                      <div className="flex justify-between gap-4"><span className="text-gray-500">Cédula</span><span className="text-white text-right">{clienteExistente[0].CEDULA || '—'}</span></div>
+                      <div className="flex justify-between gap-4"><span className="text-gray-500">Celular</span><span className="text-white text-right">{clienteExistente[0].CELULAR || '—'}</span></div>
+                      <div className="flex justify-between gap-4"><span className="text-gray-500">Dirección</span><span className="text-white text-right">{clienteExistente[0].DIRECCION || 'No registrada'}</span></div>
+                    </div>
+                    <p className="text-gray-400 text-sm">¿Autocompletar los datos de este cliente?</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-gray-400 text-sm">Ese celular está en {clienteExistente.length} fichas. ¿Quién es?</p>
+                    <div className="space-y-2 max-h-[50vh] overflow-y-auto">
+                      {clienteExistente.map(f => (
+                        <button key={f.CLIENTE_ID} type="button" onClick={() => usarFicha(f)}
+                          className="w-full text-left bg-gray-800/60 hover:bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 transition-colors">
+                          <span className="block text-white text-sm font-medium">{f.NOMBRE}</span>
+                          <span className="block text-gray-400 text-xs">{[f.CEDULA, f.CIUDAD].filter(Boolean).join(' · ')}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setClienteExistente(null)}
                     className="btn-secondary flex-1 py-3">No, seguir</button>
-                  <button type="button" data-autofocus onClick={() => {
-                    const f = clienteExistente
-                    setClienteId(f.CLIENTE_ID)
-                    const ced = String(f.CEDULA||'')
-                    setCliente({ nombre: f.NOMBRE||'', cedula: ced, celular: String(f.CELULAR||''), email: f.EMAIL||'', ciudad: f.CIUDAD||'', direccion: direccionSinCiudad(f.DIRECCION) || PLANTILLA_DIRECCION })
-                    const t = inferirTipo(ced); setTipoId(t); setEmitirFactura(tipoIdMeta(t).factura)
-                    setClienteKey(k => k+1)
-                    setClienteExistente(null)
-                  }} className="btn-primary flex-1 py-3">Sí, autocompletar</button>
+                  {clienteExistente.length === 1 && (
+                    <button type="button" data-autofocus onClick={() => usarFicha(clienteExistente[0])}
+                      className="btn-primary flex-1 py-3">Sí, autocompletar</button>
+                  )}
                 </div>
               </div>
             </div>
@@ -1078,7 +1156,10 @@ function NuevoPedidoContenido() {
             <div className="space-y-4">
               <BuscadorCliente onSelect={c => {
                 setClienteId(c.CLIENTE_ID || c.id || null)
-                const ced = String(c.CEDULA||c.cedula||'')
+                const ced = String(c.CEDULA||c.cedula||'').trim()
+                cedulaFichaRef.current = ced
+                celularBuscadoRef.current = claveCelular(c.CELULAR||c.celular)
+                quitarPunto()
                 setCliente({ nombre: c.NOMBRE||c.nombre||'', cedula: ced, celular: String(c.CELULAR||c.celular||''), email: c.EMAIL||c.email||'', ciudad: c.CIUDAD||c.ciudad||'', direccion: direccionSinCiudad(c.DIRECCION||c.direccion) || PLANTILLA_DIRECCION })
                 const t = inferirTipo(ced); setTipoId(t); setEmitirFactura(tipoIdMeta(t).factura)
                 setClienteKey(k => k + 1)
@@ -1091,7 +1172,7 @@ function NuevoPedidoContenido() {
                     <span className="text-green-400 text-sm">✅</span>
                     <span className="text-green-400 text-xs font-medium">Cliente existente cargado</span>
                   </div>
-                  <button type="button" onClick={() => { setClienteId(null); setClienteKey(k => k + 1); setCliente({ nombre: '', cedula: '', celular: '', email: '', ciudad: '', direccion: PLANTILLA_DIRECCION }); setTipoId('CEDULA'); setEmitirFactura(true) }}
+                  <button type="button" onClick={() => { setClienteId(null); cedulaFichaRef.current = ''; celularBuscadoRef.current = ''; quitarPunto(); setClienteKey(k => k + 1); setCliente({ nombre: '', cedula: '', celular: '', email: '', ciudad: '', direccion: PLANTILLA_DIRECCION }); setTipoId('CEDULA'); setEmitirFactura(true) }}
                     className="text-xs text-gray-500 hover:text-red-400 px-2 -my-2 -mr-2 min-h-[40px] transition-colors">
                     <span aria-hidden="true">✕ </span>Limpiar
                   </button>
@@ -1101,15 +1182,6 @@ function NuevoPedidoContenido() {
                   (commit 2790113d): el vendedor llena los datos del CLIENTE, y
                   con "name"/"tel"/"email" el navegador le ofrecía los SUYOS. */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="col-span-2">
-                  <label className="label" htmlFor={idCampo('nombre')}>Nombre completo *</label>
-                  <input id={idCampo('nombre')} className={`input ${faltaVisible('nombre') && !cliente.nombre.trim() ? 'border-yellow-500/50' : ''}`}
-                    placeholder="María García" value={cliente.nombre}
-                    autoComplete="off" autoCapitalize="words"
-                    aria-invalid={(faltaVisible('nombre') && !cliente.nombre.trim()) || undefined}
-                    onBlur={() => marcarTocado('nombre')}
-                    onChange={e => setCliente(p => ({...p, nombre: e.target.value}))} />
-                </div>
                 <div className="col-span-2">
                   <div className="label" id={idCampo('tipo-id')}>Tipo de identificación *</div>
                   <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby={idCampo('tipo-id')}>
@@ -1127,6 +1199,22 @@ function NuevoPedidoContenido() {
                     en el celular. Antes el celular quedaba solo en media
                     columna con la otra mitad vacía. */}
                 <div className="col-span-2 sm:col-span-1">
+                  <label className="label" htmlFor={idCampo('celular')}>Celular *</label>
+                  <input id={idCampo('celular')}
+                    className={`input ${celularError ? 'border-red-500' : faltaVisible('celular') && !cliente.celular.trim() ? 'border-yellow-500/50' : ''}`}
+                    type="tel" placeholder="0987654321" value={cliente.celular}
+                    autoComplete="off" inputMode="tel" name="x-celular"
+                    aria-invalid={!!celularError || (faltaVisible('celular') && !cliente.celular.trim()) || undefined}
+                    aria-describedby={celularError ? idCampo('celular-err') : undefined}
+                    onBlur={e => {
+                      marcarTocado('celular')
+                      // Con una ficha ya cargada, un celular distinto es su número nuevo.
+                      if (!clienteId && !validarCelular(e.target.value)) buscarPorCelular(e.target.value, cliente.cedula)
+                    }}
+                    onChange={e => { const v = e.target.value.replace(/\s/g, ''); setCliente(p => ({...p, celular: v})); setCelularError(validarCelular(v) || '') }} />
+                  {celularError && <p id={idCampo('celular-err')} className="text-red-400 text-xs mt-1">{celularError}</p>}
+                </div>
+                <div className="col-span-2 sm:col-span-1">
                   <label className="label" htmlFor={idCampo('cedula')}>{tipoIdMeta(tipoId).label} *</label>
                   <input id={idCampo('cedula')}
                     className={`input ${cedulaError ? 'border-red-500' : faltaVisible('cedula') && !cliente.cedula.trim() ? 'border-yellow-500/50' : ''}`}
@@ -1135,31 +1223,32 @@ function NuevoPedidoContenido() {
                     autoCapitalize={tipoId === 'PASAPORTE' ? 'characters' : 'none'} spellCheck={false}
                     aria-invalid={!!cedulaError || (faltaVisible('cedula') && !cliente.cedula.trim()) || undefined}
                     aria-describedby={cedulaError ? idCampo('cedula-err') : undefined}
-                    onChange={e => { setCliente(p => ({...p, cedula: e.target.value})); setCedulaError(validarIdentificacion(tipoId, e.target.value) || '') }}
+                    onChange={e => { const v = e.target.value.replace(/\s/g, ''); setCliente(p => ({...p, cedula: v})); setCedulaError(validarIdentificacion(tipoId, v) || '') }}
                     onBlur={async e => {
                       marcarTocado('cedula')
                       const ced = e.target.value.trim()
                       if (ced.length < 5) return
+                      if (clienteId && ced === cedulaFichaRef.current.trim()) return
                       try {
                         const r = await fetch(`/api/clientes?q=${encodeURIComponent(ced)}`)
                         const d = await r.json()
-                        const found = (d.clientes||[]).find(c => String(c.CEDULA)===String(ced))
-                        if (found) setClienteExistente(found)
+                        const found = (d.clientes||[]).find(c => String(c.CEDULA).trim()===ced)
+                        if (found) setClienteExistente([found])
                       } catch(err) {}
                     }} />
+                  {clienteId && !cedulaError && !mismaFicha(cedulaFichaRef.current, cliente.cedula) && (
+                    <p role="status" className="text-yellow-400 text-xs mt-1">Cédula distinta a la del cliente cargado: se guardará como otra persona.</p>
+                  )}
                   {cedulaError && <p id={idCampo('cedula-err')} className="text-red-400 text-xs mt-1">{cedulaError}</p>}
                 </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <label className="label" htmlFor={idCampo('celular')}>Celular *</label>
-                  <input id={idCampo('celular')}
-                    className={`input ${celularError ? 'border-red-500' : faltaVisible('celular') && !cliente.celular.trim() ? 'border-yellow-500/50' : ''}`}
-                    type="tel" placeholder="0987654321" value={cliente.celular}
-                    autoComplete="off" inputMode="tel" name="x-celular"
-                    aria-invalid={!!celularError || (faltaVisible('celular') && !cliente.celular.trim()) || undefined}
-                    aria-describedby={celularError ? idCampo('celular-err') : undefined}
-                    onBlur={() => marcarTocado('celular')}
-                    onChange={e => { setCliente(p => ({...p, celular: e.target.value})); setCelularError(validarCelular(e.target.value) || '') }} />
-                  {celularError && <p id={idCampo('celular-err')} className="text-red-400 text-xs mt-1">{celularError}</p>}
+                <div className="col-span-2">
+                  <label className="label" htmlFor={idCampo('nombre')}>Nombre completo *</label>
+                  <input id={idCampo('nombre')} className={`input ${faltaVisible('nombre') && !cliente.nombre.trim() ? 'border-yellow-500/50' : ''}`}
+                    placeholder="María García" value={cliente.nombre}
+                    autoComplete="off" autoCapitalize="words"
+                    aria-invalid={(faltaVisible('nombre') && !cliente.nombre.trim()) || undefined}
+                    onBlur={() => marcarTocado('nombre')}
+                    onChange={e => setCliente(p => ({...p, nombre: e.target.value}))} />
                 </div>
                 <div className="col-span-2">
                   <label className="label" htmlFor={idCampo('email')}>Email {emitirFactura ? '* (requerido para factura)' : '(opcional)'}</label>
@@ -1218,10 +1307,16 @@ function NuevoPedidoContenido() {
                   <button type="button" onClick={() => setUsarMapa(!usarMapa)} aria-pressed={usarMapa}
                     className={`text-xs px-3 min-h-[36px] rounded-full border transition-colors ${usarMapa ? 'text-white border-transparent' : 'border-gray-700 text-gray-500'}`}
                     style={usarMapa ? { backgroundColor: tiendaColor } : {}}>
-                    <span aria-hidden="true">📍 </span>{usarMapa ? 'Mapa activo' : 'Usar mapa'}
+                    <span aria-hidden="true">📍 </span>{usarMapa ? 'Ocultar mapa' : 'Usar mapa'}
                   </button>
                 </div>
-                {!usarMapa ? (
+                {/* El mapa AYUDA a llenar los campos, no los reemplaza: antes los
+                    escondía y la ciudad, que es obligatoria, no se podía escribir. */}
+                {usarMapa && (
+                  <div className="mb-3">
+                    <MapaPicker lat={latitud} lng={longitud} onSelect={ubicacionElegida} />
+                  </div>
+                )}
                   <div className="space-y-3">
                     <div>
                       <label htmlFor={idCampo('ciudad')} className="block text-xs text-gray-500 mb-1">Ciudad de entrega *</label>
@@ -1253,9 +1348,10 @@ function NuevoPedidoContenido() {
                       </div>
                     )}
                   </div>
-                ) : (
-                  <MapaPicker onSelect={(addr, lat, lng) => { setDireccionTexto(addr); setLatitud(lat); setLongitud(lng) }}
-                    initialAddress={direccionTexto} />
+                {puntoValido(latitud, longitud) && (
+                  <div className="mt-3">
+                    <EnlaceMapa lat={latitud} lng={longitud} onQuitar={quitarPunto} />
+                  </div>
                 )}
               </div>
             </div>

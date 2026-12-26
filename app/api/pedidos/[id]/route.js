@@ -14,6 +14,7 @@ import { ESTADOS_QUE_EXIGEN_PAGO, transferenciaSinConfirmar } from '@/lib/transf
 import { puedeAbrirPedido } from '@/lib/tiendasUsuario'
 import { rechazoSiPedidoAjeno } from '@/lib/pedidoAjeno'
 import { fijarArchivoDelVendedor } from '@/lib/disenosRuta'
+import { puntoValido, linkGoogleMaps } from '@/lib/ubicacionMapa'
 
 // Detalle de UN pedido (join acotado a ese id vía getPedidoById). Las pantallas
 // de detalle y edición antes bajaban la lista COMPLETA con join de 5 tablas solo
@@ -88,6 +89,20 @@ export async function PATCH(req, { params }) {
         changes.push({ campo: 'CIUDAD', antes: pedido.CIUDAD_PEDIDO, despues: body.CIUDAD_PEDIDO })
       }
       campos.ciudadPedido = body.CIUDAD_PEDIDO
+    }
+
+    // El punto del mapa. Si cambian la dirección SIN decir nada del punto, se
+    // borra: un QR que manda al motorizado a la casa vieja es peor que ninguno.
+    const cambioDireccion = changes.some(c => c.campo === 'DIRECCION' || c.campo === 'CIUDAD')
+    if (body.LATITUD !== undefined || body.LONGITUD !== undefined || (cambioDireccion && pedido.LATITUD)) {
+      const punto = puntoValido(body.LATITUD, body.LONGITUD)
+      const antes = linkGoogleMaps(pedido.LATITUD, pedido.LONGITUD)
+      const despues = punto ? linkGoogleMaps(punto.lat, punto.lng) : ''
+      if (antes !== despues) {
+        changes.push({ campo: 'UBICACION', antes, despues })
+        campos.latitud = punto?.lat ?? null
+        campos.longitud = punto?.lng ?? null
+      }
     }
 
     if (body.FECHA_ENTREGA_PROMETIDA) {

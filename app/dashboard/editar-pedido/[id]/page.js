@@ -11,6 +11,9 @@ import { imagenAncho } from '@/lib/imagenes'
 import { formatFechaDia } from '@/lib/parseFecha'
 import { emailPareceValido, limpiarEmail } from '@/lib/email-cliente'
 import { direccionSinCiudad } from '@/lib/direccionPedido'
+import MapaPicker from '@/components/maps/MapaPicker'
+import EnlaceMapa from '@/components/maps/EnlaceMapa'
+import { puntoValido, ponerCallesEnDireccion } from '@/lib/ubicacionMapa'
 import { AREAS, TALLAS, TALLAS_ADULTO, TALLAS_NINO, opcionesConValor, valorFueraDeLista } from '@/lib/catalogo-pedido'
 import InputDinero from '@/components/InputDinero'
 
@@ -128,6 +131,8 @@ export default function EditarPedidoPage() {
   // FIX #10: estados separados para evitar stale closure
   const [ciudadEdit, setCiudadEdit] = useState('')
   const [direccionEdit, setDireccionEdit] = useState('')
+  const [puntoEdit, setPuntoEdit] = useState(null)
+  const [verMapa, setVerMapa] = useState(false)
   const [nombreEdit, setNombreEdit] = useState('')
   const [emailEdit, setEmailEdit] = useState('')
   const [celularEdit, setCelularEdit] = useState('')
@@ -185,6 +190,7 @@ export default function EditarPedidoPage() {
       // Borradores viejos traían una línea "CIUDAD: X" dentro de la dirección.
       setDireccionEdit(direccionSinCiudad(p.DIRECCION_TEXTO || p.DIRECCION_PEDIDO || ''))
       setCiudadEdit(p.CIUDAD_PEDIDO || '')
+      setPuntoEdit(puntoValido(p.LATITUD, p.LONGITUD))
       const cr = await fetch(`/api/clientes?id=${encodeURIComponent(p.CLIENTE_ID||'')}`)
       const cd = await cr.json()
       const c = cd.clientes?.[0] || null
@@ -194,6 +200,7 @@ export default function EditarPedidoPage() {
       originalRef.current = {
         direccion: direccionSinCiudad(p.DIRECCION_TEXTO || p.DIRECCION_PEDIDO || ''),
         ciudad: p.CIUDAD_PEDIDO || c?.CIUDAD || '',
+        punto: JSON.stringify(puntoValido(p.LATITUD, p.LONGITUD)),
         nombre: c?.NOMBRE || '',
         email: c?.EMAIL || '', celular: c?.CELULAR || '', cedula: c ? String(c.CEDULA || '') : '',
       }
@@ -212,7 +219,7 @@ export default function EditarPedidoPage() {
   const o = originalRef.current
   const direccionSucia = editingDireccion && !!o && (
     nombreEdit !== o.nombre || direccionEdit !== o.direccion || ciudadEdit !== o.ciudad || emailEdit !== o.email ||
-    String(celularEdit) !== String(o.celular) || cedulaEdit !== o.cedula
+    String(celularEdit) !== String(o.celular) || cedulaEdit !== o.cedula || JSON.stringify(puntoEdit) !== o.punto
   )
   const pagoSucio = showPago && !!String(nuevoPago.monto || '').trim()
   const nuevoSucio = showNuevoProducto && Object.values(productoNuevoTocado).some(Boolean)
@@ -241,7 +248,7 @@ export default function EditarPedidoPage() {
     try {
       const rp = await fetch(`/api/pedidos/${params.id}`, {
         method:'PATCH', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ DIRECCION_TEXTO:direccionEdit, CIUDAD_PEDIDO:ciudadEdit.trim(), _usuarioId:user?.id }),
+        body: JSON.stringify({ DIRECCION_TEXTO:direccionEdit, CIUDAD_PEDIDO:ciudadEdit.trim(), LATITUD:puntoEdit?.lat ?? null, LONGITUD:puntoEdit?.lng ?? null, _usuarioId:user?.id }),
       })
       if (!rp.ok) throw new Error((await rp.json().catch(()=>({}))).error || 'No se pudo guardar la dirección')
       if (cliente) {
@@ -379,6 +386,23 @@ export default function EditarPedidoPage() {
                   <label className="label" htmlFor={idCampo('direccion')}>Dirección completa</label>
                   <textarea id={idCampo('direccion')} className="input resize-none text-sm leading-relaxed" rows={4} value={direccionEdit}
                     autoComplete="off" onChange={e=>setDireccionEdit(e.target.value)} placeholder={'Calle principal: \nCalle secundaria: \nLugar de referencia: '} />
+                </div>
+                <div className="space-y-2">
+                  <button type="button" onClick={() => setVerMapa(v => !v)} aria-expanded={verMapa}
+                    className="text-xs px-3 min-h-[40px] rounded-lg border border-gray-700 text-gray-300 hover:text-white transition-colors">
+                    <span aria-hidden="true">📍 </span>{verMapa ? 'Ocultar mapa' : puntoEdit ? 'Cambiar punto del mapa' : 'Marcar en el mapa'}
+                  </button>
+                  {verMapa && (
+                    <MapaPicker lat={puntoEdit?.lat} lng={puntoEdit?.lng} onSelect={(u) => {
+                      setPuntoEdit({ lat: u.lat, lng: u.lng })
+                      if (u.ciudad) setCiudadEdit(u.ciudad)
+                      setDireccionEdit(d => ponerCallesEnDireccion(d, u))
+                    }} />
+                  )}
+                  {puntoEdit && (direccionEdit !== o?.direccion || ciudadEdit !== o?.ciudad) && JSON.stringify(puntoEdit) === o?.punto && (
+                    <p role="status" className="text-yellow-400 text-xs">Cambiaste la dirección, pero el punto del mapa sigue siendo el anterior. Muévelo o quítalo: el QR de la hoja lleva ahí.</p>
+                  )}
+                  <EnlaceMapa lat={puntoEdit?.lat} lng={puntoEdit?.lng} onQuitar={() => setPuntoEdit(null)} />
                 </div>
                 <div>
                   <label className="label" htmlFor={idCampo('email')}>Email</label>

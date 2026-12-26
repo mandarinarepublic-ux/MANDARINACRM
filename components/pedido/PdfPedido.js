@@ -4,6 +4,8 @@ import { paginarItems, paginarItemsCliente, distribuirFilasCliente } from '@/lib
 import { imagenAncho, fotoPrincipal } from '@/lib/imagenes'
 import { entregadaEnTienda } from '@/lib/prenda-se-fabrica'
 import TextoLineas from './TextoLineas'
+import { linkGoogleMaps } from '@/lib/ubicacionMapa'
+import { qrDataUrl } from '@/lib/qr'
 
 // Re-export por compatibilidad: las pantallas ya importaban paginarItems desde aquí.
 export { paginarItems, paginarItemsCliente, distribuirFilasCliente, pesoItem, CAPACIDAD_HOJA_CONF } from '@/lib/paginarItems'
@@ -139,6 +141,7 @@ export function PdfGraciasPagina({
   const esMandarina = pedido?.TIENDA_ID === 'MANDARINA'
   const esYaw       = pedido?.TIENDA_ID === 'YAW'
   const nombreCorto = cliente?.NOMBRE?.split(' ')[0] || 'Cliente'
+  const linkMapa = linkGoogleMaps(pedido?.LATITUD, pedido?.LONGITUD)
   const logo = esMandarina ? LOGO_MANDARINA : LOGO_INDSTORE
   const cupon = esMandarina ? CUPON.MANDARINA : CUPON.INDSTORE
   const bgGradient = esMandarina
@@ -220,6 +223,15 @@ export function PdfGraciasPagina({
             <div style={{ clear:'both' }} />
           </div>
           <div style={{ fontSize:'22px', fontWeight:'900', color:'#1a1a1a', marginBottom:'10px', lineHeight:1.1, textAlign:'center' }}>{cliente?.NOMBRE||'-'}</div>
+          {/* El QR va a la DERECHA, en el hueco que ya había: si alargara este
+              recuadro, la última prenda de la hoja se saldría del papel. */}
+          <div style={{ position:'relative', paddingRight: linkMapa ? '124px' : 0, minHeight: linkMapa ? '122px' : 0 }}>
+          {linkMapa && (
+            <div data-link-mapa={linkMapa} style={{ position:'absolute', top:0, right:0, width:'112px', textAlign:'center' }}>
+              <img src={qrDataUrl(linkMapa)} alt="QR de la ubicación en Google Maps" style={{ width:'100px', height:'100px', display:'inline-block' }} />
+              <div style={{ fontSize:'9px', color:'#1a56db', fontWeight:'700', lineHeight:1.2 }}>Ver en Google Maps</div>
+            </div>
+          )}
           <div style={{ overflow:'hidden', marginBottom:'10px' }}>
             {cliente?.CELULAR && (
               <div style={{ float:'left', marginRight:'12px', backgroundColor:'#f5f5f5', borderRadius:'10px', padding:'10px 16px 10px 12px', border:'1px solid #e0e0e0' }}>
@@ -236,7 +248,7 @@ export function PdfGraciasPagina({
             <div style={{ clear:'both' }} />
           </div>
           {(pedido?.DIRECCION_TEXTO || pedido?.DIRECCION_PEDIDO || pedido?.CIUDAD_PEDIDO || cliente?.CIUDAD) && (
-            <div style={{ borderRadius:'10px', padding:'11px 14px', borderLeft:`4px solid ${tiendaColor}` }}>
+            <div data-link-mapa={linkMapa || undefined} style={{ borderRadius:'10px', padding:'11px 14px', borderLeft:`4px solid ${tiendaColor}` }}>
               <div style={{ fontSize:'8px', color:tiendaColor, textTransform:'uppercase', letterSpacing:'1px', marginBottom:'4px', fontWeight:'700' }}>Dirección de entrega</div>
               {/* La ciudad es un campo aparte. La dirección se pinta línea por línea
                   porque html2canvas no respeta pre-line. */}
@@ -248,6 +260,7 @@ export function PdfGraciasPagina({
               )}
             </div>
           )}
+          </div>
         </div>
         )}
 

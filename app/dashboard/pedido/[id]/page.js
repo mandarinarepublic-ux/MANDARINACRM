@@ -11,7 +11,9 @@ import TextoLineas from '@/components/pedido/TextoLineas'
 import PdfScaler from '@/components/pedido/PdfScaler'
 import ConversacionPanel from '@/components/pedido/ConversacionPanel'
 import Origen from './Origen'
-import { capturarHojasComoJpg, pesoKbDataUrl, dejarPintar, pdfDataUrlDesdeIds } from '@/lib/generarPdf'
+import { capturarHojasComoJpg, pesoKbDataUrl, dejarPintar, pdfDataUrlDesdeIds, ponerEnlaces } from '@/lib/generarPdf'
+import EnlaceMapa from '@/components/maps/EnlaceMapa'
+import { linkGoogleMaps } from '@/lib/ubicacionMapa'
 import { enviarHojaPedido, avisarHojaFallida } from '@/lib/aviso-padre'
 import { numeroWhatsapp, mensajeWhatsappPedido, urlWhatsapp, dataUrlABlob } from '@/lib/whatsappPedido'
 import { botonFactura } from '@/lib/facturas-visibilidad'
@@ -186,6 +188,7 @@ export default function PedidoDetailPage() {
         const img = canvas.toDataURL('image/jpeg', 0.92)
         if (!primera) pdf.addPage()
         pdf.addImage(img, 'JPEG', 0, 0, 210, 297)
+        ponerEnlaces(pdf, el)
         primera = false
         canvas.width = 1; canvas.height = 1
       }
@@ -805,10 +808,17 @@ export default function PedidoDetailPage() {
                 {(pedido.DIRECCION_TEXTO||pedido.DIRECCION_PEDIDO) && (
                   <div className="flex justify-between gap-4">
                     <span className="text-gray-500 shrink-0">Dirección</span>
-                    <TextoLineas texto={pedido.DIRECCION_TEXTO||pedido.DIRECCION_PEDIDO} style={{ textAlign:"right" }} />
+                    {linkGoogleMaps(pedido.LATITUD, pedido.LONGITUD) ? (
+                      <a href={linkGoogleMaps(pedido.LATITUD, pedido.LONGITUD)} target="_blank" rel="noopener noreferrer"
+                        aria-label="Abrir la dirección en Google Maps" className="text-mandarina-400 hover:underline">
+                        <TextoLineas texto={pedido.DIRECCION_TEXTO||pedido.DIRECCION_PEDIDO} style={{ textAlign:"right" }} />
+                      </a>
+                    ) : (
+                      <TextoLineas texto={pedido.DIRECCION_TEXTO||pedido.DIRECCION_PEDIDO} style={{ textAlign:"right" }} />
+                    )}
                   </div>
                 )}
-                {pedido.LATITUD && <a href={`https://maps.google.com/?q=${pedido.LATITUD},${pedido.LONGITUD}`} target="_blank" rel="noopener noreferrer" className="text-mandarina-400 text-xs hover:underline">📍 Ver en Google Maps</a>}
+                <EnlaceMapa lat={pedido.LATITUD} lng={pedido.LONGITUD} />
               </div>
             </div>
           )}
@@ -1228,6 +1238,7 @@ export default function PedidoDetailPage() {
                                 if(c==='GUIA_DESPACHO') return `✅ Guía registrada: ${log.despues}`
                                 if(c==='ENVIO_PARCIAL') return `📦 ${log.despues}`
                                 if(c==='DIRECCION') return `📍 Dirección actualizada`
+                                if(c==='UBICACION') return log.despues ? `📍 Punto del mapa ${log.antes ? 'cambiado' : 'marcado'}` : '📍 Punto del mapa quitado'
                                 if(c==='CIUDAD') return `🏙️ Ciudad: ${log.antes||'—'} → ${log.despues||'—'}`
                                 if(c==='ITEM_AGREGADO') return `➕ Ítem agregado: ${log.despues}`
                                 if(c==='ITEM_ELIMINADO') return `❌ Ítem eliminado: ${log.antes}`
