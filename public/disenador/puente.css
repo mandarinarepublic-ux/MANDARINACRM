@@ -1,0 +1,19 @@
+/* Lo que en la tienda sirve para vender y en el CRM sobra: precios, carrito, cotización, compartir. */
+html,body{margin:0;background:#eef2ef}
+#est .est-cot,#est .bar,#est #menu,#est .hero,#est-sum,#est .u8-ver .est-total,#est .u7-nota,
+#est .u8-gs [data-k=compartir],#est .u8-gs [data-k=guardar],#est .u8-gs [data-k=bajar],
+#est .u8-pr,#est .ux-ya,#est .u7-ya{display:none!important}
+#est #armador>h2,#est #armador>.sello{display:none!important}
+#est.ux8 #armador{padding-top:12px!important;min-height:100vh}
+#est .u8-menu button strong,#est .u7-ideas small b{display:none!important}
+/* Celular: las flechas se encimaban con deshacer/rehacer; las cuatro vistas ya están debajo. */
+@media(max-width:860px){#est .stage .girar{display:none!important}#est.ux8 #armador{padding-top:4px!important}}
+#est .crm-lado{margin:4px 0 14px}#est .crm-lado b{display:block;font:800 14px Manrope,sans-serif;color:#10282d;margin-bottom:6px}
+#est .crm-lado div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#est .crm-lado button{min-height:44px;padding:4px;border:1.5px solid #c4cec9;border-radius:12px;background:#fff;color:#10282d;font:700 13px/1.15 Manrope,sans-serif;cursor:pointer}
+#est .crm-lado button.on{background:#10282d;border-color:#10282d;color:#fff}
+.crm-aviso{position:fixed;left:16px;right:16px;bottom:90px;z-index:99;margin:0;padding:12px 16px;border-radius:12px;background:#10282d;color:#fff;font:600 15px Manrope,sans-serif;text-align:center}
+/* Pedido de Rodrigo: Prenda sin prendas armadas, Diseños solo con «Sube tu imagen» y sin la pestaña «Tu foto». */
+#est .u8-arm,#est .u8-pg[data-c=diseno]>h3,#est .u8-pg[data-c=diseno]>.u8-tabs,#est .u8-pg[data-c=diseno]>.u8-grid,
+#est .u8-riel [data-c=foto]{display:none!important}
+#est .u8-riel{grid-template-columns:repeat(4,1fr)!important}

@@ -1,0 +1,140 @@
+// Une el diseñador con el formulario «Producto personalizado».
+// Va suelto a propósito: disenador.js es la copia de la tienda y no se toca a mano.
+(function () {
+  var C = window.__crm, $ = function (s) { return document.querySelector(s) }
+  var FOTO = { frente: 'fotoPecho', espalda: 'fotoEspalda', derecha: 'fotoMangaD', izquierda: 'fotoMangaI' }
+  // Nombres que YA existen en el catálogo de tipos de prenda del CRM.
+  var NOMBRE = {
+    'hoodie-regular': 'HOODIE', hoodie: 'HOODIE OVERSIZE', 'camiseta-normal': 'CAMISETA NORMAL', camiseta: 'CAMISETA OVERSIZE',
+    'buzo-regular': 'BUZO', buzo: 'BUZO OVERSIZE', 'cierre-regular': 'HOODIE CON CIERRE', cierre: 'HOODIE CON CIERRE',
+    'jogger-elastico': 'JOGGER', 'jogger-recta': 'JOGGER BASTAS RECTAS', 'jogger-ancha': 'JOGGER BASTA ANCHA', 'jogger-oversize': 'JOGGER BASTA ANCHA',
+    'nino-hoodie': 'HOODIE', 'nino-cierre': 'HOODIE CON CIERRE', 'nino-buzo': 'BUZO', 'nino-camiseta': 'CAMISETA', 'nino-jogger': 'JOGGER',
+  }
+  function avisar(tipo, datos) {
+    parent.postMessage({ disenador: tipo, datos: datos }, location.origin)
+  }
+  function jpg(canvas) { return new Promise(function (ok) { canvas.toBlob(ok, 'image/jpeg', 0.9) }) }
+
+  // Las imágenes tal como las subieron, solo las que quedaron puestas, y en qué lado va cada una.
+  async function originales(lista) {
+    var l = []
+    for (var t of lista) {
+      var x = t.obj.archivo
+      if (!x) continue
+      var ya = l.find(function (y) { return y.x === x })
+      if (ya) { if (ya.lados.indexOf(t.vista) < 0) ya.lados.push(t.vista); continue }
+      var f = x.f && x.f.size ? x.f : await (await fetch(x.url)).blob()
+      l.push({ x: x, f: f, nombre: (x.f && x.f.name) || 'imagen.png', lados: [t.vista] })
+    }
+    return l.map(function (y) { return { archivo: y.f, nombre: y.nombre, lados: y.lados } })
+  }
+
+  async function recoger() {
+    C.guardar()
+    var lista = C.lista(), notas = [], tec = {}
+    var lineas = lista.map(function (t) {
+      tec[t.obj.tecnica === 'bordado' ? 'BORDADO' : 'ESTAMPADO'] = 1
+      // El detalle lo lee el cliente en su hoja: la nota interna se separa.
+      var partes = C.detalle(t).split(' · DISEÑADOR: ')
+      if (partes[1]) notas.push(t.vista + ': ' + partes[1])
+      return '• ' + partes[0].replace(' · retocado por el cliente', '')
+    })
+    var fotos = {}
+    for (var v of C.ORDER) {
+      if (v === 'frente' || (C.S.states[v] || []).length) fotos[FOTO[v]] = await jpg(await C.foto(v, 1000))
+    }
+    return {
+      nombre: NOMBRE[C.S.prenda] || C.nombre().toUpperCase(),
+      color: C.color(),
+      area: ['ESTAMPADO', 'BORDADO'].filter(function (a) { return tec[a] }).join(' + ') || 'PRODUCTO SIN DISEÑO',
+      detalle: [C.nombre() + ' · ' + C.prenda().tela].concat(lineas.length ? lineas : ['• Llano, sin diseño']).join('\n'),
+      fotos: fotos,
+      archivos: await originales(lista),
+      notas: notas,
+    }
+  }
+
+  // ¿Hay algo armado que todavía no pasó al formulario? Lo pregunta el CRM al cerrar.
+  function huella() {
+    C.guardar()
+    return JSON.stringify([C.S.prenda, C.color(), C.lista().map(function (t) {
+      var o = t.obj
+      return [C.detalle(t), Math.round(o.left), Math.round(o.top), Math.round(o.angle || 0), o.fill]
+    })])
+  }
+  var usada = ''
+  window.crmSinUsar = function () { return huella() !== usada }
+
+  var b = $('.u8-ver')
+  b.innerHTML = '<span>Usar este diseño</span>'
+  b.onclick = async function () {
+    b.disabled = true; b.firstChild.textContent = 'Preparando…'
+    try { var d = await recoger(); usada = huella(); avisar('usar', d) } catch (e) { avisar('error', String(e && e.message || e)) }
+    b.disabled = false; b.firstChild.textContent = 'Usar este diseño'
+  }
+
+  // «¿Dónde lo pones?»: lo nuevo cae en el lado elegido, y lo ya puesto se puede pasar a otro.
+  var vistas = [].slice.call(document.querySelectorAll('.est-views button'))
+  function lado(b) {
+    var n = b.firstChild.textContent.trim()
+    return n === 'Frente' && C.prenda().tipo !== 'jogger' ? 'Pecho' : n
+  }
+  function barra(titulo, alTocar) {
+    var d = document.createElement('div')
+    d.className = 'crm-lado'
+    d.innerHTML = '<b></b><div role="group"></div>'
+    d.firstChild.textContent = titulo
+    d.lastChild.setAttribute('aria-label', titulo)
+    vistas.forEach(function (v) {
+      var x = document.createElement('button')
+      x.type = 'button'; x.dataset.v = v.dataset.v
+      x.onclick = function () { alTocar(v) }
+      d.lastChild.appendChild(x)
+    })
+    return d
+  }
+  document.querySelectorAll('.u8-pg[data-c=diseno],.u8-pg[data-c=texto]').forEach(function (pg) {
+    pg.insertBefore(barra('¿Dónde lo pones?', function (v) { v.click() }), pg.firstChild)
+  })
+  var pos = $('.est-pos')
+  if (pos) pos.insertBefore(barra('Pasarlo a otro lado', function (v) { C.mover(v.dataset.v) }), pos.firstChild)
+  function pintarLados() {
+    document.querySelectorAll('.crm-lado button').forEach(function (x) {
+      var v = vistas.find(function (y) { return y.dataset.v === x.dataset.v })
+      var si = v.classList.contains('on'), n = lado(v)
+      if (x.textContent !== n) x.textContent = n
+      x.classList.toggle('on', si); x.setAttribute('aria-pressed', si)
+    })
+  }
+  new MutationObserver(pintarLados).observe($('.est-views'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] })
+  pintarLados()
+
+  // Sin ventanas del navegador (en el celular estorban y en un marco pueden no abrir):
+  // «Empezar de cero» pide un segundo toque y los avisos salen abajo.
+  window.confirm = function () { return true }
+  window.alert = function (m) {
+    var a = document.createElement('p')
+    a.className = 'crm-aviso'; a.setAttribute('role', 'alert'); a.textContent = m
+    document.body.appendChild(a); setTimeout(function () { a.remove() }, 5000)
+  }
+  var cero = $('.u8-gs [data-k=nuevo]'), armado = 0
+  if (cero) cero.addEventListener('click', function (e) {
+    if (armado) { clearTimeout(armado); armado = 0; cero.textContent = 'Empezar de cero'; return }
+    e.stopImmediatePropagation(); e.preventDefault()
+    cero.textContent = '¿Seguro? Toca otra vez para borrar todo'
+    armado = setTimeout(function () { armado = 0; cero.textContent = 'Empezar de cero' }, 4000)
+  }, true)
+
+  // Sin «Tu foto» (repetía «Sube tu imagen»): las imágenes ya subidas quedan en Diseños para volver a ponerlas.
+  var subidas = $('.est-traywrap')
+  if (subidas) $('.u8-pg[data-c=diseno]').appendChild(subidas)
+
+  // El botón Jogger del CRM abre directo en Joggers; las tres familias quedan siempre a la vista.
+  if (/para=joggers/.test(location.search) && C.prenda().tipo !== 'jogger') {
+    var fj = $('.u8-fam [data-f=joggers]')
+    if (fj) fj.click()
+  }
+
+  usada = huella()
+  avisar('listo')
+})()

@@ -9,6 +9,16 @@ import { imagenAncho } from '@/lib/imagenes'
 import { faltantesShopify, faltantesPersonalizado, personalizadoTocado } from '@/lib/productoPendiente'
 import { AREAS, TALLAS_ADULTO, TALLAS_NINO } from '@/lib/catalogo-pedido'
 import InputDinero from '@/components/InputDinero'
+import DisenadorPrenda from '@/components/pedido/DisenadorPrenda'
+import ImagenesOriginales from '@/components/pedido/ImagenesOriginales'
+import { unirImagenes, ponerDetalleDiseno } from '@/lib/imagenesDetalle'
+
+// Los tres botones de Personalizado.
+const TIPOS = [
+  { key: 'base', label: 'Hoodie / Camiseta', foto: '/disenador/img/est7-hoodie-regular-frente.webp' },
+  { key: 'joggers', label: 'Jogger', foto: '/disenador/img/est7-jogger-elastico-frente.webp' },
+  { key: 'otro', label: 'Otro' },
+]
 
 // Áreas y tallas: una sola lista con la prenda ya agregada (ItemProducto), en
 // lib/catalogo-pedido.js. Antes cada archivo tenía la suya y no coincidían.
@@ -378,7 +388,7 @@ export function ProductoDetail({ producto, onAdd, onCancel, onPendiente }) {
   )
 }
 
-export function ProductoPersonalizado({ onAdd, onCancel, ocultarCancelar = false, onPendiente, fotoFrente = null }) {
+export function ProductoPersonalizado({ onAdd, onCancel, ocultarCancelar = false, onPendiente, fotoFrente = null, conDisenador = false }) {
   const [catalogoProductos, setCatalogoProductos] = useState([])
   const [nombre, setNombre] = useState('')
   // FIX: defaults correctos — cantidad 0, precio 0, área vacía
@@ -387,8 +397,18 @@ export function ProductoPersonalizado({ onAdd, onCancel, ocultarCancelar = false
   // Otra foto del chat elegida como PRODUCTO con este formulario abierto: va al
   // PECHO sin tocar lo que ya se escribió.
   useEffect(() => {
-    if (fotoFrente?.url) setFotos(f => ({ ...f, fotoPecho: fotoFrente.url }))
+    if (!fotoFrente?.url) return
+    setFotos(f => ({ ...f, fotoPecho: fotoFrente.url }))
+    setTipo(t => t || 'otro')
   }, [fotoFrente?.n])  // eslint-disable-line react-hooks/exhaustive-deps
+  // Con diseñador primero se elige: base, joggers u otro (este formulario, a mano).
+  const [tipo, setTipo] = useState(conDisenador && !fotoFrente?.url ? null : 'otro')
+  const [disenando, setDisenando] = useState(false)
+  const [vuelta, setVuelta] = useState(0)          // otra key = diseñador en blanco
+  const [originales, setOriginales] = useState([]) // [{ lados, url }]
+  const [notas, setNotas] = useState([])
+  const [sinUsar, setSinUsar] = useState(false)
+  const puesto = useRef(null)                      // lo que puso el último diseño: { detalle, fotos }
   const [creando, setCreando] = useState(false)
   const [errorCatalogo, setErrorCatalogo] = useState('')
   const uid = useId()
@@ -433,27 +453,91 @@ export function ProductoPersonalizado({ onAdd, onCancel, ocultarCancelar = false
 
   const valido = nombre && data.color && data.talla && data.area && parseInt(data.cantidad||0) >= 1 && parseFloat(data.precio||0) > 0 && data.detalle
 
+  const itemListo = () => armarItemPersonalizado(nombre, { ...data, detalle: unirImagenes(data.detalle, originales) }, fotos)
+
   useEffect(() => {
     if (!onPendiente) return
     onPendiente('personalizado', {
-      item: armarItemPersonalizado(nombre, data, fotos),
-      faltan: faltantesPersonalizado({ nombre, ...data }),
-      tocado: personalizadoTocado({ nombre, ...data }, fotos),
+      item: itemListo(),
+      faltan: [...(sinUsar ? ['tocar «Usar este diseño»'] : []), ...faltantesPersonalizado({ nombre, ...data })],
+      tocado: sinUsar || personalizadoTocado({ nombre, ...data }, fotos),
     })
-  }, [nombre, data, fotos, onPendiente])
+  }, [nombre, data, fotos, originales, sinUsar, onPendiente])  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onPendiente?.('personalizado', null), [onPendiente])
 
   function handleAgregar() {
     if (!valido) return
-    onAdd(armarItemPersonalizado(nombre, data, fotos))
+    onAdd(itemListo())
     // Reset para poder agregar otro producto sin cerrar el form
     setNombre('')
     setData({ color: '', talla: '', cantidad: '', precio: '', area: '', detalle: '' })
     setFotos({})
+    limpiarDiseno()
+  }
+
+  function limpiarDiseno() {
+    puesto.current = null
+    setOriginales([]); setNotas([]); setSinUsar(false); setVuelta(v => v + 1)
+  }
+
+  function elegirTipo(t) {
+    setTipo(t)
+    if (t !== 'otro') setDisenando(true)
+  }
+
+  // El diseño llena los campos de siempre. Talla, cantidad, precio y lo que se
+  // escribió a mano en el detalle no se tocan.
+  function usarDiseno(d) {
+    const antes = puesto.current
+    setNombre(d.nombre)
+    setData(p => ({ ...p, color: d.color, area: d.area, detalle: ponerDetalleDiseno(p.detalle, antes?.detalle, d.detalle) }))
+    setFotos(f => {
+      const quedan = { ...f }
+      for (const k in antes?.fotos) if (quedan[k] === antes.fotos[k]) delete quedan[k]
+      return { ...quedan, ...d.fotos }
+    })
+    puesto.current = { detalle: d.detalle, fotos: d.fotos }
+    setOriginales(d.originales); setNotas(d.notas || []); setSinUsar(false); setDisenando(false)
   }
 
   return (
-    <div className="card p-4 space-y-3 mt-2">
+    <>
+    {conDisenador && (
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Qué vas a personalizar">
+        {TIPOS.map(t => (
+          <button key={t.key} type="button" aria-pressed={tipo === t.key} onClick={() => elegirTipo(t.key)}
+            className={`flex flex-col items-center justify-end gap-1 p-3 min-h-[96px] rounded-xl border-2 text-sm font-semibold text-white transition-colors
+              ${tipo === t.key ? 'border-purple-500 bg-purple-500/20' : 'border-gray-700 bg-gray-900 hover:border-gray-500'}`}>
+            {t.foto
+              ? <img src={t.foto} alt="" className="h-14 w-auto" />
+              : <span className="text-3xl leading-[3.5rem]" aria-hidden="true">🔎</span>}
+            {t.label}
+          </button>
+        ))}
+      </div>
+    )}
+    {conDisenador && (
+      <DisenadorPrenda key={vuelta} familia={tipo === 'joggers' ? 'joggers' : 'base'} abierto={disenando}
+        onCerrar={pendiente => { setDisenando(false); setSinUsar(pendiente) }} onUsar={usarDiseno} />
+    )}
+    {conDisenador && tipo && tipo !== 'otro' && (
+      <div className="card p-3 mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span className={sinUsar ? 'text-yellow-400' : 'text-gray-300'} role="status">
+          {sinUsar ? '⚠️ Tienes un diseño que no pasaste al formulario: ábrelo y toca «Usar este diseño».'
+            : puesto.current ? '✅ Diseño puesto en el formulario' : 'Diseña la prenda, o llena los campos a mano.'}
+        </span>
+        <span className="flex gap-2">
+          {sinUsar && !puesto.current && (
+            <button type="button" onClick={limpiarDiseno} className="px-3 min-h-[44px] text-red-400 hover:underline">Descartar</button>
+          )}
+          <button type="button" onClick={() => setDisenando(true)}
+            className="px-4 min-h-[44px] rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold">
+            🎨 {puesto.current || sinUsar ? 'Seguir editando' : 'Abrir el diseñador'}
+          </button>
+        </span>
+      </div>
+    )}
+    <div className={tipo ? 'card p-4 space-y-3 mt-2' : 'hidden'}>
       <div className="flex items-center justify-between">
         <div className="font-medium text-white text-sm">✏️ Producto personalizado</div>
         {!ocultarCancelar && (
@@ -517,6 +601,10 @@ export function ProductoPersonalizado({ onAdd, onCancel, ocultarCancelar = false
         </div>
       </div>
       <FotoUploader fotos={fotos} onChange={setFotos} />
+      <ImagenesOriginales imagenes={originales} />
+      {notas.length > 0 && (
+        <p className="text-xs text-yellow-300">Para ti (no sale en la hoja): {notas.join(' / ')}</p>
+      )}
       {!valido && (
         <div className="text-xs text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl px-3 py-2">
           ⚠️ Obligatorio: {[
@@ -538,5 +626,6 @@ export function ProductoPersonalizado({ onAdd, onCancel, ocultarCancelar = false
         + Agregar al pedido
       </button>
     </div>
+    </>
   )
 }

@@ -7,6 +7,8 @@ import { imagenAncho } from '@/lib/imagenes'
 import { nacePlegado } from '@/lib/itemPlegado'
 import { AREAS, TALLAS_ADULTO, TALLAS_NINO, TALLAS, opcionesConValor, valorFueraDeLista, areaSinFotos } from '@/lib/catalogo-pedido'
 import InputDinero from '@/components/InputDinero'
+import ImagenesOriginales from '@/components/pedido/ImagenesOriginales'
+import { separarImagenes, unirImagenes } from '@/lib/imagenesDetalle'
 
 // Las listas salen de lib/catalogo-pedido.js, las MISMAS que el buscador: antes
 // esta tenía 8 áreas y el buscador 11, y al abrir una prenda con
@@ -53,18 +55,22 @@ export default function ItemProducto({ item, index, onChange, onRemove, onDuplic
   // mano), se agrega como opción para que el <select> no la pinte como otra.
   const tallaFuera = valorFueraDeLista(TALLAS, item.talla)
   const areas = opcionesConValor(AREAS, item.area)
+  // Los enlaces de las imágenes originales van aparte: no se editan a mano.
+  const { texto: detalle, imagenes } = separarImagenes(item.detalle)
 
   return (
     <div className={`card overflow-hidden ${(!cantidadValida || !precioValido || faltaTalla) ? 'border-yellow-500/50' : ''}`}>
       <div className="flex items-center gap-3 p-4">
-        {item.imagen
-          ? <img src={imagenAncho(item.imagen, 120)} alt="" loading="lazy" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
+        {item.imagen || item.fotoPecho
+          ? <img src={imagenAncho(item.imagen || item.fotoPecho, 120)} alt="" loading="lazy" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
           : <div className="w-10 h-10 rounded-lg bg-gray-800 flex items-center justify-center text-lg flex-shrink-0" aria-hidden="true">
               {item.esPersonalizado ? '✏️' : '👕'}
             </div>}
         <div className="flex-1 min-w-0">
           <div className="text-sm font-medium text-white truncate">{item.productoNombre}</div>
-          <div className="text-xs text-gray-500">{item.talla} · {item.area}</div>
+          <div className="text-xs text-gray-500">
+            {[item.color, item.talla && `Talla ${item.talla}`, cantidadValida && precioValido && `${cantidad} × $${precio}`, item.area].filter(Boolean).join(' · ')}
+          </div>
           {cantidadValida && precioValido && !faltaTalla && <div className="text-xs text-mandarina-400 font-medium">${subtotal}</div>}
           {/* La talla NO bloquea el envío (hay prendas que legítimamente no
               llevan), pero una copia recién duplicada nace sin ella y es lo
@@ -167,10 +173,12 @@ export default function ItemProducto({ item, index, onChange, onRemove, onDuplic
             <div className="col-span-2 sm:col-span-3">
               <label className="label" htmlFor={idCampo('detalle')}>Detalle *</label>
               <textarea id={idCampo('detalle')} className="input resize-none text-sm" rows={2}
-                placeholder="Descripción del diseño…" value={item.detalle || ''}
-                onChange={e => onChange({...item, detalle: e.target.value})} /><AvisoDetalleCliente />
+                placeholder="Descripción del diseño…" value={detalle}
+                onChange={e => onChange({...item, detalle: unirImagenes(e.target.value, imagenes)})} /><AvisoDetalleCliente />
             </div>
           </div>
+
+          <ImagenesOriginales imagenes={imagenes} />
 
           {/* Las prendas sin diseño (y lo que se entrega en tienda) no llevan
               arte: los recuadros de fotos solo estorbaban. Regla en

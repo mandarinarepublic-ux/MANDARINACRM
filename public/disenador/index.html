@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Diseñador de prendas</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600;700&family=Special+Elite&family=Manrope:wght@400;500;600;700;800&family=Archivo+Black&family=Bebas+Neue&family=Pacifico&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="disenador.css"><link rel="stylesheet" href="puente.css"></head><body>
+<div id="est">
+<section class="wrap" id="armador">
+  <span class="sello">Paso a paso</span>
+  <h2>Ármala a tu gusto</h2>
+  <div class="arm">
+    <div class="col-stage">
+      <div class="stage">
+        <canvas class="est-base" width="1000" height="1000" role="img" aria-label="Hoodie para personalizar"></canvas>
+        <canvas id="est-canvas"></canvas>
+        <span class="hint est-hint">Arrastra tus diseños a donde quieras ✋</span><span class="ia-busy est-ia" role="status" hidden></span>
+        <span class="chip-color est-colorname"></span>
+        <span class="chip-vista est-viewname"></span>
+        <button type="button" class="girar izq est-rot-izq" aria-label="Girar a la izquierda">‹</button>
+        <button type="button" class="girar der est-rot-der" aria-label="Girar a la derecha">›</button>
+      </div>
+      <div class="seg vistas est-views">
+        <button type="button" data-v="frente">Frente</button><button type="button" data-v="derecha">Manga der.</button><button type="button" data-v="espalda">Espalda</button><button type="button" data-v="izquierda">Manga izq.</button>
+      </div>
+      <div class="cot est-cot" aria-live="polite">
+        <div class="cot-h"><span class="sello">Cotización en vivo</span><span class="cot-t"><span class="est-delta"></span><b class="est-total">$20</b></span></div>
+        <ul class="cot-l est-cot-lista"></ul>
+        <span class="cot-n est-cot-n"></span>
+        <div class="cot-b"><button type="button" class="btn est-pedir">Pedir mi hoodie</button><button type="button" class="btn ghost est-bajar">⬇ Descargar diseño</button></div>
+      </div>
+    </div>
+    <div class="col-panel">
+      <div class="paso"><span class="n">1</span><div>
+        <span class="lbl">Elige el color: <b class="est-colorname2">Gris jaspeado</b> <small>· 52 colores</small></span>
+        <div class="sw est-swatches"></div>
+        <span class="who">Hoodie corte regular de <b>fleece algodón perchado</b>. Tallas XS a 5XL.</span>
+      </div></div>
+      <div class="paso"><span class="n">2</span><div>
+        <span class="lbl">Agrega tus toppings</span>
+        <div class="add">
+          <label class="est-subir"><b>📷 Subir imágenes</b><small>Varias a la vez · el fondo se quita solo</small><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" multiple></label>
+          <button type="button" class="est-texto"><b>🔤 Agregar texto</b><small>Nombre, frase o fecha</small></button><button type="button" class="est-libbtn" aria-expanded="false"><b>🎨 Diseños IND</b><small>80 diseños listos · elige por tendencia</small></button></div><div class="lib est-lib" hidden><div class="lib-tabs est-lib-tabs"></div><div class="lib-grid est-lib-grid"></div><p class="note est-lib-nota">Toca un diseño y aparece en tu hoodie. Cuenta como cualquier estampado, según su tamaño.</p></div>
+        <div class="est-traywrap" hidden><span class="lbl" style="margin-top:14px">Tus imágenes · toca para ponerla otra vez</span><div class="tray est-tray"></div></div>
+        <div class="sel est-sel" hidden>
+          <span class="lbl">¿Cómo lo hacemos?</span>
+          <div class="seg est-tec"><button type="button" data-t="estampado">🎨 Estampado DTF</button><button type="button" data-t="bordado">🧵 Bordado</button></div>
+          <div class="est-bordado" hidden>
+            <p class="note est-bor-info"></p>
+            <div class="bor-no est-bor-no" hidden><b>Para bordarlo lo ajustamos contigo</b><ul class="est-bor-msg"></ul><button type="button" class="lnk est-a-estampado">Pasarlo a estampado</button><span class="note">¿Es tu mascota o un retrato? Te hacemos el boceto de bordado por WhatsApp.</span></div>
+          </div>
+          <div class="tam"><span class="lbl">Tamaño <b class="est-cm"></b></span><input type="range" class="est-rango" min="1.5" max="42" step="0.5" aria-label="Tamaño del diseño en centímetros"></div>
+          <div class="est-fondo" hidden><span class="lbl">Fondo de tu imagen</span><div class="seg est-fondo-seg"><button type="button" data-f="sin">✂️ Sin fondo</button><button type="button" data-f="con">Con fondo</button></div><div class="tam est-tolwrap"><span class="lbl">Sensibilidad del recorte</span><input type="range" class="est-tol" min="6" max="110" step="2" aria-label="Sensibilidad del recorte"></div><label class="chk est-huecoswrap"><input type="checkbox" class="est-huecos"> Quitar todo el color de fondo que quede adentro del diseño</label><button type="button" class="lnk est-metodo" hidden></button><p class="note est-fondo-aviso"></p></div>
+          <div class="txt est-txtops" hidden><select class="est-font" aria-label="Tipo de letra"></select><input type="color" class="est-tcolor" aria-label="Color del texto" value="#ffffff"></div>
+          <div class="tools"><button type="button" class="est-girar">↻ Girar</button><button type="button" class="est-dup">Duplicar</button><button type="button" class="est-frente">Al frente</button><button type="button" class="est-borrar">Quitar</button></div>
+          <p class="aviso est-aviso"></p>
+        </div>
+        <button type="button" class="lnk est-limpiar">Limpiar esta vista</button>
+      </div></div>
+    </div>
+  </div>
+</section>
+<div class="bar"><button type="button" class="abrir" aria-label="Ver cotización"><span class="est-count">0</span> toppings ▴</button><span class="bar-t"><span class="est-delta"></span><b class="est-total">$20</b></span><button type="button" class="btn est-pedir">Pedir</button><ul class="cot-l est-cot-lista bar-l"></ul></div>
+</div>
+<div id="est-sum" role="dialog" aria-modal="true" aria-labelledby="est-sum-t">
+  <div class="sh">
+    <button type="button" class="x" aria-label="Cerrar">×</button>
+    <h3 id="est-sum-t">Tu hoodie</h3>
+    <span class="n est-sum-desc"></span>
+    <span class="lbl">Talla</span>
+    <div class="tal est-tallas"></div>
+    <dl class="est-sum-dl"></dl>
+    <div class="tot"><span>Total</span><b class="est-total">$20</b></div>
+    <p class="n">Envío aparte: $3,50 en Quito · $6 a provincia. Antes de producir te mandamos el boceto por WhatsApp para que lo apruebes.</p>
+    <button type="button" class="go est-comprar">Confirmar y pagar</button>
+    <button type="button" class="back est-bajar">⬇ Descargar mi diseño</button>
+    <button type="button" class="back">Seguir diseñando</button>
+    <p class="msg est-error"></p>
+  </div>
+</div>
+<script type="application/json" id="est-cfg-base">{"variants":[{"id":43131618558085,"option1":"Regular","option2":"XS","price":2000,"available":true},{"id":43131618590853,"option1":"Regular","option2":"S","price":2000,"available":true},{"id":43131618623621,"option1":"Regular","option2":"M","price":2000,"available":true},{"id":43131618656389,"option1":"Regular","option2":"L","price":2000,"available":true},{"id":43131618689157,"option1":"Regular","option2":"XL","price":2000,"available":true},{"id":43131618721925,"option1":"Regular","option2":"2XL","price":2200,"available":true},{"id":43131618754693,"option1":"Regular","option2":"3XL","price":2200,"available":true},{"id":43131618787461,"option1":"Regular","option2":"4XL","price":2200,"available":true},{"id":43131618820229,"option1":"Regular","option2":"5XL","price":2200,"available":true},{"id":43131618852997,"option1":"Oversize","option2":"XS","price":3000,"available":true},{"id":43131618885765,"option1":"Oversize","option2":"S","price":3000,"available":true},{"id":43131618918533,"option1":"Oversize","option2":"M","price":3000,"available":true},{"id":43131618951301,"option1":"Oversize","option2":"L","price":3000,"available":true},{"id":43131618984069,"option1":"Oversize","option2":"XL","price":3000,"available":true},{"id":43131619016837,"option1":"Oversize","option2":"2XL","price":3200,"available":true},{"id":43131619049605,"option1":"Oversize","option2":"3XL","price":3200,"available":true},{"id":43131619082373,"option1":"Oversize","option2":"4XL","price":3200,"available":true},{"id":43131619115141,"option1":"Oversize","option2":"5XL","price":3200,"available":true}]}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>
+<script src="disenador.js"></script>
+<script src="puente.js"></script>
+</body></html>

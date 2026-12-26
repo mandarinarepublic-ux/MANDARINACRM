@@ -196,7 +196,7 @@ export default function PasoProductos({
         </div>
       )}
       <div className={esPersonalizado ? '' : 'hidden'}>
-        <ProductoPersonalizado fotoFrente={fotoFrente} ocultarCancelar
+        <ProductoPersonalizado fotoFrente={fotoFrente} ocultarCancelar conDisenador
           onAdd={data => { onAdd(data); if (fotoFrente) onFrenteUsada?.() }}
           onPendiente={reportar} />
       </div>

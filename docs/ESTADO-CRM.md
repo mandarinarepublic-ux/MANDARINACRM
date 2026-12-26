@@ -1,4 +1,4 @@
-# ESTADO DEL CRM · al 25-dic-2026
+# ESTADO DEL CRM · al 26-dic-2026
 
 **Qué es esto:** el único documento que dice en qué punto está el CRM **hoy**.
 Los `HANDOFF-*.md` cuentan lo que pasó en una sesión y no se tocan más; este se
@@ -57,6 +57,13 @@ La predicción del ~16-nov apuntaba a `gastoPorAnuncio` (por tienda), que todav�
 ---
 
 ## Qué está en producción
+
+### Diseñador de IND en ✏️ Personalizado (26-dic-2026)
+En Nueva Venta y Editar pedido, Personalizado pide primero **Hoodie / Camiseta**, **Jogger** u **Otro** (el formulario de siempre). Los dos primeros abren el diseñador a pantalla completa y «Usar este diseño» llena los MISMOS campos; talla, cantidad y precio los pone el vendedor. YAW no lo usa.
+- `public/disenador/` es una **copia congelada** del personalizador de indlovers.com (`estacion-v41c.js`), sin precios, carrito, cotizador ni biblioteca. ☠️ Un cambio en IND no llega solo. Lo del CRM está en `puente.js` / `puente.css`; el marco y las subidas, en `components/pedido/DisenadorPrenda.js`.
+- Imágenes ORIGINALES: suben sin recomprimir a Cloudinary y se guardan como líneas `📎 Imagen N (lado): enlace` al final del detalle (`lib/imagenesDetalle.js`), la misma forma de los pedidos web. Producción, Corte y el pedido muestran «abrir» y «bajar»; la hoja del cliente dice «ver en el sistema». En los formularios se separan del texto.
+- «Atrás» del celular cierra el diseñador, no la venta. Un diseño sin pasar al formulario frena «Siguiente».
+- El recorte de fondo con IA corre en el navegador (baja el modelo de jsdelivr y Hugging Face); si falla, recorta por color.
 
 ### Pedido nuevo: celular y mapa (25-dic-2026)
 - El **celular** rellena igual que la cédula (`lib/clientePorCelular.js`). Varias fichas → elige el vendedor; en 10 o más es un número compartido y no ofrece nada. Si cambian la cédula de una ficha cargada, ya no se pisa la ficha.
