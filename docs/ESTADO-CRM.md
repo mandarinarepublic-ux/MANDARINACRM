@@ -1,4 +1,4 @@
-# ESTADO DEL CRM · al 19-dic-2026
+# ESTADO DEL CRM · al 25-dic-2026
 
 **Qué es esto:** el único documento que dice en qué punto está el CRM **hoy**.
 Los `HANDOFF-*.md` cuentan lo que pasó en una sesión y no se tocan más; este se
@@ -833,3 +833,12 @@ Ficha del diseño → «Exponer a web» (DISEÑO o ADMIN proponen) → `/dashboa
 - PENDIENTES / YA IMPRESOS salen de la bitácora (`logs_pedidos`, campo `ETIQUETA`): imprimir anota quién, cuándo, cuántas y la medida; «No salieron» anota `NO_SALIO`, que anula la última.
 - La medida (100 x 150 mm por defecto) vive en el `localStorage` de cada computadora.
 - Imprime con el cuadro del navegador y el driver ZDesigner; no hay impresión automática todavía.
+
+## 🏦 Banco y pedidos (EN PROD 25-dic-2026)
+
+«¿Entró este pago?». Une los avisos del banco (esquema `mandarinamoney`) con los pagos del CRM. **Solo consulta** y solo Mandarina.
+- Pantalla `/dashboard/banco-pedidos`: la ve UNA persona, por id (`VISOR_BANCO` en `lib/bancoPedidos.js`). En el menú, `soloId` manda sobre rol y permisos.
+- `POST /api/banco-consulta`: fuera del middleware, con clave propia (la base guarda el sha256 en `mandarinamoney.claves`) o la sesión de esa persona. `CRM_API_TOKEN` no entra.
+- `mandarinamoney` no está expuesto en PostgREST: se entra por las funciones `public.mm_*`, solo `service_role`. SQL: `docs/sql/2026-12-25-banco-pedidos.sql`.
+- ☠️ Un error responde 500, nunca «No aparece». Las funciones leen `crm.pagos`, `pedidos`, `clientes` y `links_pago`: ojo al cambiar esas columnas.
+- Pruebas: `tests/banco-pedidos.test.js`. En Windows fallan DOS de la suite por los CRLF; con LF pasan todas.
