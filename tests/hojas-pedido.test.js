@@ -89,7 +89,8 @@ test('dirección: plantilla en pocas líneas, sin el enlace y sin perder texto',
   assert.match(enlaceMapa(dir('Calle X', { LATITUD: -0.18, LONGITUD: -78.47 })), /-0\.18.*-78\.47/)
   assert.equal(enlaceMapa(dir('Calle X https://evil.com/maps')), '')
   for (const malo of ['https://maps.google.evil.com/x', 'https://maps.google.com@evil.com/x', 'https://maps.app.goo.gl.evil.com/x',
-    'https://google.com.evil.com/maps/x', 'http://maps.google.com/x', 'https://www.google.com/url?q=evil']) {
+    'https://google.com.evil.com/maps/x', 'http://maps.google.com/x', 'https://www.google.com/url?q=evil', 'https://maps.google.com/url?q=https://evil.com',
+    `https://maps.google.com/?q=${'ñ'.repeat(300)}`]) {
     assert.equal(enlaceMapa(dir(`Calle X ${malo}`)), '', malo)
   }
   assert.equal(enlaceMapa(dir('Calle X https://www.google.com/maps?q=-0.1,-78.4')), 'https://www.google.com/maps?q=-0.1,-78.4')
