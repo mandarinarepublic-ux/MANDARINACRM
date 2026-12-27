@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { limpiarInstrucciones } from '@/lib/hojasPedido'
 import { requireAdmin, sesionActual } from '@/lib/auth'
 import { getUsuarioById } from '@/lib/db/usuarios'
 import { fechaAhora } from '@/lib/sheets'
@@ -111,6 +112,16 @@ export async function PATCH(req, { params }) {
     }
 
     if (body.NOTAS_VENDEDOR !== undefined) campos.notasVendedor = body.NOTAS_VENDEDOR
+
+    // Las instrucciones SE IMPRIMEN: si cambian después de la hoja, la bitácora lo dice.
+    if (body.INSTRUCCIONES !== undefined) {
+      const despues = limpiarInstrucciones(body.INSTRUCCIONES)
+      const antes = pedido.INSTRUCCIONES || ''
+      if (despues !== antes) {
+        changes.push({ campo: 'INSTRUCCIONES', antes, despues })
+        campos.instrucciones = despues || null
+      }
+    }
 
     if (body.MONTO_TOTAL !== undefined) {
       campos.montoTotal     = body.MONTO_TOTAL

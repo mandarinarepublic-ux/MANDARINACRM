@@ -869,3 +869,24 @@ Detalle y pendientes: `docs/HANDOFF-2026-12-25-imprime-etiquetas.md`.
 - `mandarinamoney` no está expuesto en PostgREST: se entra por las funciones `public.mm_*`, solo `service_role`. SQL: `docs/sql/2026-12-25-banco-pedidos.sql`.
 - ☠️ Un error responde 500, nunca «No aparece». Las funciones leen `crm.pagos`, `pedidos`, `clientes` y `links_pago`: ojo al cambiar esas columnas.
 - Pruebas: `tests/banco-pedidos.test.js`. En Windows fallan DOS de la suite por los CRLF; con LF pasan todas.
+
+---
+
+## Las tres hojas del pedido (26-dic-2026)
+
+La hoja de agradecimiento hacía de foto para el cliente, guía del paquete y lista de despacho a la vez. Ahora son tres:
+
+| hoja | dónde | qué es |
+|---|---|---|
+| Cliente | `HojaCliente.js`, nodos `pdf-gracias-N` | Fotos 9:16 (540×960, capturadas al doble) para WhatsApp y correo. **No se imprime** |
+| Despacho | `HojaDespacho.js`, nodos `pdf-despacho-N` | Impresa. Mitad de arriba = etiqueta del paquete (se corta o dobla); abajo = lista para armar la funda |
+| Confección | `PdfPedido.js`, nodos `pdf-conf-N` | Impresa. Corte y costura |
+
+- La regla de todo está en `lib/hojasPedido.js` (pura, con `tests/hojas-pedido.test.js`): 1 diseño = 1 foto con detalle; 2-3 = 1 foto;
+  4-6 = resumen + cuadrícula; 7 o más = resumen + 12 por foto; más de 6 con el mismo diseño = agrupado por color y talla.
+- **Instrucciones** (`crm.pedidos.instrucciones`, máx. 200): se imprimen en despacho y en la primera hoja de confección, y salen en Corte,
+  Producción, Despacho y el pedido. El cliente no las ve. Las **notas internas** siguen sin imprimirse; se editan en Editar pedido.
+- `retiroDe` reconoce los retiros escritos a mano; `esRetiroEnTienda` (exacta) sigue siendo la del servidor: no mezclarlas.
+- Color «Pendiente»: avisa en Nueva Venta y antes de WhatsApp, inbox y correo. El envío automático del inbox no sale y dice por qué.
+- Confección: el alto de cada prenda está MEDIDO (`altoItemConf`). Si cambias tamaños en `PdfPedido.js`, vuelve a medir: la hoja tiene alto fijo.
+- Con varias fotos el CRM manda `imagenes` (en orden) y además `imagen` con todas apiladas, para un inbox abierto desde antes.

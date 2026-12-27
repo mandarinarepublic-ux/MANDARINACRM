@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 
 /**
- * Envuelve contenido de ancho fijo (los componentes PdfGracias/PdfConfeccion
+ * Envuelve contenido de ancho fijo (los componentes HojaDespacho/PdfConfeccion
  * miden 794px, tamaño A4 a 96dpi) y lo escala para que quepa en pantallas
  * angostas como un celular, sin alterar el HTML que se usa para generar
  * el PDF real (ese sigue renderizándose aparte, fuera de pantalla, a 794px).
@@ -10,9 +10,9 @@ import { useState, useEffect, useRef } from 'react'
  * El contenedor padre debe tener un ancho definido (ej. w-full) para que
  * ResizeObserver pueda medirlo correctamente.
  */
-const ANCHO_PDF = 794
+const ANCHO_PDF = 794   // las fotos del cliente miden 540 (`ancho`)
 
-export default function PdfScaler({ children }) {
+export default function PdfScaler({ children, ancho = ANCHO_PDF }) {
   const wrapperRef = useRef(null)
   const [scale, setScale] = useState(1)
   const [alturaEscalada, setAlturaEscalada] = useState(0)
@@ -21,7 +21,7 @@ export default function PdfScaler({ children }) {
     function recalcular() {
       if (!wrapperRef.current) return
       const anchoDisponible = wrapperRef.current.offsetWidth
-      const nuevaEscala = Math.min(1, anchoDisponible / ANCHO_PDF)
+      const nuevaEscala = Math.min(1, anchoDisponible / ancho)
       setScale(nuevaEscala)
 
       // Medir la altura real del contenido interno (sin escalar) para
@@ -41,14 +41,14 @@ export default function PdfScaler({ children }) {
       ro.disconnect()
       window.removeEventListener('resize', recalcular)
     }
-  }, [children])
+  }, [children, ancho])
 
   return (
     <div ref={wrapperRef} style={{ width: '100%', height: alturaEscalada || 'auto', overflow: 'hidden' }}>
       <div
         className="pdf-scaler-content"
         style={{
-          width: `${ANCHO_PDF}px`,
+          width: `${ancho}px`,
           transform: `scale(${scale})`,
           transformOrigin: 'top left',
         }}

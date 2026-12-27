@@ -12,6 +12,7 @@ import { estadoBandeja } from '@/lib/bandeja-estado'
 import { useEstadoPantalla, useScrollGuardado } from '@/lib/useEstadoPantalla'
 import BloqueDiseno from '@/components/diseno/BloqueDiseno'
 import AvisoFiltros from '@/components/AvisoFiltros'
+import { AvisoInstrucciones } from '@/components/pedido/Instrucciones'
 import BarraFiltros from '@/components/BarraFiltros'
 import { ESTADO_LABELS } from '@/lib/labels'
 import { showToast } from '@/components/ToastHost'
@@ -876,7 +877,7 @@ export default function ProduccionPage() {
       // con addImage(...,210,297): un pedido de 4 prendas salía aplastado al 50%
       // e ilegible. Solo se veía bien con 1 sola hoja, por eso pasó desapercibido.
       const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
-      const paginas = paginarItems(pedido.items || [])
+      const paginas = paginarItems(pedido.items || [], pedido.INSTRUCCIONES)
       let capturadas = 0
 
       for (let i = 0; i < paginas.length; i++) {
@@ -1203,6 +1204,8 @@ export default function ProduccionPage() {
                       </button>
                     </div>
 
+                    {pedido.INSTRUCCIONES && <div className="px-4 pb-3"><AvisoInstrucciones texto={pedido.INSTRUCCIONES} /></div>}
+
                     {isExpanded && (
                       <div id={idPrendas} className="border-t border-gray-800 divide-y divide-gray-800">
                         {pedido.itemsFiltrados.map(item => (
@@ -1274,7 +1277,7 @@ export default function ProduccionPage() {
           if (!pedido) return null
           // Un div atómico por hoja para que html2canvas capture cada A4 por
           // separado (mismo patrón que /dashboard/impresion).
-          const paginas = paginarItems(pedido.items || [])
+          const paginas = paginarItems(pedido.items || [], pedido.INSTRUCCIONES)
           const tiendaColor = TIENDA_COLORS[pedido.TIENDA_ID] || '#FF6B00'
           return (
             <div key={pedido.PEDIDO_ID}>

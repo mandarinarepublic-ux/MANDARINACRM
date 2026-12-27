@@ -120,7 +120,8 @@ test('los pedidos anteriores a prender el automático no mandan correo solos', (
 })
 
 test('en la hoja del cliente el detalle no se llama "Instrucciones"; en la de fábrica sí', () => {
-  const hoja = readFileSync(new URL('../components/pedido/PdfPedido.js', import.meta.url), 'utf8')
-  assert.match(hoja, /Detalle de tu prenda<\/div>/)
-  assert.match(hoja, /titulo="📋 Instrucciones"/)
+  const lee = (f) => readFileSync(new URL(`../components/pedido/${f}.js`, import.meta.url), 'utf8')
+  assert.match(lee('HojaCliente'), /item\.DETALLE_PERSONALIZADO/)
+  assert.doesNotMatch(lee('HojaCliente'), />[^<{]*Instrucciones/)
+  assert.match(lee('PdfPedido'), /titulo="📋 Instrucciones"/)
 })

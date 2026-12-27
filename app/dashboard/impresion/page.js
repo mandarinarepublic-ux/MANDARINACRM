@@ -1,7 +1,9 @@
 'use client'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { PdfGraciasPagina, PdfConfeccionPagina, paginarItems, paginarItemsCliente } from '@/components/pedido/PdfPedido'
+import { PdfConfeccionPagina, paginarItems } from '@/components/pedido/PdfPedido'
+import { HojaDespachoPagina } from '@/components/pedido/HojaDespacho'
+import { paginarDespacho } from '@/lib/hojasPedido'
 import { parseFecha, formatFechaHumana, inicioDiaEcuador, finDiaEcuador } from '@/lib/parseFecha'
 import { useEstadoPantalla, useScrollGuardado } from '@/lib/useEstadoPantalla'
 import AvisoFiltros from '@/components/AvisoFiltros'
@@ -291,10 +293,10 @@ export default function ImpresionPage() {
   // Única fuente de verdad de la paginación, compartida con el render oculto:
   // si el contador y el render no coinciden, se capturan hojas inexistentes.
   function paginasDe(pedido) {
-    return paginarItems(pedido?.items).length
+    return paginarItems(pedido?.items, pedido?.INSTRUCCIONES).length
   }
-  function paginasClienteDe(pedido) {
-    return paginarItemsCliente(pedido?.items).length
+  function paginasDespachoDe(pedido) {
+    return paginarDespacho(pedido?.items, pedido?.INSTRUCCIONES).length
   }
 
   async function printSelected() {
@@ -335,7 +337,7 @@ export default function ImpresionPage() {
 
       const totalPaginas = ids.reduce((sum, id) => {
         const p = pedidos.find(x => x.PEDIDO_ID === id)
-        return sum + paginasClienteDe(p) + paginasDe(p)   // N cliente + N confección
+        return sum + paginasDespachoDe(p) + paginasDe(p)   // N despacho + N confección
       }, 0)
 
       for (const pedidoId of ids) {
@@ -354,17 +356,17 @@ export default function ImpresionPage() {
         //
         // Las hojas se acumulan aparte y solo se vuelcan al PDF si el pedido se
         // capturó COMPLETO: si no, el PDF se llevaba media orden de producción
-        // (hoja de gracias sí, confección no) que en la fábrica parece válida, y
+        // (hoja de despacho sí, confección no) que en la fábrica parece válida, y
         // al reintentar se duplicaban esas hojas.
         try {
           const hojas = []
-          const nPagCliente = paginasClienteDe(pedido)
+          const nPagDespacho = paginasDespachoDe(pedido)
 
-          for (let gi = 0; gi < nPagCliente; gi++) {
+          for (let gi = 0; gi < nPagDespacho; gi++) {
             paginaActual++
             setPrintProgress(`Generando hoja ${paginaActual} de ${totalPaginas}…`)
             await dejarPintar()
-            hojas.push(await capturarElemento(html2canvas, `pdf-${pedidoId}-gracias-${gi}`))
+            hojas.push(await capturarElemento(html2canvas, `pdf-${pedidoId}-despacho-${gi}`))
           }
 
           for (let pi = 0; pi < nPagConf; pi++) {
@@ -688,27 +690,17 @@ export default function ImpresionPage() {
           const cliente = clientes[pedido.CLIENTE_ID] || {}
           const items = pedido.items || []
           const tiendaColor = pedido.TIENDA_ID === 'MANDARINA' ? '#FF6B00' : '#E91E8C'
-          const paginas = paginarItems(items)
+          const paginas = paginarItems(items, pedido.INSTRUCCIONES)
           const totalPagConf = paginas.length
-          const pagsCliente = paginarItemsCliente(items)
+          const hojasDespacho = paginarDespacho(items, pedido.INSTRUCCIONES)
 
           return (
             <div key={pedido.PEDIDO_ID}>
-              {/* Hoja(s) del cliente — 1 div atómico por hoja */}
-              {pagsCliente.map((pag, gIdx) => (
-                <div key={gIdx} id={`pdf-${pedido.PEDIDO_ID}-gracias-${gIdx}`} style={{ width:'794px' }}>
-                  <PdfGraciasPagina
-                    pedido={pedido}
-                    items={pag.items}
-                    filas={pag.filas}
-                    cliente={cliente}
-                    tiendaColor={tiendaColor}
-                    offsetIdx={pag.offset}
-                    esPrimera={gIdx === 0}
-                    esUltima={gIdx === pagsCliente.length - 1}
-                    paginaActual={gIdx + 1}
-                    totalPaginas={pagsCliente.length}
-                  />
+              {/* Hoja(s) de despacho (paquete + funda) — 1 div atómico por hoja */}
+              {hojasDespacho.map((hoja, gIdx) => (
+                <div key={gIdx} id={`pdf-${pedido.PEDIDO_ID}-despacho-${gIdx}`} style={{ width:'794px' }}>
+                  <HojaDespachoPagina pedido={pedido} items={items} cliente={cliente} hoja={hoja}
+                    paginaActual={gIdx + 1} totalPaginas={hojasDespacho.length} />
                 </div>
               ))}
 

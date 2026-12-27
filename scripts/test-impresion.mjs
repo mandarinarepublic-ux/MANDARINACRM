@@ -22,8 +22,7 @@ async function cargar(rel) {
 
 const { parseFecha, formatFechaHumana, diasHastaFecha, parseFechaCalendario, diasHastaEntrega } =
   await cargar('../lib/parseFecha.js')
-const { paginarItems, pesoItem, itemDesborda, paginarItemsCliente, pesoItemCliente,
-        distribuirFilasCliente, pesoFilaCliente } = await cargar('../lib/paginarItems.js')
+const { paginarItems, pesoItem, itemDesborda } = await cargar('../lib/paginarItems.js')
 const { fotoPrincipal } = await cargar('../lib/imagenes.js')
 
 let ok = 0, fail = 0
@@ -188,91 +187,6 @@ console.log('\n== paginarItems ==')
   check('nunca pierde ni reordena ítems', perdidos === 0, `${perdidos} casos`)
   check('offsets siempre consecutivos', offsetsMal === 0, `${offsetsMal} casos`)
   check('nunca genera hojas vacías de más', vacias === 0, `${vacias} casos`)
-}
-
-console.log('\n== paginarItemsCliente (hoja del cliente) ==')
-{
-  const simple = (n) => Array.from({ length: n }, (_, i) => ({ PRODUCTO_NOMBRE: `P${i}`, CANTIDAD: 1 }))
-
-  // ---- Disposición pedida: franja ancha cuando queda impar ----
-  const forma = (n) => distribuirFilasCliente(simple(n)).map(f => f.length).join('+')
-  check('1 prenda -> 1 franja ancha', forma(1) === '1', forma(1))
-  check('2 prendas -> dos franjas anchas', forma(2) === '1+1', forma(2))
-  check('3 prendas -> dos arriba + una franja abajo', forma(3) === '2+1', forma(3))
-  check('4 prendas -> cuadrícula 2x2', forma(4) === '2+2', forma(4))
-  check('5 prendas -> 2+2+1', forma(5) === '2+2+1', forma(5))
-  check('8 prendas -> cuatro filas de dos', forma(8) === '2+2+2+2', forma(8))
-
-  // Una prenda con instrucciones largas se lleva la fila entera.
-  const larga = { PRODUCTO_NOMBRE: 'Bordado', CANTIDAD: 1, DETALLE_PERSONALIZADO: 'x'.repeat(400) }
-  const conLarga = distribuirFilasCliente([simple(1)[0], larga, ...simple(2)]).map(f => f.length).join('+')
-  check('la prenda con instrucciones largas va sola en su fila', conLarga === '1+1+2', conLarga)
-
-  // ---- Reparto entre hojas: 4 en la principal, 8 en cada adicional ----
-  check('4 prendas caben en una sola hoja', paginarItemsCliente(simple(4)).length === 1,
-    `dio ${paginarItemsCliente(simple(4)).length}`)
-  const p5 = paginarItemsCliente(simple(5))
-  check('5 prendas -> 4 + 1 en hoja extra',
-    p5.length === 2 && p5[0].items.length === 4 && p5[1].items.length === 1,
-    `dio ${p5.map(p => p.items.length).join('+')}`)
-  const p12 = paginarItemsCliente(simple(12))
-  check('12 prendas -> 4 + 8', p12.length === 2 && p12[0].items.length === 4 && p12[1].items.length === 8,
-    `dio ${p12.map(p => p.items.length).join('+')}`)
-  const p13 = paginarItemsCliente(simple(13))
-  check('13 prendas -> 4 + 8 + 1', p13.map(p => p.items.length).join('+') === '4+8+1',
-    p13.map(p => p.items.length).join('+'))
-
-  // Nunca debe superarse el tope de prendas ni el de espacio: es lo que recortaba.
-  let excedidas = 0
-  for (let n = 1; n <= 40; n++) {
-    for (const largo of [0, 100, 500]) {
-      const items = Array.from({ length: n }, (_, i) => ({
-        PRODUCTO_NOMBRE: `P${i}`, CANTIDAD: 1,
-        DETALLE_PERSONALIZADO: i % 3 === 0 ? 'k'.repeat(largo) : '',
-      }))
-      paginarItemsCliente(items).forEach((pag, i) => {
-        const maxItems = i === 0 ? 4 : 8
-        const maxPeso  = i === 0 ? 4 : 8
-        const peso = pag.filas.reduce((s, f) => s + pesoFilaCliente(f), 0)
-        if (pag.items.length > maxItems) excedidas++
-        if (pag.filas.length > 1 && peso > maxPeso + 1e-9) excedidas++
-      })
-    }
-  }
-  check('ninguna hoja supera prendas ni espacio', excedidas === 0, `${excedidas} hojas`)
-
-  check('sin prendas = 1 hoja', paginarItemsCliente([]).length === 1)
-  check('null = 1 hoja', paginarItemsCliente(null).length === 1)
-
-  // Las instrucciones ocupan espacio: menos prendas por hoja.
-  const conTexto = Array.from({ length: 4 }, () => ({ DETALLE_PERSONALIZADO: 'i'.repeat(600) }))
-  check('instrucciones largas obligan a partir', paginarItemsCliente(conTexto).length > 1,
-    `dio ${paginarItemsCliente(conTexto).length}`)
-  check('una prenda con instrucciones pesa más que una sin ellas',
-    pesoItemCliente({ DETALLE_PERSONALIZADO: 'x'.repeat(400) }) > pesoItemCliente({}))
-
-  // Mismas invariantes duras que la hoja de confección.
-  let perdidos = 0, offsetsMal = 0, vacias = 0
-  for (let n = 1; n <= 30; n++) {
-    for (const largo of [0, 300, 900]) {
-      const items = Array.from({ length: n }, (_, i) => ({
-        PRODUCTO_NOMBRE: `P${i}`, CANTIDAD: 1,
-        DETALLE_PERSONALIZADO: i % 2 ? 'k'.repeat(largo) : '',
-      }))
-      const pags = paginarItemsCliente(items)
-      const planos = pags.flatMap(p => p.items)
-      if (planos.length !== n || planos.some((it, i) => it !== items[i])) perdidos++
-      let esperado = 0
-      for (const p of pags) {
-        if (p.offset !== esperado) offsetsMal++
-        if (p.items.length === 0) vacias++
-        esperado += p.items.length
-      }
-    }
-  }
-  check('nunca pierde ni reordena prendas', perdidos === 0, `${perdidos} casos`)
-  check('offsets consecutivos (numeración #N corrida)', offsetsMal === 0, `${offsetsMal} casos`)
-  check('sin hojas vacías de más', vacias === 0, `${vacias} casos`)
 }
 
 console.log('\n== fotoPrincipal (foto de la hoja del cliente) ==')

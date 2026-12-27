@@ -5,6 +5,7 @@ import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import PasoProductos from '@/components/pedido/PasoProductos'
 import { itemDeSucursal } from '@/lib/itemSucursal'
+import { CampoInstrucciones } from '@/components/pedido/Instrucciones'
 import ItemDetalle from '@/components/pedido/ItemDetalle'
 import { subirFoto } from '@/lib/subirImagen'
 import { TIPOS_ID, tipoIdMeta, validarIdentificacion, inferirTipo } from '@/lib/identificacion'
@@ -12,6 +13,7 @@ import { imagenAncho } from '@/lib/imagenes'
 import { formatFechaDia } from '@/lib/parseFecha'
 import { emailPareceValido, limpiarEmail } from '@/lib/email-cliente'
 import { direccionSinCiudad } from '@/lib/direccionPedido'
+import { limpiarInstrucciones } from '@/lib/hojasPedido'
 import MapaPicker from '@/components/maps/MapaPicker'
 import EnlaceMapa from '@/components/maps/EnlaceMapa'
 import { puntoValido, direccionDelMapa, direccionSinUrl, puntoDeDireccion, urlCambio } from '@/lib/ubicacionMapa'
@@ -141,6 +143,9 @@ export default function EditarPedidoPage() {
   const [tipoIdEdit, setTipoIdEdit] = useState('CEDULA')
   const [cedulaErrorEdit, setCedulaErrorEdit] = useState('')
 
+  const [instruccionesEdit, setInstruccionesEdit] = useState('')
+  const [notasEdit, setNotasEdit] = useState('')
+
   const [nuevoPago, setNuevoPago] = useState({ tipo:'EFECTIVO', monto:'', notas:'' })
   const [showNuevoProducto, setShowNuevoProducto] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(null)
@@ -191,6 +196,10 @@ export default function EditarPedidoPage() {
       // Borradores viejos traían una línea "CIUDAD: X" dentro de la dirección.
       setDireccionEdit(direccionSinCiudad(p.DIRECCION_TEXTO || p.DIRECCION_PEDIDO || ''))
       setCiudadEdit(p.CIUDAD_PEDIDO || '')
+      // Guardar otra cosa recarga el pedido: lo que se esté escribiendo acá no se pisa.
+      const previo = originalRef.current
+      setInstruccionesEdit(t => previo && t !== previo.instrucciones ? t : p.INSTRUCCIONES || '')
+      setNotasEdit(t => previo && t !== previo.notas ? t : p.NOTAS_VENDEDOR || '')
       setPuntoEdit(puntoValido(p.LATITUD, p.LONGITUD))
       const cr = await fetch(`/api/clientes?id=${encodeURIComponent(p.CLIENTE_ID||'')}`)
       const cd = await cr.json()
@@ -199,6 +208,7 @@ export default function EditarPedidoPage() {
       // Lo cargado, para saber después si hay cambios sin guardar. Misma
       // cuenta que los setState de abajo.
       originalRef.current = {
+        instrucciones: p.INSTRUCCIONES || '', notas: p.NOTAS_VENDEDOR || '',
         direccion: direccionSinCiudad(p.DIRECCION_TEXTO || p.DIRECCION_PEDIDO || ''),
         ciudad: p.CIUDAD_PEDIDO || c?.CIUDAD || '',
         punto: JSON.stringify(puntoValido(p.LATITUD, p.LONGITUD)),
@@ -224,7 +234,8 @@ export default function EditarPedidoPage() {
   )
   const pagoSucio = showPago && !!String(nuevoPago.monto || '').trim()
   const nuevoSucio = showNuevoProducto && Object.values(productoNuevoTocado).some(Boolean)
-  const hayCambios = direccionSucia || pagoSucio || (editingItem !== null && itemSucio) || nuevoSucio
+  const notasSucias = !!o && (instruccionesEdit !== o.instrucciones || notasEdit !== o.notas)
+  const hayCambios = notasSucias || direccionSucia || pagoSucio || (editingItem !== null && itemSucio) || nuevoSucio
 
   useEffect(() => {
     if (!hayCambios || saving) return
@@ -262,6 +273,24 @@ export default function EditarPedidoPage() {
       setSuccess('Datos del cliente actualizados')
       setEditingDireccion(false)
       loadPedido()
+    } catch(e) { setError(e.message) }
+    finally { setSaving(false) }
+  }
+
+  async function saveNotas() {
+    setSaving(true); setError(''); setSuccess('')
+    try {
+      const res = await fetch(`/api/pedidos/${params.id}`, {
+        method:'PATCH', headers:headersAdmin(user),
+        body: JSON.stringify({ INSTRUCCIONES:instruccionesEdit, NOTAS_VENDEDOR:notasEdit, _usuarioId:user?.id }),
+      })
+      if (!res.ok) throw new Error((await res.json().catch(()=>({}))).error || 'No se pudieron guardar las instrucciones')
+      const instrucciones = limpiarInstrucciones(instruccionesEdit)
+      originalRef.current = { ...originalRef.current, instrucciones, notas: notasEdit }
+      setInstruccionesEdit(instrucciones)
+      setSuccess(pedido?.FECHA_IMPRESION_PRODUCCION
+        ? 'Guardado. Este pedido ya se imprimió: vuelve a imprimir la hoja o avísale al taller.'
+        : 'Instrucciones y notas guardadas')
     } catch(e) { setError(e.message) }
     finally { setSaving(false) }
   }
@@ -453,6 +482,16 @@ export default function EditarPedidoPage() {
                 {direccionEdit || <span className="text-gray-600 italic">Sin dirección registrada</span>}
               </div>
             )}
+          </div>
+
+          <div className="card p-4 space-y-3">
+            <h3 className="font-semibold text-white text-sm">⚠️ Instrucciones y notas</h3>
+            <CampoInstrucciones id={idCampo('instrucciones')} value={instruccionesEdit} onChange={setInstruccionesEdit} />
+            <div>
+              <label className="label" htmlFor={idCampo('notas')}>Notas internas (no se imprimen)</label>
+              <textarea id={idCampo('notas')} className="input resize-none" rows={2} value={notasEdit} onChange={e=>setNotasEdit(e.target.value)} />
+            </div>
+            {notasSucias && <button type="button" onClick={saveNotas} disabled={saving} className="btn-primary text-sm px-4 py-2">{saving?'⏳ Guardando…':'💾 Guardar'}</button>}
           </div>
 
           <div className="card">

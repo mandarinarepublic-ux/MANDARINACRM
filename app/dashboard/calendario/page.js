@@ -230,7 +230,7 @@ export default function CalendarioPage() {
     // Esperar a que React pinte la zona oculta antes de capturarla.
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 150))))
     try {
-      const ids = paginarItems(p.items).map((_, i) => `cal-pdf-${p.PEDIDO_ID}-${i}`)
+      const ids = paginarItems(p.items, p.INSTRUCCIONES).map((_, i) => `cal-pdf-${p.PEDIDO_ID}-${i}`)
       await generarPdfDesdeIds(ids, `${p.PEDIDO_ID}-confeccion.pdf`)
     } catch (e) {
       alert('No se pudo generar el PDF: ' + (e?.message || e))
@@ -688,7 +688,7 @@ export default function CalendarioPage() {
       {/* Zona oculta: se monta solo al descargar, para capturar cada hoja a 794px. */}
       {pdfPedido && (
         <div style={{ position:'fixed', top:'-9999px', left:'-9999px', width:'794px', backgroundColor:'white', fontFamily:"'Helvetica Neue',Arial,sans-serif" }}>
-          {paginarItems(pdfPedido.items).map((pag, i, todas) => (
+          {paginarItems(pdfPedido.items, pdfPedido.INSTRUCCIONES).map((pag, i, todas) => (
             <div key={i} id={`cal-pdf-${pdfPedido.PEDIDO_ID}-${i}`} style={{ width:'794px' }}>
               <PdfConfeccionPagina
                 pedido={pdfPedido}

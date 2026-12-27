@@ -12,6 +12,7 @@ import { comparadorCorte, ORDENES, ORDEN_POR_DEFECTO } from '@/lib/orden-corte'
 import { useEstadoPantalla, useScrollGuardado } from '@/lib/useEstadoPantalla'
 import { showToast } from '@/components/ToastHost'
 import AvisoFiltros from '@/components/AvisoFiltros'
+import { AvisoInstrucciones } from '@/components/pedido/Instrucciones'
 import BarraFiltros from '@/components/BarraFiltros'
 import { useTeclaEscape } from '@/lib/useTeclaEscape'
 
@@ -694,6 +695,8 @@ export default function CortePage() {
                       </div>
                       <span className="text-gray-600 text-sm flex-shrink-0" aria-hidden="true">{isExpanded ? '▲' : '▼'}</span>
                     </div>
+
+                    {pedido.INSTRUCCIONES && <div className="px-4 pb-3"><AvisoInstrucciones texto={pedido.INSTRUCCIONES} /></div>}
 
                     {/* Las dos acciones del pedido entero: siempre a la vista, sin
                         tener que expandir. Ese era el trabajo de más. */}

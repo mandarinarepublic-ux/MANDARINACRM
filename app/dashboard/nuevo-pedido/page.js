@@ -7,7 +7,9 @@ import PasoProductos from '@/components/pedido/PasoProductos'
 import ItemProducto from '@/components/pedido/ItemProducto'
 import BuscadorCliente from '@/components/pedido/BuscadorCliente'
 import SeccionPago from '@/components/pedido/SeccionPago'
-import { PdfGracias } from '@/components/pedido/PdfPedido'
+import { HojaCliente } from '@/components/pedido/HojaCliente'
+import { CampoInstrucciones } from '@/components/pedido/Instrucciones'
+import { avisoColorPendiente, FOTO_CLIENTE } from '@/lib/hojasPedido'
 import PdfScaler from '@/components/pedido/PdfScaler'
 import { TIPOS_ID, tipoIdMeta, validarIdentificacion, inferirTipo } from '@/lib/identificacion'
 import { puedeVerTienda, tiendasDisponibles } from '@/lib/tiendasUsuario'
@@ -165,6 +167,7 @@ function NuevoPedidoContenido() {
   // la cambia, y entonces el mínimo es 4. Regla única en lib/plazoEntrega.js.
   const [fechaEntrega, setFechaEntrega] = useState('')
   const [notasVendedor, setNotasVendedor] = useState('')
+  const [instrucciones, setInstrucciones] = useState('')
   const pagoRef = useRef(null)
   const errorRef = useRef(null)
   const scrollRef = useRef(null)
@@ -375,7 +378,7 @@ function NuevoPedidoContenido() {
   const llave = user ? llaveBorrador(user.id, { embed: esEmbed, celular: searchParams?.get('celular') || '' }) : null
   const estadoBorrador = {
     tienda, clienteId, cedulaFicha: cedulaFichaRef.current, cliente, tipoId, emitirFactura, usarMapa, items, pagos,
-    latitud, longitud, fechaEntrega, notasVendedor, step, sucursalIdVendido,
+    latitud, longitud, fechaEntrega, notasVendedor, instrucciones, step, sucursalIdVendido,
   }
   const conTrabajo = hayTrabajo(estadoBorrador)
 
@@ -494,6 +497,7 @@ function NuevoPedidoContenido() {
     // borrador puede ser de ayer). Si no, vuelve a la automática.
     setFechaEntrega(d.fechaEntrega && !resolverFechaEntrega(d.fechaEntrega).error ? d.fechaEntrega : '')
     setNotasVendedor(d.notasVendedor || '')
+    setInstrucciones(d.instrucciones || '')
     setSucursalIdVendido(d.sucursalIdVendido ?? null)
     if (d.step) setStep(d.step)
     // Los campos del cliente se vuelven a montar con los datos recuperados.
@@ -890,6 +894,7 @@ function NuevoPedidoContenido() {
           // Vacío = automática; el servidor la calcula y valida con la misma regla.
           fechaEntregaPrometida: fechaEntrega,
           notasVendedor,
+          instrucciones,
           direccionTexto: direccionFinal,
           ciudadPedido: (cliente.ciudad || '').trim(),
           latitud, longitud,
@@ -1527,15 +1532,18 @@ function NuevoPedidoContenido() {
                 pedido entra a fábrica y ya no lo podrás editar: los cambios los tendrá que hacer un ADMIN.
               </div>
 
+              {avisoColorPendiente(items) && (
+                <div role="alert" className="bg-red-500/10 border border-red-500/30 text-red-300 text-sm px-4 py-3 rounded-xl">
+                  ⚠️ {avisoColorPendiente(items)}. Defínelo antes de mandarle la foto al cliente.
+                </div>
+              )}
+
               <div className="card p-3 overflow-hidden">
-                <PdfScaler>
-                  <PdfGracias
-                    pedido={pedidoPreview}
-                    items={pedidoPreview.items}
-                    cliente={clientePreview}
-                    tiendaColor={tiendaColor}
-                  />
-                </PdfScaler>
+                <div className="max-w-md mx-auto">
+                  <PdfScaler ancho={FOTO_CLIENTE.ancho}>
+                    <HojaCliente pedido={pedidoPreview} items={pedidoPreview.items} cliente={clientePreview} />
+                  </PdfScaler>
+                </div>
               </div>
 
               <div className="card p-5 space-y-2.5 text-sm">
@@ -1563,11 +1571,14 @@ function NuevoPedidoContenido() {
                   <span className="text-white">{parseFechaCalendario(fechaEntrega || fechaEntregaPedido())?.toLocaleDateString('es-EC', {day:'numeric',month:'long',year:'numeric'}) || fechaEntrega}</span>
                 </div>
               </div>
-              <div>
-                <label className="label" htmlFor={idCampo('notas')}>Notas internas</label>
-                <textarea id={idCampo('notas')} className="input resize-none" rows={3} placeholder="Instrucciones especiales para fábrica, urgencias…"
+              <CampoInstrucciones id={idCampo('instrucciones')} value={instrucciones} onChange={setInstrucciones} />
+              {/* Plegadas: casi nadie las usa. Un borrador que ya las traía las abre. */}
+              <details open={notasVendedor ? true : undefined}>
+                <summary className="text-sm text-gray-400 cursor-pointer min-h-[40px] flex items-center">📝 Agregar una nota interna (no se imprime)</summary>
+                <label className="label mt-1" htmlFor={idCampo('notas')}>Notas internas</label>
+                <textarea id={idCampo('notas')} className="input resize-none" rows={3} placeholder="Solo para el equipo, se lee en el pedido dentro del CRM"
                   value={notasVendedor} onChange={e => setNotasVendedor(e.target.value)} />
-              </div>
+              </details>
             </div>
           )}
         </div>

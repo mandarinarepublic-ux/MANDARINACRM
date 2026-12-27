@@ -1,4 +1,4 @@
-import { Inter, Space_Grotesk } from 'next/font/google'
+import { Archivo, Inter, Space_Grotesk } from 'next/font/google'
 import './globals.css'
 
 // ── Fuentes ──
@@ -20,6 +20,8 @@ import './globals.css'
 // (cambia anchos, cortes de línea, cómo se ven las cifras): no se hace aquí.
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', preload: false })
 const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-display', preload: false })
+// La letra de la foto que recibe el cliente (components/pedido/HojaCliente.js).
+const archivo = Archivo({ subsets: ['latin'], variable: '--font-hoja', preload: false })
 
 export const metadata = {
   title: 'Mandarina Pro',
@@ -73,7 +75,7 @@ export default function RootLayout({ children }) {
             de Nueva Venta: ahora lo pide components/maps/MapaPicker.js cuando
             alguien abre el mapa (lib/cargarGoogleMaps.js), misma URL y misma key. */}
       </head>
-      <body className={`${inter.variable} ${spaceGrotesk.variable} font-sans bg-gray-950 text-white min-h-screen`}>
+      <body className={`${inter.variable} ${spaceGrotesk.variable} ${archivo.variable} font-sans bg-gray-950 text-white min-h-screen`}>
         {children}
       </body>
     </html>

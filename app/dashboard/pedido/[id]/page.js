@@ -6,12 +6,16 @@ import ConsultarGuia from '@/components/ConsultarGuia'
 import ItemDetalle from '@/components/pedido/ItemDetalle'
 import { ESTADO_LABELS, ESTADO_LABELS_LARGO } from '@/lib/labels'
 import { parseFecha, formatFechaHumana, formatFechaCorta } from '@/lib/parseFecha'
-import { PdfGracias, PdfGraciasPagina, PdfConfeccion, PdfConfeccionPagina, paginarItems, paginarItemsCliente } from '@/components/pedido/PdfPedido'
+import { PdfConfeccion, PdfConfeccionPagina, paginarItems } from '@/components/pedido/PdfPedido'
+import { HojaCliente, HojaClientePagina } from '@/components/pedido/HojaCliente'
+import { HojaDespacho, HojaDespachoPagina } from '@/components/pedido/HojaDespacho'
+import { AvisoInstrucciones } from '@/components/pedido/Instrucciones'
+import { fotosCliente, paginarDespacho, avisoColorPendiente, FOTO_CLIENTE } from '@/lib/hojasPedido'
 import TextoLineas from '@/components/pedido/TextoLineas'
 import PdfScaler from '@/components/pedido/PdfScaler'
 import ConversacionPanel from '@/components/pedido/ConversacionPanel'
 import Origen from './Origen'
-import { capturarHojasComoJpg, pesoKbDataUrl, dejarPintar, pdfDataUrlDesdeIds, ponerEnlaces } from '@/lib/generarPdf'
+import { capturarFotosCliente, pesoKbDataUrl, dejarPintar, pdfDataUrlDesdeIds, ponerEnlaces } from '@/lib/generarPdf'
 import EnlaceMapa from '@/components/maps/EnlaceMapa'
 import { linkGoogleMaps, direccionSinUrl } from '@/lib/ubicacionMapa'
 import { enviarHojaPedido, avisarHojaFallida } from '@/lib/aviso-padre'
@@ -49,6 +53,7 @@ export default function PedidoDetailPage() {
   const [noEncontrado, setNoEncontrado] = useState(false)
   const [generatingPdf, setGeneratingPdf] = useState(false)
   const [showPdfPreview, setShowPdfPreview] = useState(false)
+  const [vistaHojas, setVistaHojas] = useState('cliente')   // 'cliente' (fotos) | 'impresas'
   const [logs, setLogs] = useState([])
   const [showBitacora, setShowBitacora] = useState(false)
   // ☠️ El hueco que deja la barra fija del fondo se MIDE, no se adivina.
@@ -193,9 +198,11 @@ export default function PedidoDetailPage() {
         canvas.width = 1; canvas.height = 1
       }
 
-      const nPagsCliente = paginarItemsCliente(items).length
-      for (let i = 0; i < nPagsCliente; i++) await capturar(`pdf-gracias-${i}`)
-      const nPags = paginarItems(items).length
+      // El PDF es lo que se IMPRIME: despacho y confección. Las fotos del cliente
+      // van por WhatsApp o correo.
+      const nDespacho = paginarDespacho(items, pedido.INSTRUCCIONES).length
+      for (let i = 0; i < nDespacho; i++) await capturar(`pdf-despacho-${i}`)
+      const nPags = paginarItems(items, pedido.INSTRUCCIONES).length
       for (let i = 0; i < nPags; i++) await capturar(`pdf-conf-${i}`)
 
       if (primera) { alert('No se pudo generar ninguna hoja del PDF.'); return }
@@ -205,36 +212,62 @@ export default function PedidoDetailPage() {
     finally { setGeneratingPdf(false) }
   }
 
+  // Con un color «Pendiente» el cliente no puede revisar su pedido: se avisa antes
+  // de mandarle nada. Devuelve false si el vendedor prefiere corregirlo primero.
+  function seguirConColorPendiente() {
+    const aviso = avisoColorPendiente(items)
+    return !aviso || window.confirm(`⚠️ ${aviso}.\n\nEl cliente no va a ver qué color le toca. ¿Enviar igual?`)
+  }
+
+  async function descargarFotos(fotos) {
+    for (let i = 0; i < fotos.length; i++) {
+      const a = document.createElement('a')
+      a.href = fotos[i]
+      a.download = `${pedido.PEDIDO_ID}${fotos.length > 1 ? `-${i + 1}` : ''}.jpg`
+      a.click()
+      // Sin la pausa el navegador se queda solo con la última.
+      await new Promise(r => setTimeout(r, 250))
+    }
+  }
+
   // 📱 WA (27-nov-2026): texto + foto de la hoja del cliente. wa.me no lleva
   // fotos, así que (ver lib/whatsappPedido.js):
   //  - celular → menú de compartir del teléfono con la foto y el texto;
   //  - computadora → la foto va al portapapeles y WhatsApp se abre con el texto;
-  //    allá se pega con Ctrl+V. Nunca en silencio: el aviso dice qué pasó.
+  //    allá se pega con Ctrl+V. Con varias fotos se descargan (el portapapeles
+  //    solo guarda una) y se arrastran juntas al chat. Nunca en silencio: el aviso dice qué pasó.
   async function sendWhatsApp() {
     if (enviandoWa) return
     if (!cliente) { alert('No hay datos del cliente'); return }
     const num = numeroWhatsapp(cliente.CELULAR)
     if (!num) { alert('El cliente no tiene celular'); return }
+    if (!seguirConColorPendiente()) return
     const texto = mensajeWhatsappPedido({ cliente, pedido })
     const url = urlWhatsapp(num, texto)
-    const ids = paginarItemsCliente(items).map((_, i) => `pdf-gracias-${i}`)
-    const capturar = async () => { await dejarPintar(); return capturarHojasComoJpg(ids) }
+    const ids = fotosCliente(items).map((_, i) => `pdf-gracias-${i}`)
+    const capturar = async () => { await dejarPintar(); return (await capturarFotosCliente(ids)).fotos }
     const esCelular = typeof window.matchMedia === 'function'
       && window.matchMedia('(pointer: coarse)').matches && typeof navigator.share === 'function'
 
     setEnviandoWa(true); setWaEstado(null); setWaCompartir(null)
     try {
-      if (!ids.length) { window.open(url, '_blank'); setWaEstado({ tipo: 'error', texto: '⚠️ Este pedido no tiene hoja: se abrió WhatsApp solo con el texto.' }); return }
-
       if (esCelular) {
-        const jpg = await capturar()
-        const archivo = new File([await dataUrlABlob(jpg)], `${pedido.PEDIDO_ID}.jpg`, { type: 'image/jpeg' })
-        if (!navigator.canShare?.({ files: [archivo] })) {
+        const fotos = await capturar()
+        const archivos = await Promise.all(fotos.map(async (f, i) =>
+          new File([await dataUrlABlob(f)], `${pedido.PEDIDO_ID}${fotos.length > 1 ? `-${i + 1}` : ''}.jpg`, { type: 'image/jpeg' })))
+        if (!navigator.canShare?.({ files: archivos })) {
           window.open(url, '_blank')
-          setWaEstado({ tipo: 'error', texto: '⚠️ Este celular no deja compartir fotos desde el navegador: se abrió WhatsApp solo con el texto. Manda la hoja con ⬇️ PDF.' })
+          setWaEstado({ tipo: 'error', texto: '⚠️ Este celular no deja compartir fotos desde el navegador: se abrió WhatsApp solo con el texto. Descarga las fotos desde 👁️ PDF.' })
           return
         }
-        await compartirEnCelular({ archivo, texto })
+        await compartirEnCelular({ archivos, texto })
+        return
+      }
+
+      if (ids.length > 1) {
+        await descargarFotos(await capturar())
+        const ventana = window.open(url, '_blank')
+        setWaEstado({ tipo: 'ok', texto: `⬇️ Se descargaron ${ids.length} fotos. Arrástralas juntas al chat de WhatsApp, en orden.`, url: ventana ? null : url })
         return
       }
 
@@ -243,7 +276,7 @@ export default function PedidoDetailPage() {
       let copiada = false, motivo = ''
       try {
         if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) throw new Error('este navegador no copia fotos')
-        const png = capturar().then(jpg => dataUrlABlob(jpg, 'image/png'))
+        const png = capturar().then(([jpg]) => dataUrlABlob(jpg, 'image/png'))
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
         copiada = true
       } catch (e) { motivo = e?.message || 'error desconocido' }
@@ -252,8 +285,7 @@ export default function PedidoDetailPage() {
       if (!copiada) {
         // Plan B: bajar la foto para arrastrarla al chat.
         try {
-          const a = document.createElement('a')
-          a.href = await capturar(); a.download = `${pedido.PEDIDO_ID}.jpg`; a.click()
+          await descargarFotos(await capturar())
           descargada = true
         } catch (e) { motivo += ` · ${e?.message || 'tampoco se pudo descargar'}` }
       }
@@ -274,18 +306,18 @@ export default function PedidoDetailPage() {
 
   // Compartir pide un toque "fresco": si la foto tardó en prepararse, el
   // teléfono lo niega y queda un botón para tocar de nuevo (ya con la foto lista).
-  async function compartirEnCelular({ archivo, texto }) {
+  async function compartirEnCelular({ archivos, texto }) {
     // Algunas versiones de WhatsApp botan el texto al recibir una foto: queda
     // copiado por si hay que pegarlo.
     navigator.clipboard?.writeText?.(texto).catch(() => {})
     try {
-      await navigator.share({ files: [archivo], text: texto })
+      await navigator.share({ files: archivos, text: texto })
       setWaCompartir(null)
       setWaEstado({ tipo: 'ok', texto: '✅ Listo. Si el texto no salió junto a la foto, ya está copiado: pégalo en el chat.' })
     } catch (e) {
       if (e?.name === 'AbortError') { setWaCompartir(null); setWaEstado(null); return }
       if (e?.name === 'NotAllowedError') {
-        setWaCompartir({ archivo, texto })
+        setWaCompartir({ archivos, texto })
         setWaEstado({ tipo: 'ok', texto: '📸 La hoja está lista. Toca «Compartir por WhatsApp» y elige el chat del cliente.' })
         return
       }
@@ -308,21 +340,26 @@ export default function PedidoDetailPage() {
     // de la hoja, o sea al alcance de un clic distraído mientras se revisa el
     // pedido. Un "¿seguro?" cuesta un segundo; un envío equivocado no se borra.
     // En automático ya lo preguntó el inbox.
-    if (!automatico && !window.confirm('¿Estás seguro que quieres enviar la foto del pedido al cliente?')) return
+    const pendiente = avisoColorPendiente(items)
+    if (automatico && pendiente) {
+      // Acá nadie puede contestar un «¿enviar igual?»: se le dice al inbox por qué.
+      avisarHojaFallida({ pedidoId: pedido?.PEDIDO_ID || params.id, motivo: `${pendiente}. Ponle el color, o abre el pedido y envíala desde ahí` })
+      return
+    }
+    if (!automatico && !window.confirm(`${pendiente ? `⚠️ ${pendiente}.\n\n` : ''}¿Estás seguro que quieres enviar la foto del pedido al cliente?`)) return
     setEnviandoHoja(true)
     setHojaEstado(null)
     try {
-      const ids = paginarItemsCliente(items).map((_, i) => `pdf-gracias-${i}`)
-      if (ids.length === 0) throw new Error('este pedido no tiene hoja que enviar')
+      const ids = fotosCliente(items).map((_, i) => `pdf-gracias-${i}`)
       // Que el botón alcance a mostrar que está trabajando ANTES de que
       // html2canvas bloquee el hilo (puede tardar un par de segundos).
       await dejarPintar()
-      const imagen = await capturarHojasComoJpg(ids)
-      const r = enviarHojaPedido({ pedidoId: pedido.PEDIDO_ID, imagen })
+      const { fotos, apilada } = await capturarFotosCliente(ids)
+      const r = enviarHojaPedido({ pedidoId: pedido.PEDIDO_ID, imagen: apilada, imagenes: fotos })
       if (!r.ok) throw new Error(r.motivo)
       setHojaEstado({
         tipo: 'ok',
-        texto: `✅ Hoja enviada al chat (${ids.length} hoja(s) · ${pesoKbDataUrl(imagen)} KB)`,
+        texto: `✅ Enviado al chat (${fotos.length === 1 ? '1 foto' : `${fotos.length} fotos`} · ${fotos.reduce((s, f) => s + pesoKbDataUrl(f), 0)} KB)`,
       })
     } catch (e) {
       // Nunca en silencio: si el vendedor cree que mandó la hoja y no salió, el
@@ -368,13 +405,13 @@ export default function PedidoDetailPage() {
     const automatico = opciones?.automatico === true
     if (!automatico && !correoPrueba) {
       if (!cliente?.EMAIL) { alert('El cliente no tiene email.'); return }
+      if (!seguirConColorPendiente()) return
       if (!window.confirm(`¿Mandar la hoja del pedido por correo a ${cliente.EMAIL}?`)) return
     }
     setEnviandoCorreo(true)
     if (!automatico) setCorreoEstado(null)
     try {
-      const ids = paginarItemsCliente(items).map((_, i) => `pdf-gracias-${i}`)
-      if (ids.length === 0) throw new Error('este pedido no tiene hoja que enviar')
+      const ids = fotosCliente(items).map((_, i) => `pdf-gracias-${i}`)
       await dejarPintar()
       const pdf = await pdfDataUrlDesdeIds(ids)
       const res = await fetch(`/api/pedidos/${encodeURIComponent(pedido.PEDIDO_ID)}/correo`, {
@@ -1133,9 +1170,11 @@ export default function PedidoDetailPage() {
             </div>
           )}
 
+          <AvisoInstrucciones texto={pedido.INSTRUCCIONES} className="text-base" />
+
           {pedido.NOTAS_VENDEDOR && (
             <div className="card p-4">
-              <h3 className="text-base font-semibold text-white mb-2">📝 Notas internas</h3>
+              <h3 className="text-base font-semibold text-white mb-2">📝 Notas internas <span className="text-xs font-normal text-gray-400">(no se imprimen)</span></h3>
               <div className="text-base text-gray-300 bg-gray-800/50 rounded-xl px-4 py-3"><TextoLineas texto={pedido.NOTAS_VENDEDOR} style={{}} /></div>
             </div>
           )}
@@ -1277,30 +1316,51 @@ export default function PedidoDetailPage() {
             <div className="flex items-center justify-between mb-4">
               <h3 id="titulo-vista-pdf" className="text-white font-semibold">{pedido.PEDIDO_ID}</h3>
               <div className="flex gap-2">
-                {(user?.rol==='ADMIN'||user?.rol==='VENDEDOR')&&<button onClick={()=>{setShowPdfPreview(false);generatePDF()}} disabled={generatingPdf} className="btn-primary text-sm px-4 py-2">{generatingPdf?'⏳…':'⬇️ Descargar'}</button>}
+                {(user?.rol==='ADMIN'||user?.rol==='VENDEDOR')&&<button disabled={generatingPdf} className="btn-primary text-sm px-4 py-2"
+                  onClick={async()=>{
+                    if (vistaHojas === 'impresas') { setShowPdfPreview(false); generatePDF(); return }
+                    try { await descargarFotos((await capturarFotosCliente(fotosCliente(items).map((_, i) => `pdf-gracias-${i}`))).fotos) }
+                    catch (e) { alert('No se pudieron descargar las fotos: ' + e.message) }
+                  }}>{generatingPdf?'⏳…':'⬇️ Descargar'}</button>}
                 <button onClick={()=>setShowPdfPreview(false)} aria-label="Cerrar vista previa" className="btn-secondary text-sm px-4 py-2"><span aria-hidden="true">✕</span></button>
               </div>
             </div>
-            <div className="bg-white rounded-xl overflow-hidden">
-              <PdfScaler>
-                <PdfGracias pedido={pedido} items={items} cliente={cliente} tiendaColor={tiendaColor} />
-                <PdfConfeccion pedido={pedido} items={items} tiendaColor={tiendaColor} />
-              </PdfScaler>
+            <div className="flex gap-2 mb-3" role="group" aria-label="Qué hojas ver">
+              {[['cliente', '📱 Lo que recibe el cliente'], ['impresas', '🖨️ Lo que se imprime']].map(([v, t]) => (
+                <button key={v} onClick={() => setVistaHojas(v)} aria-pressed={vistaHojas === v}
+                  className={`flex-1 min-h-[44px] rounded-xl px-3 text-sm font-semibold border ${vistaHojas === v ? 'bg-white text-gray-900 border-white' : 'border-gray-600 text-gray-300 hover:text-white'}`}>{t}</button>
+              ))}
             </div>
+            {vistaHojas === 'cliente' ? (
+              <div className="max-w-md mx-auto">
+                <PdfScaler ancho={FOTO_CLIENTE.ancho}><HojaCliente pedido={pedido} items={items} cliente={cliente} /></PdfScaler>
+              </div>
+            ) : (
+              <div className="bg-white rounded-xl overflow-hidden">
+                <PdfScaler>
+                  <HojaDespacho pedido={pedido} items={items} cliente={cliente} />
+                  <PdfConfeccion pedido={pedido} items={items} tiendaColor={tiendaColor} />
+                </PdfScaler>
+              </div>
+            )}
           </div>
         </div>
       )}
 
       <div style={{position:'fixed',top:'-9999px',left:'-9999px',width:'794px',backgroundColor:'white',fontFamily:"'Helvetica Neue',Arial,sans-serif"}}>
-        {paginarItemsCliente(items).map((pag, gIdx, todas) => (
-          <div key={gIdx} id={`pdf-gracias-${gIdx}`} style={{width:'794px'}}>
-            <PdfGraciasPagina pedido={pedido} items={pag.items} filas={pag.filas} cliente={cliente}
-              tiendaColor={tiendaColor} offsetIdx={pag.offset}
-              esPrimera={gIdx === 0} esUltima={gIdx === todas.length - 1}
-              paginaActual={gIdx + 1} totalPaginas={todas.length} />
+        {/* Las fotos del cliente. Los ids `pdf-gracias-N` los buscan también las
+            rondas del inbox: no renombrarlos. */}
+        {fotosCliente(items).map((pagina, i, todas) => (
+          <div key={i} id={`pdf-gracias-${i}`} style={{ width:`${FOTO_CLIENTE.ancho}px` }}>
+            <HojaClientePagina pedido={pedido} items={items} cliente={cliente} pagina={pagina} siguientes={todas.length - 1} />
           </div>
         ))}
-        {paginarItems(items).map((pag, pIdx, todas) => (
+        {paginarDespacho(items, pedido.INSTRUCCIONES).map((hoja, i, todas) => (
+          <div key={i} id={`pdf-despacho-${i}`} style={{width:'794px'}}>
+            <HojaDespachoPagina pedido={pedido} items={items} cliente={cliente} hoja={hoja} paginaActual={i + 1} totalPaginas={todas.length} />
+          </div>
+        ))}
+        {paginarItems(items, pedido.INSTRUCCIONES).map((pag, pIdx, todas) => (
           <div key={pIdx} id={`pdf-conf-${pIdx}`} style={{width:'794px'}}>
             <PdfConfeccionPagina pedido={pedido} items={pag.items} tiendaColor={tiendaColor}
               paginaActual={pIdx+1} totalPaginas={todas.length} offsetIdx={pag.offset} />

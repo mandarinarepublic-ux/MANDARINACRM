@@ -1,3 +1,4 @@
+import { limpiarInstrucciones } from '@/lib/hojasPedido'
 import { esRetiroEnTienda } from '@/lib/direccionPedido'
 import { fechaAhora } from '@/lib/sheets'
 import { generateItemId, subestadoInicial, logCambio } from '@/lib/pedidos'
@@ -75,7 +76,7 @@ export async function POST(req) {
       tiendaId,
       cliente, items, pagos: pagosInput,
       emitirFactura, fechaEntregaPrometida: fechaPedida,
-      notasVendedor, direccionTexto, ciudadPedido, latitud, longitud,
+      notasVendedor, instrucciones, direccionTexto, ciudadPedido, latitud, longitud,
       retenerTransferencia,
     } = body
 
@@ -260,6 +261,7 @@ export async function POST(req) {
       facturaSolicitada: !!emitirFactura,
       facturaDatilId: '',
       notasVendedor: [notasVendedor, notaCliente].filter(Boolean).join('\n'),
+      instrucciones: limpiarInstrucciones(instrucciones),
       direccionPedido: direccionTexto || cliente.direccion || '',
       ciudadPedido: String(ciudadPedido || cliente.ciudad || '').trim(),
       latitud: latitud || null,

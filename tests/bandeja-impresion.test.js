@@ -230,7 +230,7 @@ test('y los entrega con el nombre que la hoja lee', () => {
 test('la hoja decide el pago con esos dos campos, no con otros', () => {
   // Si alguien renombra lo que lee el PDF, esta prueba lo caza antes que el
   // cliente. Es el unico punto donde los dos archivos tienen que coincidir.
-  const pdf = readFileSync(new URL('../components/pedido/PdfPedido.js', import.meta.url), 'utf8')
+  const pdf = readFileSync(new URL('../lib/hojasPedido.js', import.meta.url), 'utf8')
   assert.ok(/MONTO_ABONADO/.test(pdf) && /ESTADO_PAGO/.test(pdf),
-    'PdfPedido cambio de campos: la cola de impresion tiene que seguirlo')
+    'pagoDe cambio de campos: la cola de impresion tiene que seguirlo')
 })

@@ -8,6 +8,7 @@ import { parseFecha, formatFechaDia, formatFechaCorta, inicioDiaEcuador, finDiaE
 import { imagenAncho } from '@/lib/imagenes'
 import { useEstadoPantalla, useScrollGuardado } from '@/lib/useEstadoPantalla'
 import AvisoFiltros from '@/components/AvisoFiltros'
+import { AvisoInstrucciones } from '@/components/pedido/Instrucciones'
 import BarraFiltros from '@/components/BarraFiltros'
 import { estadoBandeja } from '@/lib/bandeja-estado'
 import { showToast } from '@/components/ToastHost'
@@ -437,6 +438,8 @@ export default function DespachosPage() {
                       </div>
                       <span className="text-gray-600 text-sm flex-shrink-0" aria-hidden="true">{isExpanded ? '▲' : '▼'}</span>
                     </button>
+
+                    {p.INSTRUCCIONES && <div className="px-4 pb-4 -mt-1"><AvisoInstrucciones texto={p.INSTRUCCIONES} /></div>}
 
                     {/* Acciones SIEMPRE visibles: con ~150 pedidos pendientes,
                         obligar a expandir cada uno para cerrarlo es inviable.

@@ -65,6 +65,15 @@ test('NUNCA se manda a *', () => {
   }
 })
 
+test('con varias fotos van todas en orden, y si una está mala no sale ninguna', () => {
+  const { win, enviados } = ventanaFalsa('https://inbox.apps.mandarinaec.com/x')
+  const b = `${JPG}BBBB`
+  assert.strictEqual(enviarHojaPedido({ pedidoId: 'X', imagen: JPG, imagenes: [JPG, b] }, win).ok, true)
+  assert.deepStrictEqual(enviados[0].msg.imagenes, [JPG, b])
+  assert.strictEqual(enviarHojaPedido({ pedidoId: 'X', imagen: JPG, imagenes: [JPG, 'https://x/y.jpg'] }, win).ok, false)
+  assert.strictEqual(enviados.length, 1)
+})
+
 // ── Cuándo NO se manda, y que se sepa ────────────────────────────────────────
 
 test('no le entrega la hoja a quien no es uno de nuestros inbox', () => {
