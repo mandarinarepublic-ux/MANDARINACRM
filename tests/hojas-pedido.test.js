@@ -88,6 +88,14 @@ test('dirección: plantilla en pocas líneas, sin el enlace y sin perder texto',
   assert.equal(enlaceMapa(dir('Calle X (ubicación: https://maps.app.goo.gl/abc1)')), 'https://maps.app.goo.gl/abc1')
   assert.match(enlaceMapa(dir('Calle X', { LATITUD: -0.18, LONGITUD: -78.47 })), /-0\.18.*-78\.47/)
   assert.equal(enlaceMapa(dir('Calle X https://evil.com/maps')), '')
+  for (const malo of ['https://maps.google.evil.com/x', 'https://maps.google.com@evil.com/x', 'https://maps.app.goo.gl.evil.com/x',
+    'https://google.com.evil.com/maps/x', 'http://maps.google.com/x', 'https://www.google.com/url?q=evil']) {
+    assert.equal(enlaceMapa(dir(`Calle X ${malo}`)), '', malo)
+  }
+  assert.equal(enlaceMapa(dir('Calle X https://www.google.com/maps?q=-0.1,-78.4')), 'https://www.google.com/maps?q=-0.1,-78.4')
+  const t0 = Date.now()
+  direccionCorta(dir(' '.repeat(50000) + '(' + ' \t'.repeat(50000) + 'x')); enlaceMapa(dir('https://'.repeat(20000)))
+  assert.ok(Date.now() - t0 < 200, 'un texto raro no puede colgar la hoja')
 })
 
 test('retiro en tienda: reconoce lo que escriben de verdad', () => {
