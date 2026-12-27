@@ -3,7 +3,9 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { PdfConfeccionPagina, paginarItems } from '@/components/pedido/PdfPedido'
 import { HojaDespachoPagina } from '@/components/pedido/HojaDespacho'
+import HojaCorte from '@/components/pedido/HojaCorte'
 import { paginarDespacho } from '@/lib/hojasPedido'
+import { resumenCorte } from '@/lib/resumenCorte'
 import { parseFecha, formatFechaHumana, inicioDiaEcuador, finDiaEcuador } from '@/lib/parseFecha'
 import { useEstadoPantalla, useScrollGuardado } from '@/lib/useEstadoPantalla'
 import AvisoFiltros from '@/components/AvisoFiltros'
@@ -31,6 +33,12 @@ const F_IMPRESOS   = 'IMPRESOS'
 // y el lote maximo son 30, asi que nadie iba a imprimirlos juntos. Lo unico que
 // aportaba era buscar sin saber si el pedido ya se imprimio — y eso ahora lo
 // resuelve la busqueda, que mira SIEMPRE las dos pestanas.
+
+// «Lunes, 28 de diciembre de 2026», en hora de Ecuador.
+const hoyLargo = () => {
+  const f = new Date().toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  return f[0].toUpperCase() + f.slice(1)
+}
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 
@@ -73,6 +81,7 @@ export default function ImpresionPage() {
   // oculto. Antes se montaba el lote entero (hasta 30 pedidos ≈ 90 hojas A4),
   // lo que disparaba el uso de memoria y colgaba el navegador en celular.
   const [renderIds, setRenderIds] = useState([])
+  const [loteCorte, setLoteCorte] = useState(null)  // el resumen que se está capturando
   const { valores, set, setFiltro, restaurado, avisoFiltro, ocultarAviso, limpiarFiltros,
           quitarFiltro, chipsDe } =
     useEstadoPantalla('impresion', POR_DEFECTO_I, {
@@ -403,6 +412,31 @@ export default function ImpresionPage() {
         return   // la selección queda intacta para reintentar
       }
 
+      // Resumen de corte: solo con los pedidos que SÍ salieron, y de primera hoja del PDF.
+      // Con un solo pedido repetiría su hoja de confección. Si falla, el lote sale igual:
+      // las órdenes ya están completas y perderlas por el resumen sería peor.
+      let falloCorte = ''
+      if (okIds.length > 1) {
+        setPrintProgress('Armando el resumen de corte…')
+        try {
+          setLoteCorte(resumenCorte(okIds.map(id => pedidos.find(x => x.PEDIDO_ID === id))))
+          await dejarPintar()
+          const nCorte = document.querySelectorAll('[data-hoja-corte]').length
+          if (!nCorte) throw new Error('no se pudo armar la hoja')
+          const hojasCorte = []
+          for (let ci = 0; ci < nCorte; ci++) hojasCorte.push(await capturarElemento(html2canvas, `pdf-corte-${ci}`))
+          hojasCorte.forEach((img, ci) => {
+            pdf.addPage()
+            pdf.addImage(img, 'JPEG', 0, 0, 210, 297)
+            pdf.movePage(pdf.getNumberOfPages(), ci + 1)
+          })
+        } catch (e) {
+          falloCorte = e?.message || 'error desconocido'
+        } finally {
+          setLoteCorte(null)
+        }
+      }
+
       pdf.save(`pedidos_${new Date().toISOString().split('T')[0]}.pdf`)
 
       // ── Registrar la impresión SOLO de los pedidos que sí salieron en el PDF ──
@@ -437,6 +471,10 @@ export default function ImpresionPage() {
         if (ok) registrados.push(okIds[i])
         else fallidos.push({ id: okIds[i], detalle: `no se registró: ${detalle}` })
         if (i < okIds.length - 1) await sleep(350)   // throttle anti-429 de Sheets
+      }
+
+      if (falloCorte) {
+        alert(`Los pedidos salieron bien, pero SIN el resumen de corte (${falloCorte}).\n\nPara sacarlo, vuelve a imprimir el lote desde «Ya impresos» y usa solo la primera hoja.`)
       }
 
       // Releer del servidor en vez de inventar la fecha en el cliente: así el
@@ -479,6 +517,7 @@ export default function ImpresionPage() {
       alert('Error al generar el PDF: ' + (e?.message || e))
     } finally {
       setRenderIds([])
+      setLoteCorte(null)
       setPrinting(false)
       cancelarRef.current = false
       setCancelando(false)
@@ -686,6 +725,7 @@ export default function ImpresionPage() {
           que html2canvas capture por separado sin hojas en blanco.
           Solo se monta el pedido que se está capturando (ver renderIds). */}
       <div style={{ position:'fixed', top:'-9999px', left:'-9999px', width:'794px', backgroundColor:'white', fontFamily:"'Helvetica Neue', Arial, sans-serif" }}>
+        {loteCorte && <HojaCorte resumen={loteCorte} fecha={hoyLargo()} />}
         {pedidosARenderizar.map(pedido => {
           const cliente = clientes[pedido.CLIENTE_ID] || {}
           const items = pedido.items || []

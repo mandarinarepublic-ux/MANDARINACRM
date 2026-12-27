@@ -872,6 +872,19 @@ Detalle y pendientes: `docs/HANDOFF-2026-12-25-imprime-etiquetas.md`.
 
 ---
 
+## Resumen de corte del lote (26-dic-2026)
+
+Al imprimir **2 o más pedidos** en Impresión, las primeras hojas del PDF son el resumen para el señor de corte:
+viñetas de lo que llevan los pedidos y una tabla por color, modelo, tela y talla. Regla en `lib/resumenCorte.js`,
+hoja en `components/pedido/HojaCorte.js`, pruebas en `tests/resumen-corte.test.js`.
+
+- **No se adivina.** Color y talla son texto libre: lo que no se entiende va a «No cortar todavía» con lo que dice el pedido.
+  Un color nuevo que se use de verdad se agrega en `OTROS` o `ALIAS`.
+- Si la casilla de color está vacía o dice «Estampado», vale el color del final del nombre. «CUERPO …» del detalle manda.
+- Lo entregado en tienda o ya LISTO no se suma. Gorras, planchas DTF y estampados van en «Fuera de la tabla».
+- Solo entran los pedidos que sí salieron en el PDF. Si el resumen falla, el lote sale igual y se avisa.
+- Pendiente: casilla «Tela» en Nueva Venta (falta la lista de telas de Rodrigo). Hoy sale solo si está escrita; si no, una raya.
+
 ## Las tres hojas del pedido (26-dic-2026)
 
 La hoja de agradecimiento hacía de foto para el cliente, guía del paquete y lista de despacho a la vez. Ahora son tres:
