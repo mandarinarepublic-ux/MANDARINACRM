@@ -883,7 +883,7 @@ hoja en `components/pedido/HojaCorte.js`, pruebas en `tests/resumen-corte.test.j
 - Si la casilla de color está vacía o dice «Estampado», vale el color del final del nombre. «CUERPO …» del detalle manda.
 - Lo entregado en tienda o ya LISTO no se suma. Gorras, planchas DTF y estampados van en «Fuera de la tabla».
 - Solo entran los pedidos que sí salieron en el PDF. Si el resumen falla, el lote sale igual y se avisa.
-- Pendiente: casilla «Tela» en Nueva Venta (falta la lista de telas de Rodrigo). Hoy sale solo si está escrita; si no, una raya.
+- **Tela** (Rodrigo, 27-dic-2026): fleece perchado en hoodies y buzos, jersey en camisetas, drifit en lo sublimado, Ugly incluidos. Si el pedido dice otra, manda esa. Chaquetas, joggers y polos salen con raya: se hacen de varias telas.
 
 ## Las tres hojas del pedido (26-dic-2026)
 

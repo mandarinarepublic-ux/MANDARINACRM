@@ -53,10 +53,10 @@ test('las mangas, la capucha y el cuerpo salen también del detalle', () => {
 test('talla, tela, modelo y corte', () => {
   const t = { '8 (niño)': '8', 'NIÑO 10 AÑOS': '10', XXL: '2XL', '1 AÑO': '1', 'M HOMBRE': 'M', 'Única': '', 'XL/L/M': '', 'MASCOTA 7 KG': '', '6 meses': '' }
   for (const [e, s] of Object.entries(t)) assert.equal(leerTalla(e), s, e)
-  assert.equal(lee('HOODIE PREMIUM', 'Negro').tela, 'Premium')
+  assert.equal(lee('HOODIE PREMIUM', 'Negro').tela, 'Fleece perchado premium')
   assert.equal(lee('CAMISETA 100% ALGODON', 'Blanco', 'L', 'CAMISETA LICRA ALGODÓN').tela, 'Licra algodón / 100% algodón')
-  assert.equal(lee('HOODIE PREMIUM', 'Negro', 'M', 'FORRO DE CAPUCHA TELA JERSEY AMARILLO').tela, 'Premium')
-  assert.equal(lee('BUZO', 'Negro', 'M', 'tela normal no en peluche').tela, '')
+  assert.equal(lee('HOODIE PREMIUM', 'Negro', 'M', 'FORRO DE CAPUCHA TELA JERSEY AMARILLO').tela, 'Fleece perchado premium')
+  assert.equal(lee('BUZO', 'Negro', 'M', 'tela normal no en peluche').tela, 'Fleece perchado')
   assert.deepEqual(leerModelo('Ugly Sweater Navideño Deadpool Xmas'), { modelo: 'Ugly Sweater', diseno: 'Deadpool' })
   assert.deepEqual(leerModelo('Hoodie Snoopy\'s "Travel Club" Azul Acero'), { modelo: 'Hoodie Snoopy', diseno: 'Travel Club' })
   assert.equal(lee('CAMISETA', 'Blanco', 'M', 'CUELLO EN V').corte, 'cuello en V')
@@ -107,4 +107,21 @@ test('Impresión la arma solo con los pedidos que salieron, y un fallo no tumba 
   assert.match(src, /pdf\.movePage\(pdf\.getNumberOfPages\(\), ci \+ 1\)/)
   assert.ok(src.indexOf('resumenCorte(okIds') < src.indexOf('pdf.save('), 'va dentro del mismo PDF')
   assert.match(src, /catch \(e\) \{\s*falloCorte =/)
+})
+
+test('la tela de la casa sale sola y la escrita en el pedido manda', () => {
+  const tela = (...a) => lee(...a).tela
+  assert.equal(tela('Hoodie Snoopy', 'Negro'), 'Fleece perchado')
+  assert.equal(tela('BUZO', 'Negro'), 'Fleece perchado')
+  assert.equal(tela('CAMISETA OVERSIZE', 'Negro'), 'Jersey')
+  assert.equal(tela('Ugly Sweater Doom', ''), 'Drifit')
+  assert.equal(tela('Hoodie Fairy Tail sublimado', '', 'M', '', { AREA: 'SUBLIMACION' }), 'Drifit')
+  assert.equal(tela('Ugly Sweater Doom', '', 'M', 'TELA PELUCHE'), 'Peluche')
+  assert.equal(tela('Ugly Sweater Doom', '', 'M', 'TELA FLECE ALGODÓN'), 'Fleece perchado')
+  assert.equal(tela('CAMISETA', 'blanco tela pique'), 'Piqué')
+  assert.equal(tela('CAMISETA', 'Negro', 'M', 'TELA DRYFIT'), 'Drifit')
+  for (const n of ['CHAQUETA SIN FORRO', 'JOGGER', 'CAMISETA POLO']) assert.equal(tela(n, 'Negro'), '', n)
+  // En las viñetas solo se dice la tela cuando se sale de lo normal.
+  const r = resumenCorte([ped('A-1', it('HOODIE', 'Negro', 'M'), it('HOODIE PREMIUM', 'Negro', 'M'), it('CAMISETA', 'Negro', 'M', { DETALLE_PERSONALIZADO: 'TELA JERSEY' }), it('CAMISETA', 'blanco tela pique', 'M'))])
+  assert.deepEqual(r.modelos.map((m) => m.nombre).sort(), ['Camiseta', 'Camiseta piqué', 'Hoodie', 'Hoodie premium'])
 })

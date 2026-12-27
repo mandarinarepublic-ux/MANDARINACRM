@@ -6,7 +6,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { hexDe, paginarCorte, SUBLIMACION, TALLAS_CORTE, TALLAS_NINO } from '@/lib/resumenCorte'
 
-const ANCHO = 794, ALTO = 1123, MARGEN = 30, UTIL = ALTO - MARGEN - 24
+const ANCHO = 794, ALTO = 1123, MARGEN = 30, UTIL = ALTO - 40 /* 1 cm libre abajo para la impresora */
 const MAX_MODELOS = 42
 // Un número nunca se parte en dos renglones: si es largo, va más chico.
 const num = (n, ancho, max) => ({ whiteSpace: 'nowrap', overflowWrap: 'normal', padding: '2px 0', fontWeight: 700, fontSize: `${Math.min(max, Math.floor((ancho - 3) / (0.57 * Math.max(1, String(n || '').length))))}px` })
@@ -161,7 +161,7 @@ export default function HojaCorte({ resumen: r, fecha }) {
     const de = (m) => [...ref.current.querySelectorAll(`[data-m="${m}"]`)]
     setHojas(paginarCorte({
       alto: UTIL, cabecera: MARGEN + alto(de('cab')[0]), resumen: alto(de('res')[0]), tabla: 46 /* dos renglones de «Colores de esta hoja» */ + alto(de('thead')[0]) + 2,
-      totales: alto(de('tot')[0]) + 2, colores: r.colores.map((_, i) => de(`fila-${i}`).map((e) => alto(e) + 1)), cola: de('cola').map(alto),
+      totales: alto(de('tot')[0]) + 2, colores: r.colores.map((_, i) => de(`fila-${i}`).map(alto)), cola: de('cola').map(alto),
     }))
   }, [hojas, r])
 
