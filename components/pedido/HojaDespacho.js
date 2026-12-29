@@ -1,5 +1,5 @@
 'use client'
-// La hoja IMPRESA de despacho (A4, sin fondos: es tinta que no dice nada).
+// La hoja IMPRESA de despacho (A4). Sin fondos, salvo la barra de arriba con el color de la tienda.
 //   · Mitad de arriba: la etiqueta que se corta o se dobla y se pega en el paquete.
 //   · Mitad de abajo: se queda en despacho y sirve para armar la funda.
 import {
@@ -43,7 +43,9 @@ function Etiqueta({ pedido, cliente, marca }) {
   )
   return (
     <div style={{ height:`${MITAD_DESPACHO}px`, boxSizing:'border-box', padding:'20px 48px 40px', display:'flex', flexDirection:'column' }}>
-      <div style={{ flex:'none', display:'flex', justifyContent:'space-between', alignItems:'center', height:'46px', fontSize:'12px', fontWeight:700 }}>
+      {/* Barra del color de la tienda, de borde a borde. Ocupa los 20px del relleno + los 46px de
+          antes: el alto de la etiqueta está medido y no puede crecer. */}
+      <div style={{ flex:'none', display:'flex', justifyContent:'space-between', alignItems:'center', height:'66px', boxSizing:'border-box', margin:'-20px -48px 0', padding:'0 48px', backgroundColor:marca.color, color:marca.sobreColor, fontSize:'15px', fontWeight:800 }}>
         <span style={{ display:'flex', alignItems:'center', gap:'10px' }}>
           {marca.logo && <img src={marca.logo} alt="" style={{ width:'46px', height:'46px' }} />}Envía: {marca.nombre}
         </span>
