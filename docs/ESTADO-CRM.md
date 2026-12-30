@@ -1,4 +1,4 @@
-# ESTADO DEL CRM · al 26-dic-2026
+# ESTADO DEL CRM · al 29-dic-2026
 
 **Qué es esto:** el único documento que dice en qué punto está el CRM **hoy**.
 Los `HANDOFF-*.md` cuentan lo que pasó en una sesión y no se tocan más; este se
@@ -27,7 +27,7 @@ puedas comprobar contra el código o la base en 30 segundos** — y arregla el o
 | Dominio | `crm.apps.mandarinaec.com` (el viejo `mandarina-pro-sales.vercel.app` sigue vivo) |
 | Supabase | `piingkecjgoisnxccvaa` (mandarina-DATA), schema `crm`, `service_role` |
 | Backend | `DATA_BACKEND=supabase` · Sheets **apagado** desde el 19-ago |
-| Pruebas | `npm test` → **1.412** (16-dic-2026). ⚠️ En la PC de Windows falla UNA, `pedido-no-duplicado`, solo por los saltos de línea CRLF; con los archivos en LF pasa |
+| Pruebas | `npm test` → **1.412** (16-dic-2026). ⚠️ En la PC de Windows fallan DOS, `pedido-no-duplicado` y `shopify-pedido-pendiente-inbox`, solo por los saltos de línea CRLF; con los archivos en LF pasan (comprobado el 29-dic) |
 
 ---
 
@@ -895,6 +895,10 @@ La hoja de agradecimiento hacía de foto para el cliente, guía del paquete y li
 | Despacho | `HojaDespacho.js`, nodos `pdf-despacho-N` | Impresa. Mitad de arriba = etiqueta del paquete (se corta o dobla); abajo = lista para armar la funda |
 | Confección | `PdfPedido.js`, nodos `pdf-conf-N` | Impresa. Corte y costura |
 
+- **Barra de color en la etiqueta (29-dic, `e7ffde7f`, EN PROD, Rodrigo confirmó que funciona):** la cabecera de despacho va de borde a borde con
+  `marca.color` y `marca.sobreColor` de `hojaComun.js`: naranja MANDARINA, fucsia INDSTORE, negra YAW. Es el único fondo de la hoja.
+  Mide 66px (los 20 del relleno + los 46 de antes) para no mover el alto, que está medido. Solo va en la primera hoja, la que se pega.
+  El logo de INDSTORE trae fondo claro y se ve como un cuadrito sobre el fucsia: si molesta, hace falta un PNG transparente.
 - La regla de todo está en `lib/hojasPedido.js` (pura, con `tests/hojas-pedido.test.js`): 1 diseño = 1 foto con detalle; 2-3 = 1 foto;
   4-6 = resumen + cuadrícula; 7 o más = resumen + 12 por foto; más de 6 con el mismo diseño = agrupado por color y talla.
 - **Instrucciones** (`crm.pedidos.instrucciones`, máx. 200): se imprimen en despacho y en la primera hoja de confección, y salen en Corte,
