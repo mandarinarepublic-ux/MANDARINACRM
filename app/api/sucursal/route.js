@@ -68,14 +68,17 @@ export async function POST(req) {
 export async function PATCH(req) {
   try {
     const body = await req.json()
-    const { id, usuario, accion, ...campos } = body
+    const { id, usuario, accion, cantidad, ...campos } = body
 
     if (!id) return Response.json({ error: 'Falta id' }, { status: 400 })
 
     if (accion === 'vender' || accion === 'despachar' || accion === 'cancelar') {
       // Ajuste de stock (dual-write). Corrige el bug del rowIndex+4: el repo
       // localiza la fila por readSheet+updateRow (misma convención de lectura).
-      await ajustarStock(id, accion, usuario)
+      if (cantidad !== undefined && !(Number.isInteger(cantidad) && cantidad > 0)) {
+        return Response.json({ error: 'Cantidad inválida' }, { status: 400 })
+      }
+      await ajustarStock(id, accion, usuario, cantidad ?? 1)
     } else {
       // Edición manual. La foto base64 se sube antes; el repo espera foto_url.
       if (campos.foto_base64 && campos.foto_base64.startsWith('data:')) {

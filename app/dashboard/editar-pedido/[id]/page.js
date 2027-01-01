@@ -320,7 +320,7 @@ export default function EditarPedidoPage() {
     try {
       const res = await fetch('/api/sucursal', {
         method:'PATCH', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ id:prod.ID, accion:'vender', usuario:user?.nombre || user?.id || 'desconocido' }),
+        body: JSON.stringify({ id:prod.ID, accion:'vender', cantidad:1, usuario:user?.nombre || user?.id || 'desconocido' }),
       })
       if (!res.ok) throw new Error((await res.json().catch(()=>({}))).error || `Error ${res.status}`)
     } catch(e) { setError(`La prenda sí se agregó, pero no se descontó del stock de sucursal (${e.message}). Corrígelo en Catálogo > Sucursal.`) }

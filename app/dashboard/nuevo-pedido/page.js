@@ -18,7 +18,7 @@ import { DIAS_ENTREGA, DIAS_ENTREGA_MIN_ELEGIDA, fechaEntregaPedido, fechaMinima
 import { avisarPedidoCreado } from '@/lib/aviso-padre'
 import { emailPareceValido, limpiarEmail } from '@/lib/email-cliente'
 import { direccionSinCiudad, RETIRO_EN_TIENDA, esRetiroEnTienda } from '@/lib/direccionPedido'
-import { itemDeSucursal, leerCompraSucursal, LLAVE_COMPRA_SUCURSAL } from '@/lib/itemSucursal'
+import { itemDeSucursal, leerCompraSucursal, LLAVE_COMPRA_SUCURSAL, LLAVE_AVISO_STOCK } from '@/lib/itemSucursal'
 import { nuevoUid } from '@/lib/itemPlegado'
 import { resolverPendientes } from '@/lib/productoPendiente'
 import { llaveBorrador, armarBorrador, borradorVigente, hayTrabajo, resumenBorrador, haceCuanto } from '@/lib/borradorPedido'
@@ -916,20 +916,28 @@ function NuevoPedidoContenido() {
 
       // Descontar stock de sucursal si hay items de sucursal
       const itemsSucursal = repetido ? [] : items.filter(i => i.tipo === 'SUCURSAL' && i.sucursalId)
+      const sinStock = []
       for (const item of itemsSucursal) {
         try {
-          await fetch('/api/sucursal', {
+          const r = await fetch('/api/sucursal', {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               id: item.sucursalId,
               accion: 'vender',
+              cantidad: parseInt(item.cantidad, 10) || 1,
               usuario: user?.nombre || user?.id || 'desconocido',
             }),
           })
+          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Error ${r.status}`)
         } catch (e) {
           console.error('Error descontando stock sucursal:', e)
+          sinStock.push(`${item.productoNombre} talla ${item.talla}: ${e.message}`)
         }
+      }
+      // El pedido ya existe y no se toca: la ficha muestra qué hay que revisar.
+      if (sinStock.length) {
+        try { sessionStorage.setItem(LLAVE_AVISO_STOCK, JSON.stringify({ id: data.pedidoId, lineas: sinStock })) } catch { /* sin almacenamiento */ }
       }
 
       if (emitirFactura && !repetido) {

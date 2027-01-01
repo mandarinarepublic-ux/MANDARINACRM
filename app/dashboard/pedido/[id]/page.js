@@ -26,6 +26,7 @@ import { MOTIVOS, etiquetaMotivo } from '@/lib/motivos-factura'
 import { pideConfirmacion } from '@/lib/estados-finales'
 import { useTeclaEscape } from '@/lib/useTeclaEscape'
 import InputDinero from '@/components/InputDinero'
+import { LLAVE_AVISO_STOCK } from '@/lib/itemSucursal'
 
 export default function PedidoDetailPage() {
   const router = useRouter()
@@ -53,8 +54,17 @@ export default function PedidoDetailPage() {
   const [noEncontrado, setNoEncontrado] = useState(false)
   const [generatingPdf, setGeneratingPdf] = useState(false)
   const [showPdfPreview, setShowPdfPreview] = useState(false)
+  const [sinStock, setSinStock] = useState([])              // prendas de sucursal que ya no estaban
   const [vistaHojas, setVistaHojas] = useState('cliente')   // 'cliente' (fotos) | 'impresas'
   const [logs, setLogs] = useState([])
+  useEffect(() => {
+    try {
+      const a = JSON.parse(sessionStorage.getItem(LLAVE_AVISO_STOCK) || 'null')
+      if (a?.id !== params.id) return
+      setSinStock(a.lineas || [])
+      sessionStorage.removeItem(LLAVE_AVISO_STOCK)
+    } catch { /* sin almacenamiento */ }
+  }, [params.id])
   const [showBitacora, setShowBitacora] = useState(false)
   // ☠️ El hueco que deja la barra fija del fondo se MIDE, no se adivina.
   //
@@ -801,6 +811,14 @@ export default function PedidoDetailPage() {
               <Link href="/dashboard/nuevo-pedido" className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-xl bg-mandarina-500 text-white font-medium hover:bg-mandarina-600 transition-colors">
                 ➕ Nueva Venta
               </Link>
+            </div>
+          )}
+
+          {sinStock.length > 0 && (
+            <div role="alert" className="bg-yellow-500/10 border border-yellow-500/40 rounded-2xl p-4 text-sm text-yellow-200">
+              <div className="font-semibold mb-1">El pedido se creó, pero estas prendas no se descontaron de la sucursal:</div>
+              <ul className="list-disc pl-5">{sinStock.map((t) => <li key={t}>{t}</li>)}</ul>
+              <p className="mt-2">Confirma que la prenda está antes de entregarla y corrige el stock en Catálogo &gt; Sucursal.</p>
             </div>
           )}
 
