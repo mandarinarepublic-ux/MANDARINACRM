@@ -225,7 +225,8 @@ export default function EditarPedidoPage() {
 
   const montoTotal = items.filter(i=>i.SUBESTADO!=='ELIMINADO').reduce((s,i)=>s+parseFloat(i.SUBTOTAL||0),0)
   const montoAbonado = pagos.reduce((s,p)=>s+parseFloat(p.MONTO||0),0)
-  const montoPendiente = montoTotal - montoAbonado
+  const valorEnvio = parseFloat(pedido?.VALOR_ENVIO || 0)   // se cobra aparte de las prendas
+  const montoPendiente = montoTotal + valorEnvio - montoAbonado
 
   const o = originalRef.current
   const direccionSucia = editingDireccion && !!o && (
@@ -333,7 +334,7 @@ export default function EditarPedidoPage() {
     try {
       await fetch(`/api/pedidos/${params.id}`, {
         method:'PATCH', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ nuevoPago, MONTO_ABONADO:(montoAbonado+monto).toFixed(2), MONTO_PENDIENTE:Math.max(0,montoPendiente-monto).toFixed(2), MONTO_TOTAL:montoTotal.toFixed(2), ESTADO_PAGO:(montoAbonado+monto)>=montoTotal?'PAGADO':'ABONO', _usuarioId:user?.id }),
+        body: JSON.stringify({ nuevoPago, MONTO_ABONADO:(montoAbonado+monto).toFixed(2), MONTO_PENDIENTE:Math.max(0,montoPendiente-monto).toFixed(2), MONTO_TOTAL:montoTotal.toFixed(2), ESTADO_PAGO:(montoAbonado+monto)>=montoTotal+valorEnvio?'PAGADO':'ABONO', _usuarioId:user?.id }),
       })
       setNuevoPago({tipo:'EFECTIVO',monto:'',notas:''}); setSuccess('Pago registrado'); setShowPago(false); loadPedido()
     } catch(e) { setError(e.message) }
@@ -365,7 +366,7 @@ export default function EditarPedidoPage() {
           {success && <div role="status" className="bg-green-500/10 border border-green-500/30 text-green-400 text-sm px-4 py-3 rounded-xl">✓ {success}</div>}
 
           <div className="card p-4 grid grid-cols-3 gap-3 text-center">
-            <div><div className="text-lg font-bold text-white">${montoTotal.toFixed(2)}</div><div className="text-xs text-gray-500">Total</div></div>
+            <div><div className="text-lg font-bold text-white">${montoTotal.toFixed(2)}</div><div className="text-xs text-gray-500">{valorEnvio>0?`Total + $${valorEnvio.toFixed(2)} de envío`:'Total'}</div></div>
             <div><div className="text-lg font-bold text-green-400">${montoAbonado.toFixed(2)}</div><div className="text-xs text-gray-500">Abonado</div></div>
             <div><div className={`text-lg font-bold ${montoPendiente>0?'text-yellow-400':'text-green-400'}`}>${montoPendiente.toFixed(2)}</div><div className="text-xs text-gray-500">Pendiente</div></div>
           </div>

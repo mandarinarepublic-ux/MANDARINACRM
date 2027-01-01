@@ -703,7 +703,8 @@ export default function PedidoDetailPage() {
   const canEditItems = user?.rol === 'ADMIN' || ['DISEÑO','ESTAMPADO','SUBLIMACION','BORDADO'].includes(user?.rol)
   const montoTotal = parseFloat(pedido.MONTO_TOTAL || 0)
   const montoAbonado = parseFloat(pedido.MONTO_ABONADO || 0)
-  const montoPendiente = montoTotal - montoAbonado
+  const valorEnvio = parseFloat(pedido.VALOR_ENVIO || 0)
+  const montoPendiente = montoTotal + valorEnvio - montoAbonado
   const tieneGuia = !!(pedido.GUIA_NUMERO)
 
   const BANNERS = {
@@ -745,6 +746,7 @@ export default function PedidoDetailPage() {
             {isNew && <span className="badge bg-green-500/20 text-green-400 text-xs">✅ Creado</span>}
             <div className="text-right flex-shrink-0">
               <div className="text-base font-bold text-white">${montoTotal.toFixed(2)}</div>
+              {valorEnvio > 0 && <div className="text-xs text-gray-400">+ ${valorEnvio.toFixed(2)} de envío</div>}
               <div className={`text-sm font-medium ${montoPendiente > 0.01 ? 'text-yellow-400' : 'text-green-400'}`}>
                 {montoPendiente > 0.01 ? `Debe $${montoPendiente.toFixed(2)}` : '✓ Pagado'}
               </div>

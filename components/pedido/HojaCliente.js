@@ -105,7 +105,7 @@ function Resumen({ pedido, cliente, pagina, unidades, siguientes, marca }) {
   const chica = pagina.modo === 'fila'
   const nombre = recorte(frase(String(cliente?.NOMBRE || '').trim().split(/\s+/)[0]), 14)
   const retiro = retiroDe(pedido)
-  const { total, abono, saldo, pagado } = pagoDe(pedido)
+  const { total, envio, abono, saldo, pagado } = pagoDe(pedido)
   const ciudad = String(pedido?.CIUDAD_PEDIDO || cliente?.CIUDAD || '').trim()
   const direccion = direccionCorta(pedido)
   const entrega = retiro === 'TIENDA'
@@ -135,6 +135,7 @@ function Resumen({ pedido, cliente, pagina, unidades, siguientes, marca }) {
         </div>
         <Prendas pagina={pagina} unidades={unidades} siguientes={siguientes} marca={marca} />
         <div style={{ backgroundColor:marca.oscuro, color:'#fff', borderRadius:'16px', padding:'14px 22px' }}>
+          {envio > 0 && <div style={fila}><span>Envío</span><span>{plata(envio)}</span></div>}
           <div style={fila}><span>Total</span><span>{plata(total)}</span></div>
           {!pagado && <div style={fila}><span>Tu abono</span><span>{plata(abono)}</span></div>}
           <div style={{ ...fila, fontSize:'26px', lineHeight:'34px', fontWeight:800, borderTop:'2px solid rgba(255,255,255,0.3)', marginTop:'6px', paddingTop:'6px' }}>
