@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { volverSeguro } from '@/lib/volver'
+import { ROL_AUTOSERVICIO } from '@/lib/rutasAutoservicio'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -36,7 +37,8 @@ export default function LoginPage() {
       // El destino ya no es solo interno: el inbox es OTRA aplicación y también
       // manda gente acá. `volverSeguro` decide qué se acepta (lib/volver.js).
       const destino = volverSeguro(new URLSearchParams(window.location.search).get('volver'))
-      if (destino.startsWith('/')) router.push(destino)
+      if (data.user.rol === ROL_AUTOSERVICIO) router.push('/mandi')   // la tablet solo tiene Mandi
+      else if (destino.startsWith('/')) router.push(destino)
       else window.location.href = destino   // otra app: navegación completa, no router
     } catch (err) {
       if (err.name === 'AbortError') {

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { COOKIE_SESION, verificarSesion, secretoSesion } from '@/lib/sesion'
+import { ROL_AUTOSERVICIO, puedeAutoservicio } from '@/lib/rutasAutoservicio'
 
 // ── La puerta de entrada del CRM ──────────────────────────────────────────────
 // Antes: TODA la API estaba abierta. `GET /api/clientes?all=1` devolvía la base
@@ -111,6 +112,12 @@ export async function middleware(req) {
 
   const sesion = await verificarSesion(req.cookies.get(COOKIE_SESION)?.value, secreto)
 
+  // La tablet de la tienda queda sola con el cliente: solo entra a lo suyo.
+  if (sesion?.rol === ROL_AUTOSERVICIO && !puedeAutoservicio(req.method, pathname)) {
+    return esApi
+      ? NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
+      : NextResponse.redirect(new URL('/mandi', req.url))
+  }
   if (sesion) return NextResponse.next()
   if (esApi && tokenDeMaquina(req)) return NextResponse.next()
 

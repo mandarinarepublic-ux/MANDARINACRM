@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 
 import { usuarioDeSesion } from '@/lib/auth'
+import { ROL_AUTOSERVICIO } from '@/lib/rutasAutoservicio'
 import { buscarParaMandi } from '@/lib/db/mandi'
 import { dichoMandi } from '@/lib/mandi'
 import { registrarEvento } from '@/lib/eventos'
@@ -15,6 +16,8 @@ export async function POST(req) {
     const auth = await usuarioDeSesion()
     if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status, headers })
     usuario = auth.usuario
+    // La tablet no busca por nombre: va por /api/mandi/seguimiento (número + celular).
+    if (usuario.ROL === ROL_AUTOSERVICIO) return Response.json({ error: 'Sin permiso' }, { status: 403, headers })
     const body = await req.json().catch(() => ({}))
     const r = await buscarParaMandi({ usuario, q: body?.q })
     if (r.corto) return Response.json({ error: 'Dime el celular, el número de pedido o el nombre del cliente.' }, { status: 400, headers })
