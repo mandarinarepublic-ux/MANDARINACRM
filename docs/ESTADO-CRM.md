@@ -927,8 +927,11 @@ todavía no lo ve**: la compra está apagada (`crm.tienda_ajustes`, clave `venta
 - **La hoja del cliente la dibuja una pantalla** (la tablet o esa lista) y la manda el servidor, una sola vez. Con las dos cerradas
   queda pendiente 24 h. A los 3 intentos fallidos se manda a mano desde el pedido.
 - **El Loop confirma la misma compra**: `GET /api/ventas-tienda/pendientes` y `POST …/confirmar`, con clave propia (sha256 en
-  `crm.tienda_claves`, `docs/sql/2027-01-tienda-clave-loop.sql`). Valor exacto y comprobante sin usar; si no, responde que se lo pase
-  a Rodrigo. ⚠️ Esa tabla y la clave **todavía no están creadas** en producción, y el skill `ronda-inbox` aún no lo usa.
+  `crm.tienda_claves`, `docs/sql/2027-01-tienda-clave-loop.sql`). Valor exacto, pedido sin otro pago y comprobante sin usar (el número se aparta en
+  `crm.tienda_comprobantes`); si no, responde que se lo pase a Rodrigo. ⚠️ Esas dos tablas y la clave **todavía no están creadas** en producción, y el skill `ronda-inbox` aún no lo usa.
+- **Tarjeta**: `lib/ventaTienda/cobro.js` crea UN link de Payphone por compra y lo manda por WhatsApp; `tarjeta.js` decide. Se pregunta
+  a Payphone cada 10 s con la pantalla abierta, cada minuto en el cron, y una última vez al cambiar de forma o marcar «No compró». Solo
+  confirma por el valor exacto; otro valor, una compra ya cerrada o un pago de más van a Rodrigo y nunca reviven el pedido.
 
 ## Inventario de la tienda por número de sticker (1-ene-2027)
 

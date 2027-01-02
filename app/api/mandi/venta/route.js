@@ -9,7 +9,7 @@ import { cotizar } from '@/lib/ventaTienda/cotizar'
 import { crearVenta } from '@/lib/ventaTienda/crear'
 import { motivoTope } from '@/lib/ventaTienda/topes'
 import { contarVentas } from '@/lib/db/ventasTienda'
-import { enviarFormaDePago } from '@/lib/ventaTienda/enviar'
+import { enviarFormaDePago } from '@/lib/ventaTienda/cobro'
 import { waitUntil } from '@vercel/functions'
 
 export const POST = rutaTablet('/api/mandi/venta', async (req, { ajustes }) => {

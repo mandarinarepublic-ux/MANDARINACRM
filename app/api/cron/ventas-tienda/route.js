@@ -6,7 +6,8 @@ export const maxDuration = 60
 
 import { ventasPorRepasar } from '@/lib/db/ventasTienda'
 import { toca } from '@/lib/ventaTienda/mensajes'
-import { enviarFormaDePago, avisarVip } from '@/lib/ventaTienda/enviar'
+import { avisarVip } from '@/lib/ventaTienda/enviar'
+import { enviarFormaDePago, revisarTarjetas } from '@/lib/ventaTienda/cobro'
 import { avisosDeVenta } from '@/lib/ventaTienda/confirmar'
 import { registrarEvento } from '@/lib/eventos'
 
@@ -25,7 +26,7 @@ const HACER = {
 export async function GET(req) {
   if (!autorizado(req)) return Response.json({ error: 'no autorizado' }, { status: 401 })
   try {
-    const hechas = []
+    const hechas = await revisarTarjetas()   // primero: una que ya pagó no necesita más mensajes
     for (const v of await ventasPorRepasar()) {
       for (const que of toca(v)) {
         await HACER[que](v)
