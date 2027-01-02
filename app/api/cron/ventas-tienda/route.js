@@ -11,6 +11,9 @@ import { avisarVip } from '@/lib/ventaTienda/enviar'
 import { enviarFormaDePago, revisarTarjetas } from '@/lib/ventaTienda/cobro'
 import { avisosDeVenta } from '@/lib/ventaTienda/confirmar'
 import { avisarCarritos, cerrarElDia } from '@/lib/ventaTienda/retomar'
+import { fotosViejas, olvidarFotos } from '@/lib/db/fotosTienda'
+import { claveTemporal } from '@/lib/ventaTienda/foto'
+import { borrarTemporal } from '@/lib/r2Temporal'
 import { registrarEvento } from '@/lib/eventos'
 
 function autorizado(req) {
@@ -25,6 +28,22 @@ const HACER = {
   avisos: (v) => avisosDeVenta(v.id),
 }
 
+/** Una vez por hora: las fotos que pasaron del celular a la tablet hace más de un día. Solo tienda-temporal/. */
+async function borrarFotosViejas() {
+  if (new Date().getUTCMinutes() !== 17) return []
+  const r = []
+  try {
+    for (const { clave, archivos } of await fotosViejas()) {
+      for (const { n } of archivos) await Promise.all([borrarTemporal(claveTemporal(clave, n)), borrarTemporal(claveTemporal(clave, n, true))])
+      await olvidarFotos(clave)
+      r.push(`fotos ${clave.slice(0, 4)}: borradas`)
+    }
+  } catch (e) {
+    await registrarEvento({ fuente: 'otro', nivel: 'aviso', mensaje: `Fotos de la tienda: no se pudieron borrar las de ayer: ${e.message}` })
+  }
+  return r
+}
+
 export async function GET(req) {
   if (!autorizado(req)) return Response.json({ error: 'no autorizado' }, { status: 401 })
   try {
@@ -35,7 +54,7 @@ export async function GET(req) {
         hechas.push(`${v.pedido_id}: ${que}`)
       }
     }
-    hechas.push(...await cerrarElDia(), ...await avisarCarritos())
+    hechas.push(...await cerrarElDia(), ...await avisarCarritos(), ...await borrarFotosViejas())
     return Response.json({ ok: true, hechas })
   } catch (e) {
     await registrarEvento({ fuente: 'otro', nivel: 'error', mensaje: `cron ventas-tienda: ${e.message}` })

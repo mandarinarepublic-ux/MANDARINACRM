@@ -61,6 +61,9 @@ const RUTAS_PUBLICAS = [
   //   (1-ene-2027). Sin sesión. Se defiende SOLA: clave al azar de 20 caracteres, 7 días, tope por IP
   //   y por compra; los precios los pone el servidor y nunca devuelve datos de la persona.
   '/api/publico/compra',
+  // '/api/publico/foto' — el cliente pasa una foto de su celular a la tablet (1-ene-2027). Sin sesión.
+  //   Se defiende SOLA: clave al azar, 10 minutos, 5 fotos, tope por IP. No devuelve fotos ni datos.
+  '/api/publico/foto',
   // '/api/cron/carritos' — carritos sin pagar → chat PENDIENTE en el inbox. Valida CRON_SECRET.
   '/api/cron/carritos',
   // '/api/cron/pagos' — sincroniza el reporte de pagos con dLocal/Payphone 2 veces al día. Valida CRON_SECRET.
