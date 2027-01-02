@@ -143,6 +143,9 @@
       else window.fbq('track', evento, datos)
     } catch (e) {}
   }
+  // ☠️ (1-ene-2027) El recuadro manda el total en CENTAVOS: una compra de $50 llegaba
+  // a Google y a Meta como $5.000. A los dos se les mide en dólares.
+  function totalEnDolares(centavos) { return Math.round(Number(centavos)) / 100 }
   function datosCompra(c, extra) {
     var d = { currency: 'USD', value: c.total || c.valor, items: c.items }
     for (var k in extra) d[k] = extra[k]
@@ -323,11 +326,11 @@
   window.addEventListener('message', function (e) {
     if (e.origin !== CRM || !e.data || e.data.origen !== 'mandarina-pago') return
     // El recuadro ya calculó envío y descuentos: ese es el total real.
-    if (e.data.evento === 'datos_listos' && compra && Number(e.data.total) > 0) compra.total = Number(e.data.total)
+    if (e.data.evento === 'datos_listos' && compra && Number(e.data.total) > 0) compra.total = totalEnDolares(e.data.total)
     if (e.data.evento === 'resultado' && e.data.estado === 'PAGADO' && !pagado) {
       pagado = true
       if (compra) {
-        if (Number(e.data.total) > 0) compra.total = Number(e.data.total)
+        if (Number(e.data.total) > 0) compra.total = totalEnDolares(e.data.total)
         var ped = e.data.pedido ? String(e.data.pedido) : undefined
         if (e.data.metodo === 'transferencia') {
           // Aún no es venta: la confirma un ADMIN y ahí sale el Purchase por CAPI.
