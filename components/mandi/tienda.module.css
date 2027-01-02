@@ -16,6 +16,7 @@
 .pie{margin-top:auto}
 .big{min-height:64px;padding:12px 24px;border-radius:18px;background:#ff8a1f;color:#1b1030;font-size:21px;font-weight:800}
 .raiz .big{font-weight:800}
+a.big{display:grid;place-items:center;text-decoration:none}
 .big[disabled]{opacity:.45;cursor:default}
 .sec{min-height:52px;padding:8px 20px;border-radius:16px;background:#3a2a5e;color:#fff}
 .op{min-height:56px;padding:12px 18px;border-radius:16px;background:#fff;color:#1b1030;text-align:left;flex:1 1 170px;align-self:stretch;border:4px solid #fff}

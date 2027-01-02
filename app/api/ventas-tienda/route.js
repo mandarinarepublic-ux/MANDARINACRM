@@ -13,5 +13,5 @@ export const GET = rutaMostrador('/api/ventas-tienda', async (_req, { usuario })
   const ventas = todas.filter((v) => grupoDe(v))
   // Sin demorar la lista: si alguna ya pagó con tarjeta, sale en la próxima vuelta.
   waitUntil(Promise.allSettled(ventas.filter((v) => v.estado === 'ESPERA_PAGO' && v.link_id).slice(0, 10).map((v) => revisarTarjeta(v))))
-  return json({ filas: armarLista(ventas, await stickersDeVentas(ventas.map((v) => v.id)), usuario), abierta: ajustes.venta === true })
+  return json({ filas: armarLista(ventas, await stickersDeVentas(ventas.map((v) => v.id)), usuario), abierta: ajustes.venta === true, guardadas: ajustes.carrito === true })
 })

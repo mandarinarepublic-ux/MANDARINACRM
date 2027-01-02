@@ -8,7 +8,9 @@ import { leerCompra, leerCliente, ventaPublica } from '@/lib/ventaTienda/entrada
 import { cotizar } from '@/lib/ventaTienda/cotizar'
 import { crearVenta } from '@/lib/ventaTienda/crear'
 import { motivoTope } from '@/lib/ventaTienda/topes'
-import { contarVentas } from '@/lib/db/ventasTienda'
+import { confirmarRetomada } from '@/lib/ventaTienda/retomar'
+import { idRetomada, paraTablet } from '@/lib/ventaTienda/carrito'
+import { contarVentas, leerVenta } from '@/lib/db/ventasTienda'
 import { enviarFormaDePago } from '@/lib/ventaTienda/cobro'
 import { waitUntil } from '@vercel/functions'
 
@@ -22,6 +24,17 @@ export const POST = rutaTablet('/api/mandi/venta', async (req, { ajustes }) => {
     const r = await crearVenta({ id: ya.id, compra: ya.compra, cliente: ya.cliente, entrega: ya.entrega, forma: ya.forma, modo: ya.modo_pago, factura: ya.factura })
     waitUntil(enviarFormaDePago(r.venta))
     return json({ venta: ventaPublica(r.venta), repetida: true })
+  }
+
+  // La compra a medias que Jackeline abrió en la tablet: los datos ya están en el servidor.
+  if (body.retomar !== undefined) {
+    const carrito = ID_VENTA.test(String(body.retomar)) ? await leerVenta(body.retomar) : null
+    if (!carrito || body.id !== idRetomada(carrito.id)) return json({ error: 'Compra inválida' }, 400)
+    if (!formaPrendida(body.forma, ajustes) || !['TOTAL', 'ABONO'].includes(body.modo)) return json({ error: 'Esa forma de pago no está disponible ahora. Elige otra.' }, 400)
+    const r = await confirmarRetomada({ carrito, forma: body.forma, modo: body.modo, huella: body.huella })
+    if (r.venta) { waitUntil(enviarFormaDePago(r.venta)); return json({ venta: ventaPublica(r.venta) }) }
+    if (!r.vista?.compra) return json({ error: r.motivo || 'Ya no queda nada de esa compra. Puedes armar una nueva.' }, 409)
+    return json({ error: 'Tu compra cambió. Revísala antes de pagar.', retoma: paraTablet(carrito, r.vista) }, 409)
   }
 
   const pedido = leerCompra(body)

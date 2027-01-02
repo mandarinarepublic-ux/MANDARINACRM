@@ -932,6 +932,10 @@ todavía no lo ve**: la compra está apagada (`crm.tienda_ajustes`, clave `venta
 - **Tarjeta**: `lib/ventaTienda/cobro.js` crea UN link de Payphone por compra y lo manda por WhatsApp; `tarjeta.js` decide. Se pregunta
   a Payphone cada 10 s con la pantalla abierta, cada minuto en el cron, y una última vez al cambiar de forma o marcar «No compró». Solo
   confirma por el valor exacto; otro valor, una compra ya cerrada o un pago de más van a Rodrigo y nunca reviven el pedido.
+- **Carrito abandonado** (ajuste `carrito`, apagado): «No compró», la tablet que se reinicia con los datos ya escritos o las 20:00 sin
+  pago. Libera la prenda, guarda la compra 7 días y escribe UNA vez, 1 hora después (de 9:00 a 20:00), con nota INTERNA en el chat.
+  Se retoma en `/compra/[clave]` (público, sin datos de la persona) o en la tablet con un código que da Jackeline. Al retomar nace una
+  compra nueva con id derivado del carrito (`idRetomada`): confirmarla dos veces da la misma. El cierre de las 20:00 corre siempre.
 
 ## Inventario de la tienda por número de sticker (1-ene-2027)
 

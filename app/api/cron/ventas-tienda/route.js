@@ -1,5 +1,6 @@
 // Cada minuto (vercel.json): lo que una compra de la tienda dejó a medias. WhatsApp que no
 // salió, aviso a Rodrigo a los 5 minutos, y factura, Telegram o Meta de una venta pagada.
+// También el cierre del día y el mensaje de la compra que quedó a medias.
 // Cada cosa se reclama en la base, hasta 3 veces: dos pasadas a la vez no mandan doble.
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -9,6 +10,7 @@ import { toca } from '@/lib/ventaTienda/mensajes'
 import { avisarVip } from '@/lib/ventaTienda/enviar'
 import { enviarFormaDePago, revisarTarjetas } from '@/lib/ventaTienda/cobro'
 import { avisosDeVenta } from '@/lib/ventaTienda/confirmar'
+import { avisarCarritos, cerrarElDia } from '@/lib/ventaTienda/retomar'
 import { registrarEvento } from '@/lib/eventos'
 
 function autorizado(req) {
@@ -33,6 +35,7 @@ export async function GET(req) {
         hechas.push(`${v.pedido_id}: ${que}`)
       }
     }
+    hechas.push(...await cerrarElDia(), ...await avisarCarritos())
     return Response.json({ ok: true, hechas })
   } catch (e) {
     await registrarEvento({ fuente: 'otro', nivel: 'error', mensaje: `cron ventas-tienda: ${e.message}` })

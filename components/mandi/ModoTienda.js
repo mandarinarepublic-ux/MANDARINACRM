@@ -12,6 +12,7 @@ import Carrito from './Carrito'
 import Datos from './Datos'
 import Pago from './Pago'
 import Espera from './Espera'
+import Codigo from './Codigo'
 import Seguimiento from './Seguimiento'
 import HojaAutomatica from '@/components/ventaTienda/HojaAutomatica'
 import s from './tienda.module.css'
@@ -46,6 +47,15 @@ export default function ModoTienda({ build }) {
   const id = useRef(null)
   const raiz = useRef(null)
   const ir = useCallback((paso) => hacer({ tipo: 'IR', paso }), [])
+
+  // Nadie volvió y ya había escrito sus datos: la compra queda guardada para retomarla.
+  const guardarAMedias = useRef(null)
+  guardarAMedias.current = () => {
+    if (!catalogo?.ajustes?.carrito || e.retoma || e.venta || !e.compra.length) return
+    const pedido = paraServidor(e)
+    if (leerCliente(pedido, { factura: e.factura }).errores) return
+    api('/api/mandi/venta/carrito', { method: 'POST', body: { id: id.current || nuevoIdCheckout(), ...pedido } }).catch(() => { /* sin internet: se pierde, como antes */ })
+  }
 
   const reiniciar = useCallback(() => {
     turno.current++
@@ -116,7 +126,7 @@ export default function ModoTienda({ build }) {
     const toco = () => { ultimo = Date.now(); setRestan(null) }
     const t = setInterval(() => {
       const falta = SIN_TOCAR - (Date.now() - ultimo)
-      if (falta <= 0) reiniciar()
+      if (falta <= 0) { guardarAMedias.current(); reiniciar() }
       else setRestan(falta <= AVISO ? Math.ceil(falta / 1000) : null)
     }, 1000)
     const eventos = ['pointerdown', 'keydown', 'input', 'scroll']
@@ -140,7 +150,8 @@ export default function ModoTienda({ build }) {
 
   /** Lo que respondió el servidor cuando no se pudo. */
   const rechazo = (r, paso) => {
-    if (r.d.faltan) hacer({ tipo: 'FALTAN', faltan: r.d.faltan, error: r.d.error })
+    if (r.d.retoma) hacer({ tipo: 'RETOMAR', r: r.d.retoma, aviso: r.d.error })
+    else if (r.d.faltan) hacer({ tipo: 'FALTAN', faltan: r.d.faltan, error: r.d.error })
     else if (r.d.compra) hacer({ tipo: 'COTIZADA', compra: r.d.compra, aviso: r.d.error })
     else hacer({ tipo: 'ERROR', error: r.d.error, errores: r.d.errores, paso: r.d.errores ? 'datos' : paso })
   }
@@ -164,10 +175,11 @@ export default function ModoTienda({ build }) {
   async function confirmar() {
     if (ocupado) return
     const mio = turno.current
-    id.current ||= nuevoIdCheckout()
+    id.current ||= e.retoma?.nuevaId || nuevoIdCheckout()
     guardarId(id.current) // ANTES de enviar: si se corta, con esto se sabe si la compra quedó
     const url = `/api/mandi/venta/${id.current}`
-    const body = { id: id.current, ...paraServidor(e), forma: e.forma, modo: e.cot.hacerC > 0 ? e.modo : 'TOTAL', totalC: e.cot.totalC }
+    const pago = { id: id.current, forma: e.forma, modo: e.cot.hacerC > 0 ? e.modo : 'TOTAL' }
+    const body = e.retoma ? { ...pago, retomar: e.retoma.id, huella: e.retoma.huella } : { ...pago, ...paraServidor(e), totalC: e.cot.totalC }
     const listo = (venta) => { setOcupado(false); setCortada(false); hacer({ tipo: 'VENTA', venta }) }
     setOcupado(true)
     let guardada = null
@@ -200,13 +212,14 @@ export default function ModoTienda({ build }) {
   const comun = { e, hacer, ir, api }
   return (
     <main className={s.raiz} ref={raiz}>
-      {e.paso === 'inicio' && <Inicio ir={ir} sePuedeComprar={catalogo?.ajustes?.venta === true} />}
+      {e.paso === 'inicio' && <Inicio ir={ir} sePuedeComprar={catalogo?.ajustes?.venta === true} conCodigo={catalogo?.ajustes?.carrito === true} />}
+      {e.paso === 'codigo' && <Codigo {...comun} />}
       {e.paso === 'seguimiento' && <Seguimiento ir={ir} api={api} />}
       {e.paso === 'elegir' && <Elegir {...comun} catalogo={catalogo} recargar={cargar} />}
       {e.paso === 'producto' && <Producto {...comun} />}
       {e.paso === 'carrito' && <Carrito {...comun} />}
       {e.paso === 'datos' && <Datos {...comun} ocupado={ocupado} onSeguir={cotizar} />}
-      {e.paso === 'pago' && <Pago {...comun} ajustes={catalogo?.ajustes} ocupado={ocupado} onConfirmar={confirmar} />}
+      {e.paso === 'pago' && <Pago {...comun} ajustes={catalogo?.ajustes} ocupado={ocupado} onConfirmar={confirmar} onSalir={reiniciar} />}
       {e.paso === 'espera' && <Espera venta={e.venta} nombre={e.nombre} hacer={hacer} api={api} terminar={reiniciar} />}
       {/* Si aquí no sale, la manda el celular de Jackeline al abrir su lista. */}
       {e.paso === 'espera' && e.venta.hoja === 'pendiente' && <HojaAutomatica key={e.venta.id} url={`/api/mandi/venta/${e.venta.id}/hoja`} />}

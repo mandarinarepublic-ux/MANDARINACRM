@@ -57,6 +57,10 @@ const RUTAS_PUBLICAS = [
   //   WhatsApp (19-dic-2026). Sin sesión. Se defiende SOLA: solo el origen de la
   //   tienda, tope por IP y por celular, y el texto del mensaje es fijo.
   '/api/publico/diseno',
+  // '/api/publico/compra' — retomar desde el celular la compra que quedó a medias en la TIENDA
+  //   (1-ene-2027). Sin sesión. Se defiende SOLA: clave al azar de 20 caracteres, 7 días, tope por IP
+  //   y por compra; los precios los pone el servidor y nunca devuelve datos de la persona.
+  '/api/publico/compra',
   // '/api/cron/carritos' — carritos sin pagar → chat PENDIENTE en el inbox. Valida CRON_SECRET.
   '/api/cron/carritos',
   // '/api/cron/pagos' — sincroniza el reporte de pagos con dLocal/Payphone 2 veces al día. Valida CRON_SECRET.

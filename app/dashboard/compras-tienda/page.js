@@ -133,6 +133,42 @@ function Compra({ f, recargar }) {
   )
 }
 
+/** Un cliente vuelve por la compra que dejó a medias: se abre en la tablet con un código. */
+function Guardadas() {
+  const [celular, setCelular] = useState('')
+  const [r, setR] = useState(null)            // { carritos }
+  const [codigo, setCodigo] = useState(null)  // { id, codigo }
+  const [error, setError] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  async function pedir(body, listo) {
+    setOcupado(true); setError('')
+    try { listo(await llamar('/api/ventas-tienda/carrito', 'POST', body)) } catch (e) { setError(e.status ? e.message : 'No hay conexión a internet.') }
+    setOcupado(false)
+  }
+  return (
+    <details className="card p-4">
+      <summary className="min-h-[48px] cursor-pointer py-3 font-semibold text-white">Retomar una compra guardada</summary>
+      <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); setCodigo(null); setR(null); pedir({ celular }, setR) }}>
+        <label className="label" htmlFor="cel-guardada">Celular del cliente</label>
+        <input id="cel-guardada" className="input" inputMode="tel" autoComplete="off" maxLength={20} value={celular} onChange={(e) => setCelular(e.target.value)} />
+        <button type="submit" className={`btn-primary ${boton}`} disabled={ocupado || !celular.trim()}>Buscar</button>
+      </form>
+      <Alerta texto={error} />
+      {r && !r.carritos.length && <p className="mt-3 text-sm text-gray-300">No hay compras guardadas con ese celular. Se guardan 7 días.</p>}
+      {r?.carritos.map((c) => (
+        <div key={c.id} className="mt-3 space-y-2 rounded-xl border border-gray-700 p-3 text-sm text-gray-300">
+          <b className="text-base text-white">{c.nombre} · {dinero(c.totalC)}</b>
+          <p className="break-words">{c.prendas}</p>
+          <p>{hace(c.desde)}</p>
+          {codigo?.id === c.id
+            ? <p role="status">En la tablet, toca «Seguir una compra guardada» y escribe <b className="block text-3xl tracking-widest text-amber-300">{codigo.codigo}</b> Sirve una vez, por 10 minutos.</p>
+            : <button type="button" className={`btn-secondary ${boton}`} disabled={ocupado} onClick={() => pedir({ abrir: c.id }, (x) => setCodigo({ id: c.id, ...x }))}>Abrir en la tablet</button>}
+        </div>
+      ))}
+    </details>
+  )
+}
+
 export default function ComprasTienda() {
   const [d, setD] = useState(null)            // lo que responde GET /api/ventas-tienda
   const [error, setError] = useState('')
@@ -162,6 +198,7 @@ export default function ComprasTienda() {
     <div className="mx-auto max-w-xl space-y-5 p-3 sm:p-4">
       <h1 className="text-xl font-bold text-white">Compras de la tienda</h1>
       <Alerta texto={error} />
+      {d?.guardadas && <Guardadas />}
       {!d && !error && <p role="status" className="text-sm text-gray-400">Cargando…</p>}
       {d && !filas.length && <p className="text-gray-300">{d.abierta ? 'Todavía no hay compras hoy. Aparecen aquí solas.' : 'La compra en la tablet todavía está apagada. Cuando se encienda, las compras aparecen aquí solas.'}</p>}
       {GRUPOS.map(([g, titulo]) => {
