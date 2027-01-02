@@ -1,7 +1,7 @@
 // Los números de sticker de la tienda. Mirar: cualquiera con sesión. Registrar,
 // corregir o dar de baja: la responsable de la caja y ADMIN.
 import { usuarioDeSesion } from '@/lib/auth'
-import { cajaDeResponsable } from '@/lib/db/caja'
+import { quienInventaria } from '@/lib/quienInventaria'
 import { uploadToCloudinary } from '@/lib/cloudinary'
 import { toProductoPublico } from '@/lib/db/sucursal'
 import { vaPorSticker, buscarUnidad, unidadesDePrenda, registrarPrenda, corregirNumero, bajaUnidad, cambiarUnidad } from '@/lib/db/unidades'
@@ -10,14 +10,6 @@ import { leerNumero, leerNumeros, verNumero } from '@/lib/sticker'
 export const dynamic = 'force-dynamic'
 
 const no = (error, status = 400) => Response.json({ error }, { status })
-
-async function quienInventaria() {
-  const auth = await usuarioDeSesion()
-  if (!auth.ok) return auth
-  const { ROL, USUARIO_ID, NOMBRE } = auth.usuario
-  if (ROL === 'ADMIN' || await cajaDeResponsable(USUARIO_ID)) return { ok: true, nombre: NOMBRE }
-  return { ok: false, status: 403, error: 'Solo la responsable de la tienda o un ADMIN registra las prendas.' }
-}
 
 function falla(ruta, e) {
   console.error(`${ruta} unidades:`, e)

@@ -15,7 +15,7 @@ test('ajustarStock no lee el stock para escribirlo: usa crm.mover_stock', () => 
 })
 
 test('la ruta y las dos pantallas mandan la cantidad de la línea', () => {
-  assert.match(leer('app/api/sucursal/route.js'), /ajustarStock\(id, accion, usuario, cantidad/)
+  assert.match(leer('app/api/sucursal/route.js'), /ajustarStock\(id, accion, autor, cantidad/)
   assert.match(leer('app/dashboard/nuevo-pedido/page.js'), /\.\.\.linea,\s+accion: 'vender',\s+pedidoId: data\.pedidoId/)
   assert.match(leer('app/dashboard/editar-pedido/[id]/page.js'), /accion:'vender', cantidad:1/)
 })

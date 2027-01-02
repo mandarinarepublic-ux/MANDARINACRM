@@ -52,8 +52,9 @@ test('☠️ solo la responsable de la caja y ADMIN registran, corrigen o dan de
     const f = r.slice(r.indexOf(`export async function ${m}`))
     assert.match(f.slice(0, 250), /await quienInventaria\(\)/, m)
   }
-  assert.match(r, /ROL === 'ADMIN'/)
-  assert.match(r, /cajaDeResponsable/)
+  const q = leer('lib/quienInventaria.js')
+  assert.match(q, /ROL === 'ADMIN'/)
+  assert.match(q, /cajaDeResponsable/)
   for (const m of ['GET', 'POST', 'PATCH']) for (const u of ['/api/sucursal', '/api/sucursal/unidades']) assert.equal(puedeAutoservicio(m, u), false)
 })
 
@@ -62,4 +63,15 @@ test('«Llegó una prenda» no se guarda dos veces ni pierde lo escrito', () => 
   assert.match(c, /guardandoRef\.current\) return/)
   assert.match(c, /inputMode="numeric"/)
   assert.match(c, /capture="environment"/)
+})
+
+test('☠️ nadie ata un sticker a un pedido ajeno ni devuelve prendas sin permiso', () => {
+  const r = leer('app/api/sucursal/route.js')
+  const f = r.slice(r.indexOf("if (accion === 'vender'"), r.indexOf('await ajustarStock('))
+  assert.match(f, /if \(accion !== 'vender'\) \{\s+const quien = await quienInventaria\(\)\s+if \(!quien\.ok\) return/)
+  assert.match(f, /numeros && !pedidoId/)
+  assert.match(f, /rechazoSiPedidoAjeno\(pedido\)/)
+  assert.match(f, /pedido\.items\.some\(\(i\) => i\.ITEM_ID === item\)/)
+  assert.match(r, /ajustarStock\(id, accion, autor/)
+  assert.match(f, /auth\.ok \? auth\.usuario\.NOMBRE : usuario/)
 })

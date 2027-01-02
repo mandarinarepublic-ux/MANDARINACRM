@@ -6,6 +6,10 @@ import {
   ajustarStock,
 } from '@/lib/db/sucursal'
 import { generateItemId } from '@/lib/db/detalle'
+import { getPedidoById } from '@/lib/db/pedidos'
+import { rechazoSiPedidoAjeno } from '@/lib/pedidoAjeno'
+import { usuarioDeSesion } from '@/lib/auth'
+import { quienInventaria } from '@/lib/quienInventaria'
 
 export const dynamic = 'force-dynamic'
 
@@ -82,11 +86,29 @@ export async function PATCH(req) {
       if (numeros !== undefined && !(Array.isArray(numeros) && numeros.length && numeros.every((n) => Number.isInteger(n) && n > 0))) {
         return Response.json({ error: 'Número de sticker inválido' }, { status: 400 })
       }
-      await ajustarStock(id, accion, usuario, cantidad ?? numeros?.length ?? 1, {
+      // Quién lo hizo sale de la sesión; lo que diga el navegador vale solo para las máquinas.
+      const auth = await usuarioDeSesion()
+      if (!auth.ok && auth.status !== 401) return Response.json({ error: auth.error }, { status: auth.status })
+      let autor = auth.ok ? auth.usuario.NOMBRE : usuario
+      if (accion !== 'vender') {
+        const quien = await quienInventaria()
+        if (!quien.ok) return Response.json({ error: quien.error }, { status: quien.status })
+        autor = quien.nombre
+      }
+      if (numeros && !pedidoId) return Response.json({ error: 'Falta el pedido del sticker' }, { status: 400 })
+      // El número queda con la prenda en que salió: en Nueva Venta llega su puesto en el pedido.
+      const item = itemId || (pedidoId && Number.isInteger(linea) ? generateItemId(pedidoId, linea) : undefined)
+      if (pedidoId) {
+        const pedido = await getPedidoById(String(pedidoId))
+        if (!pedido) return Response.json({ error: 'Pedido no encontrado' }, { status: 404 })
+        const ajeno = await rechazoSiPedidoAjeno(pedido)
+        if (ajeno) return ajeno
+        if (item && !pedido.items.some((i) => i.ITEM_ID === item)) return Response.json({ error: 'Esa prenda no es de este pedido' }, { status: 400 })
+      }
+      await ajustarStock(id, accion, autor, cantidad ?? numeros?.length ?? 1, {
         numeros,
         pedidoId,
-        // El número queda con la prenda en que salió: en Nueva Venta llega su puesto en el pedido.
-        itemId: itemId || (pedidoId && Number.isInteger(linea) ? generateItemId(pedidoId, linea) : undefined),
+        itemId: item,
       })
     } else {
       // Edición manual. La foto base64 se sube antes; el repo espera foto_url.
