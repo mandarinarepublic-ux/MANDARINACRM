@@ -8,6 +8,8 @@ import { celularEC } from '@/lib/checkoutTienda'
 import { corregirCelular, cambiarForma } from '@/lib/ventaTienda/corregir'
 import { motivoTope } from '@/lib/ventaTienda/topes'
 import { contarVentas } from '@/lib/db/ventasTienda'
+import { enviarFormaDePago } from '@/lib/ventaTienda/enviar'
+import { waitUntil } from '@vercel/functions'
 
 const NO_ESTA = () => json({ error: 'No encontramos esa compra.' }, 404)
 
@@ -34,5 +36,7 @@ export const PATCH = rutaTablet('/api/mandi/venta/[id]', async (req, { params, a
   } else if (formaPrendida(body?.forma, ajustes)) {
     nueva = await cambiarForma(venta, body.forma)
   } else return json({ error: 'Esa forma de pago no está disponible ahora. Elige otra.' }, 400)
-  return nueva ? json({ venta: ventaPublica(nueva) }) : json({ error: 'Esa compra ya no está esperando el pago.' }, 409)
+  if (!nueva) return json({ error: 'Esa compra ya no está esperando el pago.' }, 409)
+  waitUntil(enviarFormaDePago(nueva))   // al número corregido; al anterior no se le escribe más
+  return json({ venta: ventaPublica(nueva) })
 }, { apagada: true })

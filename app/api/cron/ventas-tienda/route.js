@@ -1,0 +1,40 @@
+// Cada minuto (vercel.json): lo que una compra de la tienda dejó a medias. WhatsApp que no
+// salió, aviso a Rodrigo a los 5 minutos, y factura, Telegram o Meta de una venta pagada.
+// Cada cosa se reclama en la base, hasta 3 veces: dos pasadas a la vez no mandan doble.
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+import { ventasPorRepasar } from '@/lib/db/ventasTienda'
+import { toca } from '@/lib/ventaTienda/mensajes'
+import { enviarFormaDePago, avisarVip } from '@/lib/ventaTienda/enviar'
+import { avisosDeVenta } from '@/lib/ventaTienda/confirmar'
+import { registrarEvento } from '@/lib/eventos'
+
+function autorizado(req) {
+  const secreto = String(process.env.CRON_SECRET || '').replace(/[^\x21-\x7E]/g, '')
+  if (!secreto) return process.env.VERCEL_ENV !== 'production'
+  return req.headers.get('authorization') === `Bearer ${secreto}`
+}
+
+const HACER = {
+  mensaje: (v) => enviarFormaDePago(v),
+  vip: (v) => avisarVip(v, { quien: 'el CRM, a los 5 minutos' }),
+  avisos: (v) => avisosDeVenta(v.id),
+}
+
+export async function GET(req) {
+  if (!autorizado(req)) return Response.json({ error: 'no autorizado' }, { status: 401 })
+  try {
+    const hechas = []
+    for (const v of await ventasPorRepasar()) {
+      for (const que of toca(v)) {
+        await HACER[que](v)
+        hechas.push(`${v.pedido_id}: ${que}`)
+      }
+    }
+    return Response.json({ ok: true, hechas })
+  } catch (e) {
+    await registrarEvento({ fuente: 'otro', nivel: 'error', mensaje: `cron ventas-tienda: ${e.message}` })
+    return Response.json({ ok: false, error: e.message }, { status: 500 })
+  }
+}

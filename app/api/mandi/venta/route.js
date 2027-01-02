@@ -9,6 +9,8 @@ import { cotizar } from '@/lib/ventaTienda/cotizar'
 import { crearVenta } from '@/lib/ventaTienda/crear'
 import { motivoTope } from '@/lib/ventaTienda/topes'
 import { contarVentas } from '@/lib/db/ventasTienda'
+import { enviarFormaDePago } from '@/lib/ventaTienda/enviar'
+import { waitUntil } from '@vercel/functions'
 
 export const POST = rutaTablet('/api/mandi/venta', async (req, { ajustes }) => {
   const body = await req.json().catch(() => null)
@@ -18,6 +20,7 @@ export const POST = rutaTablet('/api/mandi/venta', async (req, { ajustes }) => {
   const ya = await ventaDeTablet(body.id)
   if (ya) {
     const r = await crearVenta({ id: ya.id, compra: ya.compra, cliente: ya.cliente, entrega: ya.entrega, forma: ya.forma, modo: ya.modo_pago, factura: ya.factura })
+    waitUntil(enviarFormaDePago(r.venta))
     return json({ venta: ventaPublica(r.venta), repetida: true })
   }
 
@@ -40,5 +43,7 @@ export const POST = rutaTablet('/api/mandi/venta', async (req, { ajustes }) => {
 
   const r = await crearVenta({ id: body.id, compra, cliente: c.cliente, entrega: c.entrega, forma: body.forma, modo: body.modo, factura })
   // Alguien se llevó la última entre la cotización y este momento.
-  return r.faltan ? respuestaFaltan(r.faltan) : json({ venta: ventaPublica(r.venta), repetida: r.repetida })
+  if (r.faltan) return respuestaFaltan(r.faltan)
+  waitUntil(enviarFormaDePago(r.venta))
+  return json({ venta: ventaPublica(r.venta), repetida: r.repetida })
 })

@@ -20,6 +20,8 @@ test('compras que no se aceptan', () => {
   for (const mala of [hoy({ cantidad: 0 }), hoy({ cantidad: 1.5 }), hoy({ cantidad: 51 }), hoy({ clave: '' }), hoy({ origen: 'X' }),
     web({ clave: '123' }), web({ clave: 'YAW:43701494284381' }), web({ numeros: [1] }), null]) assert.ok(compra(mala).error, JSON.stringify(mala))
   assert.ok(leerCompra({ lineas: [hoy()], entrega: { tipo: 'LUNA' } }).error)
+  assert.match(compra(hoy({ cantidad: 12 }), hoy({ clave: 'SUC-2', cantidad: 9 })).error, /20/, 'nadie vacía la tienda desde la tablet')
+  assert.ok(compra(hoy({ cantidad: 20 }), web({ cantidad: 30 })).lineas)
 })
 
 test('la misma prenda dos veces es una línea, con sus números', () => {
