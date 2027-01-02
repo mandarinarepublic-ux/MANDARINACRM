@@ -33,7 +33,7 @@ export default function Pago({ e, hacer, ir, ajustes, ocupado, onConfirmar, onSa
         {formas.map(([f, , titulo, nota]) => <Opcion key={f} titulo={titulo} elegida={e.forma === f} onClick={() => hacer({ tipo: 'FORMA', valor: f })}>{nota}</Opcion>)}
       </div>
       {!formas.length && <p className={s.error}>Ahora no podemos cobrar aquí. Pídele ayuda a Jackeline.</p>}
-      {elegida && e.forma !== 'EFECTIVO' && <p>Te escribimos al <b>{e.cliente.celular}</b>. {e.retoma ? 'Si no es tu WhatsApp, lo corriges en el siguiente paso.' : 'Si no es tu WhatsApp, toca Volver y corrígelo.'}</p>}
+      {elegida && <p>{e.forma === 'EFECTIVO' ? 'La hoja de tu pedido te llega al' : 'Te escribimos al'} <b>{e.cliente.celular}</b>. {e.retoma ? 'Si no es tu WhatsApp, lo corriges en el siguiente paso.' : 'Si no es tu WhatsApp, toca Volver y corrígelo.'}</p>}
       {e.error && <p className={s.error} role="alert">{e.error}</p>}
       <div className={cls(s.fila, s.pie)}>
         <button type="button" className={s.sec} disabled={ocupado} onClick={() => (e.retoma ? onSalir() : ir('datos'))}>{e.retoma ? 'Salir' : 'Volver'}</button>

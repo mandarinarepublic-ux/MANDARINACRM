@@ -2,6 +2,8 @@ import { logCambio } from '@/lib/pedidos'
 import { uploadToCloudinary } from '@/lib/cloudinary'
 import { createPago, recalcPago } from '@/lib/db/pagos'
 import { rechazoSiPedidoAjeno } from '@/lib/pedidoAjeno'
+import { getPedidoById } from '@/lib/db/pedidos'
+import { sinPagarEnTienda } from '@/lib/ventaTienda/estados'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,6 +21,10 @@ export async function POST(req) {
     if (!pedidoId || !tipo || !monto || parseFloat(monto) <= 0) {
       return Response.json({ error: 'Faltan datos requeridos' }, { status: 400 })
     }
+
+    // Un abono suelto dejaba la compra de la tablet trabada: pagada aquí y «esperando» allá.
+    const sinPagar = sinPagarEnTienda(await getPedidoById(String(pedidoId)))
+    if (sinPagar) return Response.json({ error: sinPagar }, { status: 409 })
 
     const montoNum = parseFloat(monto)
 

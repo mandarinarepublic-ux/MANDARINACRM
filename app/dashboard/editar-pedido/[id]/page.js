@@ -336,10 +336,11 @@ export default function EditarPedidoPage() {
     if (monto>montoPendiente+0.01) { setError(`El pago no puede superar el saldo pendiente $${montoPendiente.toFixed(2)}`); return }
     setSaving(true); setError('')
     try {
-      await fetch(`/api/pedidos/${params.id}`, {
+      const r = await fetch(`/api/pedidos/${params.id}`, {
         method:'PATCH', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({ nuevoPago, MONTO_ABONADO:(montoAbonado+monto).toFixed(2), MONTO_PENDIENTE:Math.max(0,montoPendiente-monto).toFixed(2), MONTO_TOTAL:montoTotal.toFixed(2), ESTADO_PAGO:(montoAbonado+monto)>=montoTotal+valorEnvio?'PAGADO':'ABONO', _usuarioId:user?.id }),
       })
+      if (!r.ok) throw new Error((await r.json().catch(()=>({}))).error || 'No se registró el pago. Intenta de nuevo.')
       setNuevoPago({tipo:'EFECTIVO',monto:'',notas:''}); setSuccess('Pago registrado'); setShowPago(false); loadPedido()
     } catch(e) { setError(e.message) }
     finally { setSaving(false) }

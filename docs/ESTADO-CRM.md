@@ -946,6 +946,9 @@ todavía no lo ve**: la compra está apagada (`crm.tienda_ajustes`, clave `venta
   que solo mira `puente.js` (Nueva Venta no lo manda y sigue igual). Solo salen las prendas de `PRENDAS`: poner un precio ahí la muestra.
   El diseñador entrega el diseño como datos y el precio lo pone el servidor. Las imágenes suben a Cloudinary (`mandarina-pro/tienda/`)
   recién al confirmar la compra. Al taller llega como en Nueva Venta; la mascota va en la primera línea del detalle.
+- **Compra de la tablet sin pagar**: `POST /api/pagos` y Editar pedido responden 409 (`sinPagarEnTienda`); el pago se confirma solo en
+  «Compras de la tienda» o por el Loop. Antes, un abono suelto la dejaba trabada.
+- **Celular mal escrito**: lo corrige el cliente en la tablet mientras no ha pagado, o Jackeline en su lista aun ya pagada; la hoja sale otra vez al número nuevo.
 
 ## Inventario de la tienda por número de sticker (1-ene-2027)
 

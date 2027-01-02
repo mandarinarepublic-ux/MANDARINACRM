@@ -12,6 +12,7 @@ import { createPago } from '@/lib/db/pagos'
 import { recalcTotalesSeguro } from '@/lib/db/totales'
 import { notificarGuiaDespachada } from '@/lib/telegram'
 import { ESTADOS_QUE_EXIGEN_PAGO, transferenciaSinConfirmar } from '@/lib/transferenciaTienda'
+import { sinPagarEnTienda } from '@/lib/ventaTienda/estados'
 import { puedeAbrirPedido } from '@/lib/tiendasUsuario'
 import { rechazoSiPedidoAjeno } from '@/lib/pedidoAjeno'
 import { stickersDePedido } from '@/lib/db/unidades'
@@ -63,6 +64,12 @@ export async function PATCH(req, { params }) {
     // Un vendedor modifica solo los suyos (VER_TODAS_LAS_VENTAS es para mirar).
     const ajeno = await rechazoSiPedidoAjeno(pedido)
     if (ajeno) return ajeno
+
+    // Ni pago ni producción por aquí mientras la compra de la tablet no esté confirmada.
+    if (body.nuevoPago || ESTADOS_QUE_EXIGEN_PAGO.has(body.ESTADO_PEDIDO)) {
+      const sinPagar = sinPagarEnTienda(pedido)
+      if (sinPagar) return Response.json({ error: sinPagar }, { status: 409 })
+    }
 
     const now = fechaAhora()
     const changes = []

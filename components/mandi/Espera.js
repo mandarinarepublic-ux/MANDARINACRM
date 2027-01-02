@@ -5,7 +5,7 @@ import s from './tienda.module.css'
 
 const QR = cuentasDe('MANDARINA').find((c) => c.id === 'deuna').qr
 
-function Corregir({ venta, hacer, api }) {
+function Corregir({ venta, hacer, api, efectivo }) {
   const [abierto, setAbierto] = useState(false)
   const [celular, setCelular] = useState('')
   const [error, setError] = useState('')
@@ -20,11 +20,11 @@ function Corregir({ venta, hacer, api }) {
     } catch { setError('No hay conexión a internet. Intenta de nuevo.') }
     setEnviando(false)
   }
-  if (!abierto) return <button type="button" className={s.sec} onClick={() => setAbierto(true)}>¿No te llegó? Corregir mi celular</button>
+  if (!abierto) return <button type="button" className={s.sec} onClick={() => setAbierto(true)}>{efectivo ? 'Corregir mi celular' : '¿No te llegó? Corregir mi celular'}</button>
   return (
     <form className={s.col} style={{ width: 'min(460px,100%)' }} autoComplete="off" onSubmit={enviar}>
       <Campo etiqueta="Tu celular con WhatsApp" modo="tel" max={20} valor={celular} onCambio={setCelular} error={error} autoFocus />
-      <button type="submit" className={s.big} disabled={enviando || !celular.trim()}>{enviando ? 'Enviando…' : 'Enviar a este número'}</button>
+      <button type="submit" className={s.big} disabled={enviando || !celular.trim()}>{enviando ? 'Enviando…' : efectivo ? 'Guardar este número' : 'Enviar a este número'}</button>
       <button type="button" className={s.sec} onClick={() => setAbierto(false)}>Cancelar</button>
     </form>
   )
@@ -47,7 +47,14 @@ export default function Espera({ venta: v, nombre, hacer, api, terminar }) {
   )
   if (v.forma === 'EFECTIVO') return caja(
     <h2 key="t" tabIndex={-1}>¡Gracias{n}! Este es tu turno</h2>, <div key="n" className={s.turno}>{v.turno}</div>,
-    <p key="p">Acércate a Jackeline y paga {valor} en efectivo.<br />La hoja de tu pedido te llega por WhatsApp.</p>, <div key="o">{otra}</div>,
+    <p key="p">Acércate a Jackeline y paga {valor} en efectivo.<br />La hoja de tu pedido te llega por WhatsApp al <b>{v.celular}</b>.</p>,
+    <Corregir key="c" venta={v} hacer={hacer} api={api} efectivo />, <div key="o">{otra}</div>,
+  )
+
+  // El servidor falló varias veces: todavía no hay pedido ni salió ningún mensaje.
+  if (!v.pedidoId) return caja(
+    <h2 key="t" tabIndex={-1}>Tu compra quedó guardada{n}</h2>,
+    <p key="p">Estamos generando tu pedido y está demorando. Todavía no te enviamos nada: pídele ayuda a Jackeline.</p>, <div key="o">{otra}</div>,
   )
 
   const al = <b>{v.celular}</b>

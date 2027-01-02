@@ -128,7 +128,7 @@ export default function ModoTienda({ build }) {
   // Nadie toca por 3 minutos: se borra todo para el siguiente, con aviso 30 s antes.
   const limpia = e.paso === 'inicio' && !e.compra.length
   useEffect(() => {
-    if (limpia) return
+    if (limpia || cortada) return   // sin internet se le pidió esperar: los 3 minutos empiezan cuando vuelve
     let ultimo = Date.now()
     const toco = () => { ultimo = Date.now(); setRestan(null) }
     const t = setInterval(() => {
@@ -139,7 +139,7 @@ export default function ModoTienda({ build }) {
     const eventos = ['pointerdown', 'keydown', 'input', 'scroll']
     eventos.forEach((x) => window.addEventListener(x, toco, { capture: true, passive: true }))
     return () => { clearInterval(t); eventos.forEach((x) => window.removeEventListener(x, toco, { capture: true })) }
-  }, [limpia, reiniciar])
+  }, [limpia, cortada, reiniciar])
 
   // ¿Ya entró el pago?
   const esperando = e.paso === 'espera' && e.venta.estado === 'ESPERA_PAGO' ? e.venta.id : null

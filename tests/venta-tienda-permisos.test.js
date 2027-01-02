@@ -77,7 +77,7 @@ test('la fila lleva lo justo: primer nombre, sin cédula, correo ni dirección',
   assert.equal(f.nombre, 'Ana')
   assert.equal(f.celular, '0990000000')
   assert.deepEqual(f.lineas[0].stickers, [147])
-  assert.deepEqual(f.acciones, ['cobrar', 'no-compro'])
+  assert.deepEqual(f.acciones, ['cobrar', 'no-compro', 'celular'])
   assert.doesNotMatch(JSON.stringify(f), /1700000000|a@b\.c|Falsa|pérez/i)
 })
 

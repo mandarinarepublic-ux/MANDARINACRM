@@ -41,6 +41,20 @@ function Sticker({ numero, hacer, ocupado }) {
   )
 }
 
+function Celular({ f, hacer, ocupado }) {
+  const [abierto, setAbierto] = useState(false)
+  const [celular, setCelular] = useState('')
+  if (!abierto) return <button type="button" className={`btn-secondary ${boton}`} onClick={() => setAbierto(true)}>Corregir el celular</button>
+  return (
+    <form className="space-y-2 rounded-xl border border-gray-700 p-3" onSubmit={async (e) => { e.preventDefault(); if (await hacer('celular', { celular })) { setAbierto(false); setCelular('') } }}>
+      <label className="label" htmlFor={`cel-${f.id}`}>Celular correcto de {f.nombre}</label>
+      <input id={`cel-${f.id}`} className="input" inputMode="tel" autoComplete="off" autoFocus maxLength={20} value={celular} onChange={(e) => setCelular(e.target.value)} />
+      <button type="submit" className={`btn-primary ${boton}`} disabled={ocupado || !celular.trim()}>{f.estado === 'PAGADA' ? 'Cambiar y mandarle la hoja' : 'Cambiar y escribirle ahí'}</button>
+      <button type="button" className={`btn-secondary ${boton}`} onClick={() => setAbierto(false)}>Cancelar</button>
+    </form>
+  )
+}
+
 function Compra({ f, recargar }) {
   const [ocupado, setOcupado] = useState(false)
   const enCurso = useRef(false)
@@ -124,6 +138,7 @@ function Compra({ f, recargar }) {
           {puede('cobrar') && <button type="button" className={`btn-primary ${boton}`} onClick={() => setPregunta('cobrar')}>{f.forma === 'EFECTIVO' ? `Ya me pagó ${valor}` : `Confirmar ${valor} por ${FORMA[f.forma]}`}</button>}
           {f.grupo === 'entregar' && puede('entregado') && <button type="button" className={`btn-primary ${boton}`} disabled={ocupado} onClick={() => hacer('entregado')}>{f.retira ? 'Entregado' : 'Ya está en despacho'}</button>}
           {f.grupo === 'entregar' && puede('numero') && hoy.flatMap((l) => l.stickers).map((n) => <Sticker key={n} numero={n} hacer={hacer} ocupado={ocupado} />)}
+          {puede('celular') && <Celular f={f} hacer={hacer} ocupado={ocupado} />}
           {puede('avisar') && <button type="button" className={`btn-secondary ${boton}`} disabled={ocupado || Boolean(f.aviso)} onClick={() => hacer('avisar')}>{f.aviso || 'Avisar a Rodrigo'}</button>}
           {puede('a-efectivo') && <button type="button" className={`btn-secondary ${boton}`} onClick={() => setPregunta('a-efectivo')}>Prefiere pagar en efectivo</button>}
           {puede('no-compro') && <button type="button" className={`btn-secondary ${boton}`} onClick={() => setPregunta('no-compro')}>{f.estado === 'ESPERA_PAGO' ? 'No compró: liberar la prenda' : 'La prenda sigue apartada: liberarla'}</button>}
@@ -193,7 +208,8 @@ export default function ComprasTienda() {
   }, [cargar])
 
   const filas = d?.filas || []
-  const hoja = filas.find((f) => f.hoja === 'pendiente' && !intentadas.includes(f.id))
+  const intento = (f) => f.id + f.celular   // con el celular corregido se manda otra vez
+  const hoja = filas.find((f) => f.hoja === 'pendiente' && !intentadas.includes(intento(f)))
   return (
     <div className="mx-auto max-w-xl space-y-5 p-3 sm:p-4">
       <h1 className="text-xl font-bold text-white">Compras de la tienda</h1>
@@ -210,7 +226,7 @@ export default function ComprasTienda() {
           </section>
         )
       })}
-      {hoja && <HojaAutomatica key={hoja.id} url={`/api/ventas-tienda/${hoja.id}`} onFin={() => { setIntentadas((l) => [...l, hoja.id]); cargar() }} />}
+      {hoja && <HojaAutomatica key={intento(hoja)} url={`/api/ventas-tienda/${hoja.id}`} onFin={() => { setIntentadas((l) => [...l, intento(hoja)]); cargar() }} />}
     </div>
   )
 }
