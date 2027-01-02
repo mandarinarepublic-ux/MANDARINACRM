@@ -936,12 +936,16 @@ todavía no lo ve**: la compra está apagada (`crm.tienda_ajustes`, clave `venta
   pago. Libera la prenda, guarda la compra 7 días y escribe UNA vez, 1 hora después (de 9:00 a 20:00), con nota INTERNA en el chat.
   Se retoma en `/compra/[clave]` (público, sin datos de la persona) o en la tablet con un código que da Jackeline. Al retomar nace una
   compra nueva con id derivado del carrito (`idRetomada`): confirmarla dos veces da la misma. El cierre de las 20:00 corre siempre.
-- **Personalizado, precio** (`lib/ventaTienda/personalizado.js`, 1-ene-2027; la pantalla todavía no existe): hoodie $20 (baja por cantidad),
+- **Personalizado, precio** (`lib/ventaTienda/personalizado.js`, 1-ene-2027): hoodie $20 (baja por cantidad),
   buzo $18, camiseta oversize $15, normal $12, iguales a /pages/personaliza. ☠️ El diseñador del CRM trae los precios de IND (normal $10).
   Mascota $30 con la prenda incluida: el alcance es una PROPUESTA, falta el sí de Rodrigo.
 - **Foto desde el celular** (`/foto/[clave]`, público): QR de 10 minutos, 5 fotos. Van a R2 en `tienda-temporal/<clave>/`; se copia, se
   comprueba que sea una foto de verdad y solo esa copia llega a la tablet. El cron las borra a las 24 h; `borrarTemporal` (`lib/r2Temporal.js`) no
   puede tocar nada fuera de esa carpeta. ☠️ Falta aplicar `docs/sql/2027-01-fotos-tienda.sql` antes de prender `personalizado`.
+- **Personalizado, pantalla** (`components/mandi/Personalizado.js`, ajuste `personalizado`, apagado): es `public/disenador/` con `?modo=cliente`,
+  que solo mira `puente.js` (Nueva Venta no lo manda y sigue igual). Solo salen las prendas de `PRENDAS`: poner un precio ahí la muestra.
+  El diseñador entrega el diseño como datos y el precio lo pone el servidor. Las imágenes suben a Cloudinary (`mandarina-pro/tienda/`)
+  recién al confirmar la compra. Al taller llega como en Nueva Venta; la mascota va en la primera línea del detalle.
 
 ## Inventario de la tienda por número de sticker (1-ene-2027)
 

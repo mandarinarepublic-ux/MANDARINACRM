@@ -15,6 +15,7 @@ export const POST = rutaTablet('/api/mandi/venta/carrito', async (req, { ajustes
   const pedido = leerCompra(body)
   const factura = body.factura === true
   const c = leerCliente(body, { factura })
+  if (!pedido.error && pedido.lineas.some((l) => l.origen === 'PERSONALIZADO' && !l.fotos?.fotoPecho)) return json({ guardada: false })
   // Con los datos a medias no se guarda nada: se borra, como siempre.
   if (pedido.error || c.errores || motivoTope(await contarVentas(c.cliente.celular))) return json({ guardada: false })
   return json({ guardada: await guardarAbandonada({ id: body.id, pedido, cliente: c.cliente, entrega: c.entrega, factura }) })

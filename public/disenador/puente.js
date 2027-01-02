@@ -10,6 +10,9 @@
     'jogger-elastico': 'JOGGER', 'jogger-recta': 'JOGGER BASTAS RECTAS', 'jogger-ancha': 'JOGGER BASTA ANCHA', 'jogger-oversize': 'JOGGER BASTA ANCHA',
     'nino-hoodie': 'HOODIE', 'nino-cierre': 'HOODIE CON CIERRE', 'nino-buzo': 'BUZO', 'nino-camiseta': 'CAMISETA', 'nino-jogger': 'JOGGER',
   }
+  // La tablet de la tienda (components/mandi/Personalizado.js) lo abre con ?modo=cliente: lo usa
+  // el cliente solo. Sin eso, todo es como en Nueva Venta.
+  var CLIENTE = /[?&]modo=cliente/.test(location.search)
   function avisar(tipo, datos) {
     parent.postMessage({ disenador: tipo, datos: datos }, location.origin)
   }
@@ -43,7 +46,7 @@
     for (var v of C.ORDER) {
       if (v === 'frente' || (C.S.states[v] || []).length) fotos[FOTO[v]] = await jpg(await C.foto(v, 1000))
     }
-    return {
+    var d = {
       nombre: NOMBRE[C.S.prenda] || C.nombre().toUpperCase(),
       color: C.color(),
       area: ['ESTAMPADO', 'BORDADO'].filter(function (a) { return tec[a] }).join(' + ') || 'PRODUCTO SIN DISEÑO',
@@ -52,6 +55,47 @@
       archivos: await originales(lista),
       notas: notas,
     }
+    // El diseño como datos: con esto el servidor calcula el precio.
+    if (CLIENTE) Object.assign(d, {
+      prenda: C.S.prenda,
+      huella: await resumen(huella()),
+      diseno: lista.map(function (t) {
+        var o = t.obj, b = o.tecnica === 'bordado'
+        return { vista: t.v, tecnica: b ? 'bordado' : 'estampado', tipo: o.type === 'i-text' ? 'texto' : 'imagen', cm: t.cm, mascota: !!(b && o.crmMascota) }
+      }),
+    })
+    return d
+  }
+  async function resumen(t) {
+    var h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))
+    return [].map.call(h, function (x) { return x.toString(16).padStart(2, '0') }).join('').slice(0, 32)
+  }
+
+  // Lleva al diseño que hay que corregir, ya elegido y, si es por el bordado, con «Acabado» abierto.
+  function mostrar(t, acabado) {
+    vistas.find(function (v) { return v.dataset.v === t.v }).click()
+    setTimeout(function () {
+      if (C.canvas.getObjects().indexOf(t.obj) < 0) return
+      C.canvas.setActiveObject(t.obj); C.canvas.requestRenderAll()
+      var tab = acabado && $('.u7-tabs [data-t=tecnica]')
+      if (tab) tab.click()
+    }, 500)
+  }
+
+  // Lo que se ve es lo que se hace: el cliente no sigue con algo que el taller tendría que preguntar.
+  function falta() {
+    C.guardar()
+    var lista = C.lista()
+    if (!lista.length) return 'Ponle una foto, un logo o un texto a tu prenda.'
+    for (var t of lista) {
+      var o = t.obj, texto = o.type === 'i-text', m = ''
+      if (texto && /^(tu texto)?$/i.test(String(o.text || '').trim())) m = 'Escribe tu texto o quítalo.'
+      else if (t.av) m = 'Un diseño no cabe completo ahí. Hazlo más pequeño.'
+      else if (o.tecnica === 'bordado' && t.no && t.no.length && texto) m = 'Esas letras son muy pequeñas para bordar. Hazlas más grandes o pásalas a estampado.'
+      else if (o.tecnica === 'bordado' && t.no && t.no.length && !o.crmMascota) m = 'Esa imagen parece una foto. Toca la imagen y elige «Bordado de mascota o foto», o pásala a estampado.'
+      if (m) { mostrar(t, o.tecnica === 'bordado' && !t.av); return t.vista + ': ' + m }
+    }
+    return ''
   }
 
   // La X sobre el diseño: ocupa la esquina de arriba a la derecha; el tamaño se
@@ -101,6 +145,8 @@
   var b = $('.u8-ver')
   b.innerHTML = '<span>Usar este diseño</span>'
   b.onclick = async function () {
+    var no = CLIENTE && falta()
+    if (no) return alert(no)
     b.disabled = true; b.firstChild.textContent = 'Preparando…'
     try { var d = await recoger(); usada = huella(); avisar('usar', d) } catch (e) { avisar('error', String(e && e.message || e)) }
     b.disabled = false; b.firstChild.textContent = 'Usar este diseño'
@@ -261,6 +307,71 @@
   if (/para=joggers/.test(location.search) && C.prenda().tipo !== 'jogger') {
     var fj = $('.u8-fam [data-f=joggers]')
     if (fj) fj.click()
+  }
+
+  if (CLIENTE) modoCliente()
+  function modoCliente() {
+    var est = $('#est'), q = new URLSearchParams(location.search)
+    est.classList.add('crm-cliente')
+    // Solo lo que tiene precio en la tablet; una familia sin ninguna no sale.
+    var ofrece = (q.get('prendas') || '').split(',').filter(function (k) { return NOMBRE[k] })
+    var familia = function (k) { return /^jogger/.test(k) ? 'joggers' : /^nino/.test(k) ? 'ninos' : 'adultos' }
+    var fams = ofrece.map(familia).filter(function (f, i, l) { return l.indexOf(f) === i })
+    var menos = function (attr, l) { return l.map(function (k) { return ':not([' + attr + '="' + k + '"])' }).join('') }
+    var css = document.createElement('style')
+    css.textContent = '#est .u8-menu button' + menos('data-p', ofrece) + ',#est .u8-fam ' + (fams.length > 1 ? 'button' + menos('data-f', fams) : 'button') + '{display:none!important}'
+    document.head.appendChild(css)
+    if (ofrece.indexOf(C.S.prenda) < 0 && window.__estSetPrenda) window.__estSetPrenda(ofrece[0])
+
+    // La foto que tiene en su celular: el QR lo muestra Mandi y las fotos llegan por aquí.
+    var sube = $('.u8-sube')
+    if (sube) {
+      var cel = sube.cloneNode(true)
+      cel.classList.add('crm-celular')
+      cel.querySelector('b').textContent = 'Subir una foto de mi celular'
+      cel.querySelector('small').textContent = 'Escaneas un código y la escoges en tu teléfono.'
+      cel.onclick = function () { avisar('foto') }
+      sube.before(cel)
+    }
+    window.addEventListener('message', function (e) {
+      if (e.origin !== location.origin || e.source !== parent) return
+      if (!e.data || e.data.crm !== 'imagenes') return
+      var dt = new DataTransfer(), i = $('.est-subir input')
+      e.data.archivos.forEach(function (f) { dt.items.add(f) })
+      i.files = dt.files
+      i.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+
+    // Bordar una mascota o una foto tiene un solo precio, con la prenda incluida.
+    var caja = $('.est-bordado'), mas = document.createElement('button')
+    mas.type = 'button'; mas.className = 'crm-mascota'
+    mas.textContent = 'Bordado de mascota o foto · $' + (Number(q.get('mascota')) || '') + ' con la prenda incluida, hasta ' + q.get('hasta') + ' cm'
+    caja.insertBefore(mas, caja.firstChild)
+    function pintarMascota() {
+      var o = C.canvas.getActiveObject(), img = !!o && o.type !== 'i-text', si = img && !!o.crmMascota
+      mas.hidden = !img
+      mas.setAttribute('aria-pressed', si)
+      est.classList.toggle('crm-es-mascota', si)
+    }
+    mas.onclick = function () {
+      var o = C.canvas.getActiveObject()
+      if (!o) return
+      o.crmMascota = !o.crmMascota
+      // El precio del botón vale hasta ese tamaño: se ajusta solo. Si la agranda, paga la diferencia y la ve.
+      var r = $('.est-rango'), hasta = Number(q.get('hasta'))
+      if (o.crmMascota && hasta && Number(r.value) > hasta) { r.value = hasta; r.dispatchEvent(new Event('input', { bubbles: true })) }
+      C.guardar(); pintarMascota()
+      var tab = $('.u7-tabs [data-t=tecnica]')
+      if (tab) tab.click()   // que vea que quedó marcada
+    }
+    ;['selection:created', 'selection:updated', 'selection:cleared'].forEach(function (x) { C.canvas.on(x, pintarMascota) })
+    pintarMascota()
+
+    // Mandi borra todo si nadie toca por 3 minutos: aquí adentro también se está tocando.
+    var ultimo = 0
+    ;['pointerdown', 'keydown', 'input'].forEach(function (x) {
+      window.addEventListener(x, function () { if (Date.now() - ultimo > 1000) { ultimo = Date.now(); avisar('toco') } }, true)
+    })
   }
 
   usada = huella()

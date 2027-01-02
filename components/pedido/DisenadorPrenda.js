@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { subirFoto, subirArchivo } from '@/lib/subirImagen'
+import { borrarGuardado, archivoConLado } from '@/lib/disenadorMarco'
 
 // El personalizador de IND a pantalla completa (public/disenador). Va en marco
 // propio: su CSS y su código no tocan el CRM. Al tocar «Usar este diseño» sube las
@@ -9,12 +10,6 @@ import { subirFoto, subirArchivo } from '@/lib/subirImagen'
 //
 // Queda montado y escondido entre una abertura y otra: así se sigue editando.
 // El que lo usa cambia la `key` al agregar la prenda, para empezar de cero.
-
-const LLAVES = ['crm_disenador_v1', 'crm_disenador_v1_j']
-function borrarGuardado() {
-  // Lo que el diseñador guarda solo: sin esto, el diseño de un cliente aparecía en la venta siguiente.
-  try { LLAVES.forEach(k => sessionStorage.removeItem(k)) } catch { /* sin almacenamiento */ }
-}
 
 export default function DisenadorPrenda({ familia, abierto, onCerrar, onUsar }) {
   const [familias, setFamilias] = useState([])
@@ -65,9 +60,7 @@ export default function DisenadorPrenda({ familia, abierto, onCerrar, onUsar }) 
     async function subirOriginal({ archivo, nombre, lados }) {
       const clave = [nombre, archivo.size, archivo.lastModified, archivo.type].join('|')
       if (!subidas.current.has(clave)) {
-        // El lado va en el nombre: así se reconoce el archivo ya bajado.
-        const f = new File([archivo], `${lados.join('-')}-${nombre}`, { type: archivo.type })
-        subidas.current.set(clave, await subirArchivo(f, 'diseno'))
+        subidas.current.set(clave, await subirArchivo(archivoConLado({ archivo, nombre, lados }), 'diseno'))
       }
       return { lados: lados.join(' + '), url: subidas.current.get(clave) }
     }

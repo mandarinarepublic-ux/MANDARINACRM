@@ -3,7 +3,7 @@
 // `totalC` es lo que el cliente vio; solo sirve para avisarle si cambió.
 export const dynamic = 'force-dynamic'
 
-import { rutaTablet, json, respuestaFaltan, ventaDeTablet, formaPrendida, ID_VENTA } from '@/lib/ventaTienda/ruta'
+import { rutaTablet, json, respuestaFaltan, sinPersonalizado, ventaDeTablet, formaPrendida, ID_VENTA } from '@/lib/ventaTienda/ruta'
 import { leerCompra, leerCliente, ventaPublica } from '@/lib/ventaTienda/entrada'
 import { cotizar } from '@/lib/ventaTienda/cotizar'
 import { crearVenta } from '@/lib/ventaTienda/crear'
@@ -39,6 +39,10 @@ export const POST = rutaTablet('/api/mandi/venta', async (req, { ajustes }) => {
 
   const pedido = leerCompra(body)
   if (pedido.error) return json({ error: pedido.error }, 400)
+  const apagado = sinPersonalizado(pedido, ajustes)
+  if (apagado) return apagado
+  // Así se hace: sin la imagen final el taller no sabría qué.
+  if (pedido.lineas.some((l) => l.origen === 'PERSONALIZADO' && !l.fotos?.fotoPecho)) return json({ error: 'No llegó la imagen de tu diseño. Intenta de nuevo.' }, 400)
   const factura = body.factura === true
   const c = leerCliente(body, { factura })
   if (c.errores) return json({ error: 'Revisa tus datos.', errores: c.errores }, 400)

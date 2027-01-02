@@ -74,6 +74,7 @@ export default function Elegir({ e, hacer, ir, catalogo, recargar, api }) {
       <div className={s.fila}>
         <Opcion titulo="Llévatelo hoy" elegida={hoy} onClick={() => hacer({ tipo: 'PESTANA', valor: 'HOY' })}>Está aquí en la tienda</Opcion>
         <Opcion titulo="Modelos disponibles" elegida={!hoy} onClick={() => hacer({ tipo: 'PESTANA', valor: 'CATALOGO' })}>Elige del catálogo · listo en 3 días laborables</Opcion>
+        {catalogo?.ajustes?.personalizado && <Opcion titulo="Personalizado" elegida={false} onClick={() => ir('personalizado')}>Con tu foto, tu logo o un texto</Opcion>}
       </div>
       <Campo etiqueta="Buscar por nombre o número del sticker" valor={e.q} onCambio={(q) => hacer({ tipo: 'BUSCAR', q })}
         max={60} placeholder="Marvel, hoodie, 0152…" enterKeyHint="search" />

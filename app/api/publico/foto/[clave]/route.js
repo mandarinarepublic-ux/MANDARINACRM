@@ -9,8 +9,8 @@ import { json, ID_VENTA } from '@/lib/ventaTienda/ruta'
 import { revisarLimite, MENSAJE_TOPE } from '@/lib/limitePublico'
 import { leerFotos, cambiarFotos } from '@/lib/db/fotosTienda'
 import { validarFoto, estadoClave, pedirLugar, confirmarLugar, claveTemporal, MAX_FOTOS } from '@/lib/ventaTienda/foto'
-import { urlSubida, cabecera } from '@/lib/r2'
-import { copiarTemporal, leerInicio, borrarTemporal } from '@/lib/r2Temporal'
+import { cabecera } from '@/lib/r2'
+import { urlSubidaTemporal, copiarTemporal, leerInicio, borrarTemporal } from '@/lib/r2Temporal'
 import { registrarEvento } from '@/lib/eventos'
 
 const MOTIVO = {
@@ -42,7 +42,7 @@ export const POST = ruta(async (req, clave, fila) => {
     if (v.error) return json(v, 400)
     const r = await cambiarFotos(clave, (a) => pedirLugar(a, body.tipo))
     if (r.error) return json(r, 400)
-    return json({ n: r.n, url: await urlSubida(claveTemporal(clave, r.n), 300) })
+    return json({ n: r.n, url: await urlSubidaTemporal(claveTemporal(clave, r.n), body) })
   }
 
   const foto = fila.archivos.find((a) => a.n === body.lista)
@@ -50,13 +50,16 @@ export const POST = ruta(async (req, clave, fila) => {
   if (!foto.lista) {
     const subida = claveTemporal(clave, foto.n), revisada = claveTemporal(clave, foto.n, true)
     const { existe, bytes } = await cabecera(subida)
-    let v = existe ? validarFoto({ tipo: foto.tipo, bytes }) : { error: 'La foto no llegó completa. Intenta de nuevo.' }
-    if (!v.error) {
-      // Se revisa la COPIA: la original se podría cambiar mientras su dirección de subida siga viva.
-      await copiarTemporal(subida, revisada, foto.tipo)
-      v = validarFoto({ tipo: foto.tipo, bytes: (await cabecera(revisada)).bytes, cabecera: await leerInicio(revisada, 32) })
-      if (v.error) await borrarTemporal(revisada)
-    }
+    if (!existe) return json({ error: 'La foto no llegó completa. Intenta de nuevo.' }, 400)
+    let v = validarFoto({ tipo: foto.tipo, bytes })
+    try {
+      if (!v.error) {
+        // Se revisa la COPIA: la original se podría cambiar mientras su dirección de subida siga viva.
+        await copiarTemporal(subida, revisada, foto.tipo)
+        v = validarFoto({ tipo: foto.tipo, bytes: (await cabecera(revisada)).bytes, cabecera: await leerInicio(revisada, 32) })
+        if (v.error) await borrarTemporal(revisada)
+      }
+    } finally { await borrarTemporal(subida) }   // pase o no, la que llegó ya no hace falta
     if (v.error) return json(v, 400)
     await cambiarFotos(clave, (a) => ({ archivos: confirmarLugar(a, foto.n) }))
   }

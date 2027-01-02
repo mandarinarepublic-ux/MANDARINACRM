@@ -65,3 +65,17 @@ test('las puertas', () => {
   assert.match(pub, /revisarLimite\(/)
   assert.doesNotMatch(pub, /urlDescarga|ventasTienda|ventas_tienda|\.cliente/, 'la pública no muestra fotos ni datos de la compra')
 })
+
+test('la dirección de subida solo sirve para ese tamaño y ese tipo', async () => {
+  Object.assign(process.env, { R2_ACCOUNT_ID: 'c', R2_ACCESS_KEY_ID: 'a', R2_SECRET_ACCESS_KEY: 's', R2_BUCKET_DISENOS: 'b' })
+  const { urlSubidaTemporal } = await import('../lib/r2Temporal.js')
+  const f = async (bytes, tipo = 'image/png') => new URL(await urlSubidaTemporal(claveTemporal(C, 1), { tipo, bytes }))
+  const u = await f(1000)
+  assert.equal(u.searchParams.get('X-Amz-SignedHeaders'), 'content-length;content-type;host')
+  assert.equal(u.searchParams.get('X-Amz-Expires'), '300')
+  assert.ok(u.pathname.endsWith(`/b/tienda-temporal/${C}/1`))
+  await assert.rejects(() => urlSubidaTemporal('disenos/x.png', { tipo: 'image/png', bytes: 1 }))
+  const pub = readFileSync(new URL('../app/api/publico/foto/[clave]/route.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(pub, /urlSubida\(/)
+  assert.match(pub, /finally[\s\S]{0,80}borrarTemporal\(subida\)/, 'la que llegó se borra, pase o no')
+})

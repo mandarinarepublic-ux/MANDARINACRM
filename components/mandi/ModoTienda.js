@@ -8,12 +8,14 @@ import { reducir, estadoInicial, paraServidor } from '@/lib/ventaTienda/reductor
 import Inicio from './Inicio'
 import Elegir from './Elegir'
 import Producto from './Producto'
+import Personalizado from './Personalizado'
 import Carrito from './Carrito'
 import Datos from './Datos'
 import Pago from './Pago'
 import Espera from './Espera'
 import Codigo from './Codigo'
 import Seguimiento from './Seguimiento'
+import { subirDisenos } from '@/lib/ventaTienda/subirDisenos'
 import HojaAutomatica from '@/components/ventaTienda/HojaAutomatica'
 import s from './tienda.module.css'
 
@@ -45,21 +47,26 @@ export default function ModoTienda({ build }) {
   const [restan, setRestan] = useState(null)     // segundos para borrar, cuando nadie toca
   const turno = useRef(0)                         // cambia con cada cliente: lo que llegue tarde se ignora
   const id = useRef(null)
+  const disenos = useRef({})                      // imágenes de lo personalizado: suben recién al confirmar
   const raiz = useRef(null)
   const ir = useCallback((paso) => hacer({ tipo: 'IR', paso }), [])
 
   // Nadie volvió y ya había escrito sus datos: la compra queda guardada para retomarla.
   const guardarAMedias = useRef(null)
-  guardarAMedias.current = () => {
+  guardarAMedias.current = async () => {
     if (!catalogo?.ajustes?.carrito || e.retoma || e.venta || !e.compra.length) return
-    const pedido = paraServidor(e)
-    if (leerCliente(pedido, { factura: e.factura }).errores) return
-    api('/api/mandi/venta/carrito', { method: 'POST', body: { id: id.current || nuevoIdCheckout(), ...pedido } }).catch(() => { /* sin internet: se pierde, como antes */ })
+    if (leerCliente(paraServidor(e), { factura: e.factura }).errores) return
+    const suyo = id.current || nuevoIdCheckout()   // antes de esperar: enseguida se borra para el siguiente
+    try {
+      const pedido = paraServidor(e, await subirDisenos(e.compra, disenos.current))
+      await api('/api/mandi/venta/carrito', { method: 'POST', body: { id: suyo, ...pedido } })
+    } catch { /* sin internet: se pierde, como antes */ }
   }
 
   const reiniciar = useCallback(() => {
     turno.current++
     id.current = null
+    disenos.current = {}
     borrarId()
     setOcupado(false); setCortada(false); setRestan(null)
     hacer({ tipo: 'REINICIAR' })
@@ -175,13 +182,19 @@ export default function ModoTienda({ build }) {
   async function confirmar() {
     if (ocupado) return
     const mio = turno.current
+    setOcupado(true)
+    let subidas
+    try { subidas = await subirDisenos(e.compra, disenos.current) } catch {
+      if (mio === turno.current) { setOcupado(false); hacer({ tipo: 'ERROR', error: 'No pudimos enviar tu diseño. Toca el botón otra vez.' }) }
+      return
+    }
+    if (mio !== turno.current) return
     id.current ||= e.retoma?.nuevaId || nuevoIdCheckout()
     guardarId(id.current) // ANTES de enviar: si se corta, con esto se sabe si la compra quedó
     const url = `/api/mandi/venta/${id.current}`
     const pago = { id: id.current, forma: e.forma, modo: e.cot.hacerC > 0 ? e.modo : 'TOTAL' }
-    const body = e.retoma ? { ...pago, retomar: e.retoma.id, huella: e.retoma.huella } : { ...pago, ...paraServidor(e), totalC: e.cot.totalC }
+    const body = e.retoma ? { ...pago, retomar: e.retoma.id, huella: e.retoma.huella } : { ...pago, ...paraServidor(e, subidas), totalC: e.cot.totalC }
     const listo = (venta) => { setOcupado(false); setCortada(false); hacer({ tipo: 'VENTA', venta }) }
-    setOcupado(true)
     let guardada = null
     for (let intento = 0, fallas = 0; ; intento++) {
       try {
@@ -217,6 +230,7 @@ export default function ModoTienda({ build }) {
       {e.paso === 'seguimiento' && <Seguimiento ir={ir} api={api} />}
       {e.paso === 'elegir' && <Elegir {...comun} catalogo={catalogo} recargar={cargar} />}
       {e.paso === 'producto' && <Producto {...comun} />}
+      {e.paso === 'personalizado' && <Personalizado {...comun} disenos={disenos} />}
       {e.paso === 'carrito' && <Carrito {...comun} />}
       {e.paso === 'datos' && <Datos {...comun} ocupado={ocupado} onSeguir={cotizar} />}
       {e.paso === 'pago' && <Pago {...comun} ajustes={catalogo?.ajustes} ocupado={ocupado} onConfirmar={confirmar} onSalir={reiniciar} />}
