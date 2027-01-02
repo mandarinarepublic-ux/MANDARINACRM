@@ -13,6 +13,7 @@ import Datos from './Datos'
 import Pago from './Pago'
 import Espera from './Espera'
 import Seguimiento from './Seguimiento'
+import HojaAutomatica from '@/components/ventaTienda/HojaAutomatica'
 import s from './tienda.module.css'
 
 const CLAVE_ID = 'mandi_compra'   // solo el id, al azar: con él se recupera la compra si se corta
@@ -207,6 +208,8 @@ export default function ModoTienda({ build }) {
       {e.paso === 'datos' && <Datos {...comun} ocupado={ocupado} onSeguir={cotizar} />}
       {e.paso === 'pago' && <Pago {...comun} ajustes={catalogo?.ajustes} ocupado={ocupado} onConfirmar={confirmar} />}
       {e.paso === 'espera' && <Espera venta={e.venta} nombre={e.nombre} hacer={hacer} api={api} terminar={reiniciar} />}
+      {/* Si aquí no sale, la manda el celular de Jackeline al abrir su lista. */}
+      {e.paso === 'espera' && e.venta.hoja === 'pendiente' && <HojaAutomatica key={e.venta.id} url={`/api/mandi/venta/${e.venta.id}/hoja`} />}
 
       {cortada && restan === null && (
         <div className={s.velo} role="alert"><div>

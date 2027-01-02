@@ -376,6 +376,7 @@ export default function TableroAdmin({ user, propio = false }) {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
             { href: '/dashboard/nuevo-pedido', icon: '➕', label: 'Nueva Venta' },
+            { href: '/dashboard/compras-tienda', icon: '🛒', label: 'Compras de la tienda' },
             { href: '/dashboard/link-pago', icon: '💳', label: 'Link de pago' },
             { href: '/dashboard/reporte-pagos', icon: '💰', label: 'Reporte de pagos' },
             { href: '/dashboard/impresion', icon: '🖨️', label: 'Imprimir' },
@@ -400,6 +401,7 @@ export default function TableroAdmin({ user, propio = false }) {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
               { href: '/dashboard/nuevo-pedido', icon: '➕', label: 'Nueva Venta' },
+              ...(user.accesos?.includes('CAJA') ? [{ href: '/dashboard/compras-tienda', icon: '🛒', label: 'Compras de la tienda' }] : []),
               { href: '/dashboard/link-pago', icon: '💳', label: 'Link de pago' },
               { href: '/dashboard/mis-pedidos', icon: '📋', label: 'Mis pedidos' },
               { href: '/dashboard/biblioteca', icon: '🎨', label: 'Biblioteca' },

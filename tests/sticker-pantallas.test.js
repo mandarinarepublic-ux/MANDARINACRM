@@ -53,8 +53,9 @@ test('☠️ solo la responsable de la caja y ADMIN registran, corrigen o dan de
     assert.match(f.slice(0, 250), /await quienInventaria\(\)/, m)
   }
   const q = leer('lib/quienInventaria.js')
-  assert.match(q, /ROL === 'ADMIN'/)
-  assert.match(q, /cajaDeResponsable/)
+  assert.match(q, /quienInventaria\(\) \{\s+const r = await quienLlevaTienda\(/)
+  assert.match(q, /responsable: .*cajaDeResponsable\(USUARIO_ID\)/)
+  assert.match(q, /return puedeVerCompras\(usuario\) \? /)   // ADMIN y la responsable: tests/venta-tienda-permisos
   for (const m of ['GET', 'POST', 'PATCH']) for (const u of ['/api/sucursal', '/api/sucursal/unidades']) assert.equal(puedeAutoservicio(m, u), false)
 })
 

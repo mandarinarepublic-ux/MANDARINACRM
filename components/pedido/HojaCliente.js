@@ -108,9 +108,11 @@ function Resumen({ pedido, cliente, pagina, unidades, siguientes, marca }) {
   const { total, envio, abono, saldo, pagado } = pagoDe(pedido)
   const ciudad = String(pedido?.CIUDAD_PEDIDO || cliente?.CIUDAD || '').trim()
   const direccion = direccionCorta(pedido)
+  // El que ya se lo llevó no espera ningún aviso.
+  const avisamos = pasoDe(pedido) === 2 ? '' : 'Te avisamos por este chat cuando esté listo.'
   const entrega = retiro === 'TIENDA'
-    ? [retiraEnOtroLugar(pedido) ? '' : marca.retiro, detalleRetiro(pedido), 'Te avisamos por este chat cuando esté listo.'].filter(Boolean).join('\n')
-    : retiro === 'FABRICA' ? `${direccion}\nTe avisamos por este chat cuando esté listo.`
+    ? [retiraEnOtroLugar(pedido) ? '' : marca.retiro, detalleRetiro(pedido), avisamos].filter(Boolean).join('\n')
+    : retiro === 'FABRICA' ? [direccion, avisamos].filter(Boolean).join('\n')
     : direccion ? [ciudad, direccion.replace(/\n/g, '. ')].filter(Boolean).join(', ')
     : 'Nos falta tu dirección. Mándanosla por este chat.'
   const fila = { display:'flex', justifyContent:'space-between' }

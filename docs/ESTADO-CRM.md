@@ -921,6 +921,11 @@ todavía no lo ve**: la compra está apagada (`crm.tienda_ajustes`, clave `venta
   navegador ni en la dirección: en `sessionStorage` va solo el id de la compra, para seguirla si se corta el internet.
 - A los 3 minutos sin tocar se borra todo. Entre un cliente y otro la tablet toma sola la versión nueva.
 - Los textos de WhatsApp (`lib/ventaTienda/mensajes.js`) son los de la maqueta aprobada; faltan crearlos como plantillas en Meta.
+- **Compras de la tienda** (`/dashboard/compras-tienda`): la responsable de la caja y ADMIN. Ella cobra solo el EFECTIVO; transferencia,
+  De Una y tarjeta no las confirma. Quién puede qué: `lib/ventaTienda/permisos.js`; qué se ve: `lista.js`; qué hace cada botón: `mostrador.js`.
+- «No compró» cierra la compra, cancela el pedido y suelta la prenda. Si se corta a la mitad, la lista deja repetirlo.
+- **La hoja del cliente la dibuja una pantalla** (la tablet o esa lista) y la manda el servidor, una sola vez. Con las dos cerradas
+  queda pendiente 24 h. A los 3 intentos fallidos se manda a mano desde el pedido.
 
 ## Inventario de la tienda por número de sticker (1-ene-2027)
 

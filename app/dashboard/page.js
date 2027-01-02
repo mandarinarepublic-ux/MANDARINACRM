@@ -153,6 +153,12 @@ function DashboardVendedor({ data, user, filtro, setFiltro }) {
         <div><div className="font-semibold text-white">Link de pago</div><div className="text-gray-500 text-sm">Cobrar con tarjeta por WhatsApp</div></div>
         <div className="ml-auto text-gray-600 group-hover:text-emerald-400 text-xl">→</div>
       </Link>
+      {user.accesos?.includes('CAJA') && (
+        <Link href="/dashboard/compras-tienda" className="flex items-center gap-4 card p-4 -mt-3 mb-6 hover:border-gray-600 transition-colors">
+          <div className="w-10 h-10 bg-gray-700 rounded-xl flex items-center justify-center text-lg">🛒</div>
+          <div><div className="font-semibold text-white">Compras de la tienda</div><div className="text-gray-500 text-sm">Cobrar y entregar lo de la tablet</div></div>
+        </Link>
+      )}
       <TarjetaBiblioteca />
       <div className="grid grid-cols-2 gap-3 mb-6">
         {[
