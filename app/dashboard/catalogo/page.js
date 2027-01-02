@@ -276,6 +276,11 @@ export default function CatalogoPage() {
               📦 Llegó una prenda
             </button>
           )}
+          {tienda === 'SUCURSAL' && puedeInventario && (
+            <a href="/dashboard/stickers" className="flex items-center justify-center w-full mb-3 text-sm min-h-[44px] rounded-xl border border-gray-700 text-gray-200 font-semibold hover:border-gray-500 transition-colors">
+              🏷️ Imprimir stickers
+            </a>
+          )}
           {/* Tabs tienda */}
           <div className="flex gap-2 mb-3">
             {[

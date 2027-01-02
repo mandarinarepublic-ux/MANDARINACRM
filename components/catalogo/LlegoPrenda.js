@@ -107,7 +107,7 @@ export default function LlegoPrenda({ onCerrar, onGuardada }) {
                   <label className="label" htmlFor={`${uid}-n${i}`}>Número del sticker{f.numeros.length > 1 ? ` · prenda ${i + 1}` : ''} *</label>
                   <div className="flex gap-2">
                     <input id={`${uid}-n${i}`} className={`input text-xl font-bold tracking-widest ${aviso ? 'border-red-500' : ''}`} inputMode="numeric" autoComplete="off" maxLength={8}
-                      placeholder="0147" value={n} aria-invalid={!!aviso || undefined} onBlur={(e) => revisar(e.target.value)}
+                      placeholder="147" value={n} aria-invalid={!!aviso || undefined} onBlur={(e) => revisar(e.target.value)}
                       onChange={(e) => poner({ numeros: f.numeros.map((x, k) => (k === i ? e.target.value : x)) })} />
                     {f.numeros.length > 1 && (
                       <button type="button" aria-label={`Quitar la prenda ${i + 1}`} onClick={() => poner({ numeros: f.numeros.filter((_, k) => k !== i) })}

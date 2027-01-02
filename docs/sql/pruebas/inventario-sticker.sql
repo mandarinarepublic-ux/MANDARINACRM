@@ -27,7 +27,7 @@ begin
   -- vender un número desde Nueva Venta
   r := crm.mover_stock(jsonb_build_array(jsonb_build_object('id', 'PRUEBA-H', 'numeros', jsonb_build_array(n+2), 'pedido_id', 'PRUEBA-P', 'item_id', 'PRUEBA-P-1')), 'vender', 'ven');
   assert (r->>'ok')::bool and pg_temp.est(n+2) = 'VENDIDA' and pg_temp.stk() = 3, 'vendida con su pedido';
-  assert exists (select 1 from crm.logs_pedidos where pedido_id = 'PRUEBA-P' and campo = 'STICKER' and valor_despues like (n+2) || '%'), 'bitácora del pedido';
+  assert exists (select 1 from crm.logs_pedidos where pedido_id = 'PRUEBA-P' and campo = 'STICKER' and valor_despues like '%' || (n+2) || '%'), 'bitácora del pedido';
   r := crm.mover_stock(jsonb_build_array(jsonb_build_object('id', 'PRUEBA-H', 'numeros', jsonb_build_array(n+2))), 'vender', 'ven');
   assert not (r->>'ok')::bool and (r->'faltan'->0->'numeros'->>0)::int = n+2, 'la misma dos veces no';
 

@@ -186,6 +186,15 @@ Cambio de Rodrigo del 1-ene-2027. Reemplaza el stock por cantidad de la tarea 3,
 - [ ] **6.** Pasar por la lista blanca: Autoservicio no llega a `/api/sucursal/*`. Solo la responsable de la caja y ADMIN registran, corrigen o dan de baja.
 - [ ] **7.** Commit: «Llegó una prenda: inventario por sticker en el CRM».
 
+### Tarea 17: Imprimir stickers en la Zebra (agregada el 1-ene-2027)
+
+**Files:** Create `docs/sql/2027-01-imprimir-stickers.sql` y su prueba, `lib/tiraStickers.js`, `lib/db/stickerTiras.js`, `app/api/sucursal/stickers/route.js`, `app/dashboard/stickers/page.js`. Modify `lib/sticker.js` (T-0001), `app/dashboard/catalogo/page.js`. Test: `tests/imprimir-stickers.test.js`.
+
+- [x] **1.** Base: `reservar_stickers(clave, cuantos, quien)` todo o nada y repetible; `reimprimir_stickers(desde, hasta, quien)` solo lo anota. Carrera en Postgres local sin repetidos.
+- [x] **2.** Pantalla, botón en CATÁLOGO y el número con T en todo el CRM y la tablet.
+- [ ] **3.** Aplicar el SQL en producción.
+- [ ] **4.** Rodrigo imprime una tira de 3 y confirma medida y columnas.
+
 ### Tarea 4: Usuario Autoservicio y sus permisos
 
 **Files:** Create `lib/rutasAutoservicio.js`. Modify `middleware.js`, `lib/roles.js`, `app/mandi/page.js`, `app/api/mandi/route.js`, `app/api/auth/login/route.js`. Test: `tests/rutas-autoservicio.test.js`.

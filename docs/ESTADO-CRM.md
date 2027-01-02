@@ -964,3 +964,8 @@ Cada prenda física = un número en `crm.sucursal_unidades` (`DISPONIBLE`, `APAR
   sin sticker NO vuelven solas, igual que antes.
 - `archivado_en` esconde una prenda vieja sin borrarla. Se usa solo cuando Rodrigo lo confirme.
 - SQL: `docs/sql/2027-01-inventario-sticker.sql`; prueba en `docs/sql/pruebas/`.
+- **El número se muestra T-0147** (T de Tienda; `MAN-` es de los pedidos) y en la base es el entero 147. Se escribe 147, 0147 o T-0147.
+- **Imprimir stickers** (`/dashboard/stickers`, botón en CATÁLOGO › Sucursal; responsable de la caja y ADMIN): etiqueta de 50 x 20 mm
+  por la Zebra, medida y columnas editables en cada computadora. Los números se apartan en `crm.sticker_tiras` ANTES de imprimir.
+  Reimprimir un rango es aparte, avisa y no mueve la numeración. SQL: `docs/sql/2027-01-imprimir-stickers.sql`
+  (⏳ falta aplicarlo: hasta entonces la pantalla dice que no está activada). Falta la tira de prueba de 3 en papel.

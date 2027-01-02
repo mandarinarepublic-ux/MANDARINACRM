@@ -215,7 +215,13 @@ Si llega otra igual a una que ya está registrada, se abre esa prenda y se le su
 - **Lo viejo:** las prendas sin sticker siguen funcionando por cantidad en el CRM hasta terminar el
   conteo, pero la tablet solo muestra las que tienen sticker. Lo que quede sin sticker se
   **archiva, no se borra**, y solo cuando Rodrigo lo confirme.
-- **Leerlo con la cámara:** un QR junto al número evitaría escribirlo mal. Es una propuesta 🟡; no frena nada.
+- **Stickers en la Zebra ✅** (Rodrigo, 1-ene-2027: «tengo una impresora zebra», «la etiqueta mide 2cm por 5cm»): los imprime
+  el CRM, ya no se compra un rollo numerado. Etiqueta de 50 x 20 mm con MANDARINA pequeño y el número muy grande, sin talla, precio ni QR.
+  - Formato **T-0001**. En la base sigue siendo el entero; se puede escribir 27, 0027 o T-0027.
+  - Botón **«Imprimir stickers»** en CATÁLOGO › Sucursal: cuántos (100 por defecto), desde el siguiente nunca impreso.
+    Los números se apartan en la base antes de imprimir, así dos personas no sacan los mismos.
+  - Reimprimir un rango es otra acción y avisa que no queden dos prendas con el mismo número.
+  - Columnas del rollo configurables, 1 por defecto: falta saber cuántas trae a lo ancho.
 
 ## Carrito abandonado ✅
 
@@ -361,5 +367,5 @@ fotos malas. Sin conteo, la tablet ofrecería prendas que no están.
 
 1. **Bordado de mascota a $30:** ¿vale para las 4 prendas, la foto de una persona cuesta lo mismo y no baja por cantidad? (propuesta: sí a las tres, hasta 15 cm; la 2XL suma $2)
 2. **Precios que faltan:** joggers, niños, hoodie oversize, buzo oversize y hoodies con cierre. Mientras tanto no salen en la tablet.
-3. **Conteo de Sucursal:** ¿Jackeline lo hace del lunes 4 al miércoles 6 de enero? Necesita el rollo de stickers numerados. (propuesta: sí)
-4. **QR en el sticker:** ¿el rollo lleva, además del número, un QR para leerlo con la cámara? (propuesta: sí si cuesta casi lo mismo; sin QR funciona igual)
+3. **Conteo de Sucursal:** ¿Jackeline lo hace del lunes 4 al miércoles 6 de enero? Necesita los stickers impresos en la Zebra. (propuesta: sí)
+4. ~~QR en el sticker~~: resuelto el 1-ene, los imprime la Zebra y no llevan QR.

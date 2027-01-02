@@ -5,7 +5,7 @@ import { quienInventaria } from '@/lib/quienInventaria'
 import { uploadToCloudinary } from '@/lib/cloudinary'
 import { toProductoPublico } from '@/lib/db/sucursal'
 import { vaPorSticker, buscarUnidad, unidadesDePrenda, registrarPrenda, corregirNumero, bajaUnidad, cambiarUnidad } from '@/lib/db/unidades'
-import { leerNumero, leerNumeros, verNumero } from '@/lib/sticker'
+import { leerNumero, leerNumeros, verNumero, conLetra } from '@/lib/sticker'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +14,7 @@ const no = (error, status = 400) => Response.json({ error }, { status })
 function falla(ruta, e) {
   console.error(`${ruta} unidades:`, e)
   // P0001 = lo que la base explica en palabras («El sticker 147 ya está usado»).
-  if (e?.code === 'P0001') return no(e.message, 409)
+  if (e?.code === 'P0001') return no(conLetra(e.message), 409)
   return no('No se pudo guardar. Vuelve a intentar.', 500)
 }
 

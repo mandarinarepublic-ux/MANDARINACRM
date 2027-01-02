@@ -23,7 +23,7 @@ export const GET = rutaTablet('/api/mandi/venta/catalogo', async (req, { ajustes
 
   if (q.has('numero')) {
     const numero = leerNumero(q.get('numero'))
-    if (!numero) return json({ error: 'Escribe el número del sticker, por ejemplo 0147.' }, 400)
+    if (!numero) return json({ error: 'Escribe el número del sticker, por ejemplo T-0147.' }, 400)
     const u = await buscarUnidad(numero)
     const ficha = u?.estado === 'DISPONIBLE' && prendasDeHoy(await listSucursal()).find((f) => f.tallas.some((t) => t.clave === u.sucursal?.id))
     if (!ficha) return json({ error: 'Ese número no está disponible. Revísalo o pídele ayuda a la persona de la tienda.' }, 404)

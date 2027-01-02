@@ -23,8 +23,8 @@ test('☠️ el stock sale primero de las que llevan número, cada una con su pu
 })
 
 test('el texto del sticker', () => {
-  assert.equal(textoStickers([147]), 'Sticker 0147')
-  assert.equal(textoStickers([148, 147]), 'Stickers 0147, 0148')
+  assert.equal(textoStickers([147]), 'Sticker T-0147')
+  assert.equal(textoStickers([148, 147]), 'Stickers T-0147, T-0148')
   assert.equal(textoStickers([]), '')
   assert.equal(textoStickers(undefined), '')
 })
@@ -33,7 +33,7 @@ test('la hoja de despacho reserva el alto del sticker', () => {
   const largo = 'Hoodie oversize premium edición especial con capucha doble forro'
   const sin = lineaFunda({ PRODUCTO_NOMBRE: largo, COLOR: 'Negro', AREA: 'ENTREGA EN TIENDA', TALLA: 'L' })
   const con = lineaFunda({ PRODUCTO_NOMBRE: largo, COLOR: 'Negro', AREA: 'ENTREGA EN TIENDA', TALLA: 'L', STICKERS: [147] })
-  assert.equal(con.sticker, 'Sticker 0147')
+  assert.equal(con.sticker, 'Sticker T-0147')
   assert.ok(con.alto >= sin.alto)
   assert.ok(lineaFunda({ PRODUCTO_NOMBRE: largo, STICKERS: Array.from({ length: 30 }, (_, i) => i + 1) }).alto > sin.alto)
   assert.match(leer('components/pedido/HojaDespacho.js'), /l\.sticker/)
