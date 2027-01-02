@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic'
 import { usuarioDeSesion } from '@/lib/auth'
 import { tieneTableroPropio } from '@/lib/tiendasUsuario'
 import { getSupabase } from '@/lib/supabase'
+import { cajaDeResponsable } from '@/lib/db/caja'
+import { NOMBRE_AUTOSERVICIO } from '@/lib/rutasAutoservicio'
 import { registrarEvento } from '@/lib/eventos'
 import { contextoDeError } from '@/lib/detalle-evento'
 import { hoyEcuador } from '@/lib/parseFecha'
@@ -47,6 +49,9 @@ export async function GET(request) {
     const comparado = rangoComparado(f.desde, f.hasta, f.comparar)
     const serie = tramoSerieDiaria(f.desde, f.hasta, hoy)
 
+    // Quien lleva la caja de la tienda ve también lo que se vendió en la tablet.
+    const extra = propio && (await cajaDeResponsable(usuario.USUARIO_ID)) ? NOMBRE_AUTOSERVICIO : null
+
     const { data, error } = await getSupabase().rpc('tablero_admin', {
       p_desde: f.desde,
       p_hasta: f.hasta,
@@ -59,11 +64,12 @@ export async function GET(request) {
       p_origen: f.origen,
       p_pago: f.pago,
       p_ciudad: f.ciudad,
+      p_vendedor_extra: extra,
     })
     if (error) throw error
 
     return Response.json({
-      tablero: propio ? recortarTableroPropio(data, usuario.NOMBRE) : data,
+      tablero: propio ? recortarTableroPropio(data, usuario.NOMBRE, extra) : data,
       propio,
       ajuste: f.ajuste,
       periodo: { desde: f.desde, hasta: f.hasta },

@@ -50,7 +50,7 @@ test('la ruta: ADMIN ve todo; con MI_TABLERO el vendedor lo pone la base', () =>
   // El vendedor del navegador se borra ANTES de leer los filtros.
   assert.match(ruta, /searchParams\.delete\('vendedor'\)/)
   assert.match(ruta, /p_vendedor: propio \? usuario\.NOMBRE : f\.vendedor/)
-  assert.match(ruta, /recortarTableroPropio\(data, usuario\.NOMBRE\)/)
+  assert.match(ruta, /recortarTableroPropio\(data, usuario\.NOMBRE, extra\)/)
 })
 
 test('la pantalla: sin selector de vendedor, sin top vendedores, sin accesos de admin', () => {

@@ -457,6 +457,9 @@ export default function HistorialPage() {
                           <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${estadoColor[p.ESTADO_PEDIDO] || 'text-gray-400 bg-gray-800'}`}>
                             {ESTADO_LABELS[p.ESTADO_PEDIDO] || p.ESTADO_PEDIDO}
                           </span>
+                          {p.TIENDA_SIN_PAGAR && p.ESTADO_PEDIDO !== 'CANCELADO' && (
+                            <span className="text-xs font-medium px-2 py-0.5 rounded-full text-yellow-300 bg-yellow-500/10">Compra en tienda sin pagar</span>
+                          )}
                           <div className="flex flex-col items-end gap-0.5">
                             <span className={`text-xs px-2 py-0.5 rounded-full ${
                               p.ESTADO_PAGO === 'PAGADO' ? 'text-green-400 bg-green-500/10' :
