@@ -6,7 +6,7 @@ import { leerCompra } from '../lib/ventaTienda/entrada.js'
 import { calcularCompra } from '../lib/ventaTienda/precios.js'
 import { puedeAccion } from '../lib/ventaTienda/permisos.js'
 import { estadoHoja } from '../lib/ventaTienda/lista.js'
-import { sinPagarEnTienda } from '../lib/ventaTienda/estados.js'
+import { sinPagarEnTienda, mueveElPago } from '../lib/ventaTienda/estados.js'
 
 const lee = (r) => readFileSync(new URL(r, import.meta.url), 'utf8')
 const B = 'https://res.cloudinary.com/drhr3chde/image/upload/'
@@ -47,7 +47,9 @@ test('un pago o un cambio de estado por el camino viejo no traba la compra de la
   assert.ok(pagos.indexOf('sinPagarEnTienda(') > 0 && pagos.indexOf('sinPagarEnTienda(') < pagos.indexOf('uploadToCloudinary('), 'antes de subir o guardar nada')
   const ped = lee('../app/api/pedidos/[id]/route.js')
   const patch = ped.slice(ped.indexOf('export async function PATCH'))
-  assert.match(patch, /body\.nuevoPago \|\| ESTADOS_QUE_EXIGEN_PAGO\.has\(body\.ESTADO_PEDIDO\)/)
+  for (const b of [{ nuevoPago: { monto: 5 } }, { ESTADO_PEDIDO: 'EN_FABRICA' }, { ESTADO_PEDIDO: 'COMPLETADO' }, { MONTO_TOTAL: 0 }, { MONTO_ABONADO: '35' }, { MONTO_PENDIENTE: 0 }, { ESTADO_PAGO: 'PAGADO' }, { GUIA_NUMERO: '1' }]) assert.equal(mueveElPago(b), true, JSON.stringify(b))
+  for (const b of [{}, { ESTADO_PEDIDO: 'CANCELADO' }, { CIUDAD_PEDIDO: 'Quito' }, { NOTA: 'x' }]) assert.equal(mueveElPago(b), false, JSON.stringify(b))
+  assert.match(patch, /if \(mueveElPago\(body\)\)/)
   assert.ok(patch.indexOf('sinPagarEnTienda(') > 0 && patch.indexOf('sinPagarEnTienda(') < patch.indexOf('updatePedido('), 'antes de escribir')
   // «Pago registrado» solo si el servidor lo registró.
   const ed = lee('../app/dashboard/editar-pedido/[id]/page.js')
