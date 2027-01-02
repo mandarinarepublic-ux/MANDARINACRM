@@ -26,6 +26,7 @@ const PEQUENAS = new Set([
   'cotizaciones',        // 1
   'conexiones_estado',   // 12 — una fila por servicio (medido 20-nov-2026)
   'tareas_auto',         // 4  — una fila por rutina (medido 20-nov-2026)
+  'tienda_ajustes',      // 7  — los interruptores de la venta en la tablet (1-ene-2027)
 ])
 
 // Consultas que se ARMAN en partes y se acotan más abajo (la cadena no lo muestra).
