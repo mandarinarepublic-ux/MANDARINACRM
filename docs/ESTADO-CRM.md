@@ -959,6 +959,10 @@ Cada prenda física = un número en `crm.sucursal_unidades` (`DISPONIBLE`, `APAR
   Las prendas sin sticker siguen por cantidad hasta terminar el conteo.
 - Registrar: CATÁLOGO › Sucursal › **Llegó una prenda** (solo la responsable de la caja y ADMIN). Corregir, dar de baja o
   «se entregó otra igual»: en la ficha de la prenda.
+- **Una prenda que ya existía recibe sus stickers en «Editar»** (un número por prenda, sin repetir foto ni datos). Dice «Tenías 3, vas a
+  dejar 2» y, si quedan menos, hay que confirmarlo. Su `reservado` viejo pasa a 0: era solo un contador, nada en el CRM lo bajaba.
+  Anular un pedido anterior al sticker no devuelve la prenda: se le pone un número con «Llegó otra igual».
+  Botón «Ver solo las que no tienen sticker» para hacer el conteo.
 - Vender por número: se escribe en el buscador de Sucursal de Nueva Venta o Editar. Sin número sale la más antigua.
 - **Anular el pedido o quitarle la prenda devuelve el número solo** (triggers en `pedidos` y `detalle_pedido`). Las prendas
   sin sticker NO vuelven solas, igual que antes.

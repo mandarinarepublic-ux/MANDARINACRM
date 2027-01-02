@@ -4,7 +4,8 @@ import { useId, useRef, useState } from 'react'
 import InputDinero from '@/components/InputDinero'
 import { subirFoto } from '@/lib/subirImagen'
 import { useTeclaEscape } from '@/lib/useTeclaEscape'
-import { leerNumero, leerNumeros, textoStickers, verNumero } from '@/lib/sticker'
+import { leerNumeros, textoStickers } from '@/lib/sticker'
+import NumerosSticker from './NumerosSticker'
 
 const TALLAS = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'U']
 const nuevoId = () => `SUC-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -15,7 +16,6 @@ export default function LlegoPrenda({ onCerrar, onGuardada }) {
   const [subiendo, setSubiendo] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
-  const [avisos, setAvisos] = useState({})     // { 147: 'El 0147 ya lo tiene…' }
   const [lista, setLista] = useState('')
   const [salir, setSalir] = useState(false)
   const guardandoRef = useRef(false)
@@ -36,16 +36,6 @@ export default function LlegoPrenda({ onCerrar, onGuardada }) {
     finally { setSubiendo(false) }
   }
 
-  // Al salir del campo avisa si ya está usado; el servidor lo vuelve a mirar al guardar.
-  async function revisar(texto) {
-    const n = leerNumero(texto)
-    if (!n) return
-    try {
-      const d = await (await fetch(`/api/sucursal/unidades?numero=${n}`)).json()
-      setAvisos((a) => ({ ...a, [n]: d.unidad ? `El ${verNumero(n)} ya lo tiene ${d.producto.NOMBRE} talla ${d.producto.TALLA}.` : '' }))
-    } catch { /* se revisa al guardar */ }
-  }
-
   async function guardar() {
     if (guardandoRef.current) return
     const { error: malo } = leerNumeros(f.numeros)
@@ -63,7 +53,7 @@ export default function LlegoPrenda({ onCerrar, onGuardada }) {
       const d = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(d.error || 'No se pudo guardar. Vuelve a intentar.')
       setLista(`${textoStickers(d.numeros)} · ${f.nombre.trim()} ya está en la tienda.`)
-      setF({ ...vacia(), tienda: f.tienda }); setAvisos({})
+      setF({ ...vacia(), tienda: f.tienda })
       onGuardada?.()
     } catch (e) {
       setError(e.message === 'Failed to fetch' ? 'No hay internet. Lo escrito sigue aquí: vuelve a tocar Guardar.' : e.message)
@@ -99,28 +89,7 @@ export default function LlegoPrenda({ onCerrar, onGuardada }) {
             <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={ponerFoto} disabled={subiendo || guardando} aria-label="Tomar la foto de la prenda" />
           </label>
 
-          <div className="space-y-2">
-            {f.numeros.map((n, i) => {
-              const aviso = avisos[leerNumero(n)]
-              return (
-                <div key={i}>
-                  <label className="label" htmlFor={`${uid}-n${i}`}>Número del sticker{f.numeros.length > 1 ? ` · prenda ${i + 1}` : ''} *</label>
-                  <div className="flex gap-2">
-                    <input id={`${uid}-n${i}`} className={`input text-xl font-bold tracking-widest ${aviso ? 'border-red-500' : ''}`} inputMode="numeric" autoComplete="off" maxLength={8}
-                      placeholder="147" value={n} aria-invalid={!!aviso || undefined} onBlur={(e) => revisar(e.target.value)}
-                      onChange={(e) => poner({ numeros: f.numeros.map((x, k) => (k === i ? e.target.value : x)) })} />
-                    {f.numeros.length > 1 && (
-                      <button type="button" aria-label={`Quitar la prenda ${i + 1}`} onClick={() => poner({ numeros: f.numeros.filter((_, k) => k !== i) })}
-                        className="min-w-[44px] min-h-[44px] text-gray-400 hover:text-red-400">✕</button>
-                    )}
-                  </div>
-                  {aviso && <p className="text-red-400 text-xs mt-1" role="alert">{aviso} Revisa el sticker.</p>}
-                </div>
-              )
-            })}
-            <button type="button" onClick={() => poner({ numeros: [...f.numeros, ''] })}
-              className="w-full min-h-[44px] rounded-xl border border-gray-700 text-sm font-semibold text-gray-200 hover:border-gray-500">+ Agregar otra igual</button>
-          </div>
+          <NumerosSticker key={f.id} numeros={f.numeros} onCambio={(numeros) => poner({ numeros })} />
 
           <div>
             <label className="label" htmlFor={`${uid}-nom`}>Nombre *</label>

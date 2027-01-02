@@ -195,6 +195,14 @@ Cambio de Rodrigo del 1-ene-2027. Reemplaza el stock por cantidad de la tarea 3,
 - [ ] **3.** Aplicar el SQL en producción.
 - [ ] **4.** Rodrigo imprime una tira de 3 y confirma medida y columnas.
 
+### Tarea 18: Sticker al editar una prenda que ya existe (agregada el 1-ene-2027)
+
+**Files:** Create `components/catalogo/NumerosSticker.js`, `docs/sql/pruebas/sticker-al-editar.sql`. Modify `lib/sticker.js`, `lib/db/unidades.js`, `app/api/sucursal/unidades/route.js`, `app/dashboard/catalogo/page.js`, `components/catalogo/LlegoPrenda.js`. Test: `tests/sticker-al-editar.test.js`.
+
+- [x] **1.** SQL: pasar a sticker con `reservado` viejo; anular, completar o devolver esos pedidos no falla ni mueve el conteo.
+- [x] **2.** Editar: campos de número, aviso de cuántas quedan, confirmación si son menos y reintento sin repetir.
+- [x] **3.** Lista: marca «Sin sticker» y botón para ver solo esas.
+
 ### Tarea 4: Usuario Autoservicio y sus permisos
 
 **Files:** Create `lib/rutasAutoservicio.js`. Modify `middleware.js`, `lib/roles.js`, `app/mandi/page.js`, `app/api/mandi/route.js`, `app/api/auth/login/route.js`. Test: `tests/rutas-autoservicio.test.js`.

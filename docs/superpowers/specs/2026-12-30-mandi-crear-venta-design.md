@@ -193,6 +193,10 @@ número; foto, nombre, talla y precio se le unen al registrarlo. El taller y Eri
 3. ¿Hay más iguales? Agrega un número por cada una, con la misma foto y los mismos datos.
 4. Guarda. Si un número ya existe, avisa de qué prenda es y no guarda ninguno.
 
+**Prenda que ya existía sin sticker ✅** (Rodrigo, 1-ene-2027: «lo que falta es cuando editas el producto existente»): en
+CATÁLOGO › Sucursal › Editar se escribe un número por cada prenda física. Avisa «Tenías 3, vas a dejar 2 con sticker» y, si
+son menos, pide confirmar. La lista marca las que no tienen y se puede ver solo esas: así se hace el conteo.
+
 Si llega otra igual a una que ya está registrada, se abre esa prenda y se le suma el número.
 
 | Estado del número | Cuándo |

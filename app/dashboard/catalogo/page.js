@@ -8,6 +8,8 @@ import { filtrarProductos } from '@/lib/filtrarProductos'
 import { useSticker } from '@/lib/useSticker'
 import LlegoPrenda from '@/components/catalogo/LlegoPrenda'
 import FichaStickers from '@/components/catalogo/FichaStickers'
+import NumerosSticker from '@/components/catalogo/NumerosSticker'
+import { escritos, leerNumeros, resumenStickers } from '@/lib/sticker'
 import ResultadoSticker from '@/components/catalogo/ResultadoSticker'
 import InputDinero from '@/components/InputDinero'
 
@@ -58,7 +60,11 @@ export default function CatalogoPage() {
   const [puedeInventario, setPuedeInventario] = useState(false)
   const [llego, setLlego] = useState(false)
   const sticker = useSticker(busqueda, tienda === 'SUCURSAL')
-  const enTienda = filtrarProductos(sucursal.filter(p => parseInt(p.STOCK) > 0), busqueda, p => [p.NOMBRE, p.COLOR, p.TALLA])
+  // El conteo se hace recorriendo las que todavía no tienen sticker.
+  const [soloSinSticker, setSoloSinSticker] = useState(false)
+  const conStock = sucursal.filter(p => parseInt(p.STOCK) > 0)
+  const sinSticker = conStock.filter(p => !p.CON_STICKER).length
+  const enTienda = filtrarProductos(soloSinSticker ? conStock.filter(p => !p.CON_STICKER) : conStock, busqueda, p => [p.NOMBRE, p.COLOR, p.TALLA])
 
   // Quién registra prendas con sticker lo dice el servidor; aquí solo se pinta el botón.
   useEffect(() => {
@@ -185,6 +191,10 @@ export default function CatalogoPage() {
       color:        p.COLOR || '',
       stock:        p.STOCK,
       conSticker:   p.CON_STICKER === true,
+      habia:        Number(p.STOCK) || 0,
+      numeros:      Array.from({ length: Math.min(20, Math.max(1, Number(p.STOCK) || 0)) }, () => ''),
+      confirma:     undefined,   // el stock que vio al aceptar quedarse con menos
+      error:        '',
       precio:       p.PRECIO,
       foto_base64:  '',
       foto_preview: p.FOTO_URL || '',
@@ -202,7 +212,16 @@ export default function CatalogoPage() {
   }
 
   async function handleGuardarEdicion() {
-    if (!editForm.nombre || (!editForm.conSticker && !editForm.stock)) return alert('Nombre y stock son obligatorios')
+    const numeros = editForm.conSticker ? [] : escritos(editForm.numeros)
+    if (!editForm.nombre || (!editForm.conSticker && !numeros.length && editForm.stock === '')) return alert('Nombre y stock son obligatorios')
+    const avisar = (error, mas) => setEditForm(f => f && ({ ...f, error, ...mas }))
+    if (numeros.length) {
+      const { error } = leerNumeros(numeros)
+      if (error) return avisar(error)
+      if (!(Number(editForm.precio) > 0)) return avisar('Ponle precio a la prenda antes de darle sticker.')
+      if (resumenStickers(editForm.habia, numeros.length).faltan && editForm.confirma !== editForm.habia) return avisar('Marca la casilla para confirmar que quedan menos.')
+    }
+    avisar('')
     setEditando(true)
     try {
       const res = await fetch('/api/sucursal', {
@@ -215,19 +234,29 @@ export default function CatalogoPage() {
           tienda:   editForm.tienda,
           talla:    editForm.talla,
           color:    editForm.color,
-          ...(editForm.conSticker ? {} : { stock: editForm.stock }),
+          ...(editForm.conSticker || numeros.length ? {} : { stock: editForm.stock }),
           precio:   editForm.precio,
           ...(editForm.foto_base64 ? { foto_base64: editForm.foto_base64 } : {}),
         })
       })
       const data = await res.json()
-      if (data.ok) {
-        setModalEditar(false)
-        setEditForm(null)
-        await loadSucursal()
-      } else { alert('Error: ' + data.error) }
-    } catch (e) { alert('Error al guardar') }
-    finally { setEditando(false) }
+      if (!data.ok) return alert('Error: ' + data.error)
+      if (numeros.length) {
+        const r = await fetch('/api/sucursal/unidades', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ poner: true, id: editForm.id, numeros, confirma: editForm.confirma }),
+        })
+        const d = await r.json().catch(() => ({}))
+        // Si cambió cuántas hay mientras tanto, se vuelve a preguntar con la cantidad nueva.
+        if (!r.ok) return avisar(d.error || 'No se guardaron los stickers. Vuelve a intentar.', Number.isInteger(d.stock) ? { habia: d.stock, stock: d.stock, confirma: undefined } : {})
+      }
+      setModalEditar(false)
+      setEditForm(null)
+      await loadSucursal()
+    } catch (e) {
+      if (numeros.length) avisar('No hay internet. Los números siguen aquí: vuelve a tocar Guardar.')
+      else alert('Error al guardar')
+    } finally { setEditando(false) }
   }
 
 
@@ -310,6 +339,12 @@ export default function CatalogoPage() {
         <div className="max-w-4xl mx-auto px-4 py-3">
 
           {/* ── Vista Sucursal ── */}
+          {tienda === 'SUCURSAL' && puedeInventario && (sinSticker > 0 || soloSinSticker) && (
+            <button onClick={() => setSoloSinSticker(v => !v)} aria-pressed={soloSinSticker}
+              className={`w-full mb-3 min-h-[44px] rounded-xl text-sm font-semibold border ${soloSinSticker ? 'bg-amber-500/20 border-amber-500 text-amber-200' : 'border-gray-700 text-gray-300'}`}>
+              {soloSinSticker ? `Viendo solo las que no tienen sticker (${sinSticker}). Ver todas` : `Ver solo las que no tienen sticker (${sinSticker})`}
+            </button>
+          )}
           {tienda === 'SUCURSAL' && sticker.estado !== 'no' && (
             <div className="mb-3">
               <ResultadoSticker sticker={sticker}>
@@ -364,6 +399,7 @@ export default function CatalogoPage() {
                           <span className="text-xs text-gray-500">{p.TALLA} {p.COLOR ? `· ${p.COLOR}` : ''}</span>
                           <span className="text-xs font-bold text-green-400">Stock: {p.STOCK}</span>
                         </div>
+                        {puedeInventario && !p.CON_STICKER && <div className="text-xs font-semibold text-amber-300 mt-1">Sin sticker</div>}
                         {p.PRECIO > 0 && (
                           <div className="text-xs text-mandarina-400 font-medium mt-1">${parseFloat(p.PRECIO).toFixed(2)}</div>
                         )}
@@ -576,9 +612,31 @@ export default function CatalogoPage() {
 
               {/* Stock y Precio */}
               {editForm.conSticker && <FichaStickers prendaId={editForm.id} puede={puedeInventario} onCambio={loadSucursal} />}
+              {!editForm.conSticker && puedeInventario && (() => {
+                const n = escritos(editForm.numeros).length
+                const r = resumenStickers(editForm.habia, n)
+                return (
+                  <div className="rounded-xl border border-green-500/40 p-3 space-y-3">
+                    <div>
+                      <div className="text-sm font-semibold text-white">Números de sticker</div>
+                      <p className="text-xs text-gray-400">Pega uno en cada prenda y escribe su número. Si todavía no tienes stickers, déjalo vacío.</p>
+                    </div>
+                    <NumerosSticker key={editForm.id} obligatorio={false} numeros={editForm.numeros}
+                      onCambio={numeros => setEditForm(f => ({ ...f, numeros, confirma: undefined, error: '' }))} />
+                    {n > 0 && <p className={`text-sm font-semibold ${r.faltan ? 'text-amber-300' : 'text-green-300'}`} role="status">{r.texto}</p>}
+                    {n > 0 && r.faltan > 0 && (
+                      <label className="flex items-center gap-3 min-h-[44px] text-sm text-amber-100">
+                        <input type="checkbox" className="w-5 h-5 flex-none" checked={editForm.confirma === editForm.habia}
+                          onChange={e => setEditForm(f => ({ ...f, confirma: e.target.checked ? f.habia : undefined, error: '' }))} />
+                        {`Sí, ya no ${r.faltan === 1 ? 'está la otra' : `están las otras ${r.faltan}`}.`}
+                      </label>
+                    )}
+                  </div>
+                )
+              })()}
               <div className="grid grid-cols-2 gap-3">
                 {/* Con sticker no se escribe cuántas hay: se cuentan sus números. */}
-                <div className={editForm.conSticker ? 'hidden' : ''}>
+                <div className={editForm.conSticker || escritos(editForm.numeros).length ? 'hidden' : ''}>
                   <label htmlFor="editar-stock" className="text-xs text-gray-400 mb-1 block">Stock *</label>
                   <input id="editar-stock" inputMode="numeric" className="input" type="number" min="0" value={editForm.stock}
                     onChange={e => setEditForm(f => ({ ...f, stock: e.target.value }))} />
@@ -591,6 +649,7 @@ export default function CatalogoPage() {
               </div>
 
               {/* Botones */}
+              {editForm.error && <p className="text-red-400 text-sm" role="alert">{editForm.error}</p>}
               <div className="flex gap-3 pt-2">
                 <button onClick={() => setModalEditar(false)}
                   className="flex-1 py-3 rounded-xl border border-gray-700 text-gray-400 text-sm font-semibold hover:border-gray-500 transition-colors">

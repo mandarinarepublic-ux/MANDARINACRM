@@ -4,8 +4,8 @@ import { usuarioDeSesion } from '@/lib/auth'
 import { quienInventaria } from '@/lib/quienInventaria'
 import { uploadToCloudinary } from '@/lib/cloudinary'
 import { toProductoPublico } from '@/lib/db/sucursal'
-import { vaPorSticker, buscarUnidad, unidadesDePrenda, registrarPrenda, corregirNumero, bajaUnidad, cambiarUnidad } from '@/lib/db/unidades'
-import { leerNumero, leerNumeros, verNumero, conLetra } from '@/lib/sticker'
+import { prendaDeSucursal, buscarUnidad, unidadesDePrenda, registrarPrenda, corregirNumero, bajaUnidad, cambiarUnidad } from '@/lib/db/unidades'
+import { leerNumero, leerNumeros, verNumero, conLetra, rechazoAlPoner } from '@/lib/sticker'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,7 +40,8 @@ export async function GET(req) {
   }
 }
 
-// «Llegó una prenda» ({ nueva:true, id, nombre, … , numeros }) o sumar iguales ({ id, numeros }).
+// «Llegó una prenda» ({ nueva:true, id, nombre, … , numeros }) sumar iguales ({ id, numeros }), o
+// ponerle stickers a una prenda que iba por cantidad ({ poner:true, id, numeros, confirma }).
 export async function POST(req) {
   try {
     const quien = await quienInventaria()
@@ -66,12 +67,17 @@ export async function POST(req) {
     }
 
     // Sumar iguales es solo para las que ya van por número: en una contada a mano, el conteo pisaría su stock.
-    else if (!(await vaPorSticker(b.id))) return no('Esta prenda todavía no tiene stickers. Regístrala con «Llegó una prenda».', 409)
+    else if (b.poner) {
+      const fila = await prendaDeSucursal(b.id)
+      const rechazo = rechazoAlPoner(fila, numeros.length, b.confirma)
+      if (rechazo) return Response.json({ error: rechazo, stock: fila?.stock }, { status: 409 })
+    }
+    else if (!(await prendaDeSucursal(b.id))?.con_sticker) return no('Esta prenda todavía no tiene stickers. Regístrala con «Llegó una prenda».', 409)
 
     const r = await registrarPrenda(prenda, numeros, quien.nombre)
     if (r.ok) return Response.json({ ok: true, id: r.id, numeros })
     // Se guardó pero la respuesta no llegó y volvieron a tocar Guardar: ya está hecho.
-    if (b.nueva && r.repetidos.length === numeros.length) {
+    if ((b.nueva || b.poner) && r.repetidos.length === numeros.length) {
       const dueños = await Promise.all(numeros.map(buscarUnidad))
       if (dueños.every((u) => u?.sucursal?.id === b.id)) return Response.json({ ok: true, id: b.id, numeros })
     }

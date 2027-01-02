@@ -62,7 +62,7 @@ test('☠️ solo la responsable de la caja y ADMIN registran, corrigen o dan de
 test('«Llegó una prenda» no se guarda dos veces ni pierde lo escrito', () => {
   const c = leer('components/catalogo/LlegoPrenda.js')
   assert.match(c, /guardandoRef\.current\) return/)
-  assert.match(c, /inputMode="numeric"/)
+  assert.match(leer('components/catalogo/NumerosSticker.js'), /inputMode="numeric"/)
   assert.match(c, /capture="environment"/)
 })
 
