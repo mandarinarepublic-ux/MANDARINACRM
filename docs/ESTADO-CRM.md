@@ -936,6 +936,9 @@ todavía no lo ve**: la compra está apagada (`crm.tienda_ajustes`, clave `venta
   pago. Libera la prenda, guarda la compra 7 días y escribe UNA vez, 1 hora después (de 9:00 a 20:00), con nota INTERNA en el chat.
   Se retoma en `/compra/[clave]` (público, sin datos de la persona) o en la tablet con un código que da Jackeline. Al retomar nace una
   compra nueva con id derivado del carrito (`idRetomada`): confirmarla dos veces da la misma. El cierre de las 20:00 corre siempre.
+- **Personalizado, precio** (`lib/ventaTienda/personalizado.js`, 1-ene-2027; la pantalla todavía no existe): hoodie $20 (baja por cantidad),
+  buzo $18, camiseta oversize $15, normal $12, iguales a /pages/personaliza. ☠️ El diseñador del CRM trae los precios de IND (normal $10).
+  Mascota $30 con la prenda incluida: el alcance es una PROPUESTA, falta el sí de Rodrigo.
 
 ## Inventario de la tienda por número de sticker (1-ene-2027)
 

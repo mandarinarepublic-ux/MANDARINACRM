@@ -115,3 +115,16 @@ test('puertas: la pública con tope, las demás con su candado', () => {
   assert.match(leer('app/api/ventas-tienda/carrito/route.js'), /rutaMostrador\(/)
   for (const r of ['carrito', 'retomar']) assert.match(leer(`app/api/mandi/venta/${r}/route.js`), /rutaTablet\(/)
 })
+
+test('si no se pudo mirar el chat, ni se cierra la compra ni se le escribe', () => {
+  const lee = (r) => readFileSync(new URL(r, import.meta.url), 'utf8')
+  const inbox = lee('../lib/inbox-supabase.js')
+  const i = inbox.indexOf('export async function escribioDesde')
+  assert.ok(i > 0)
+  const cuerpo = inbox.slice(i, inbox.indexOf('\n}', i))
+  assert.match(cuerpo, /if \(error\) throw error/)
+  assert.doesNotMatch(cuerpo, /catch/, 'un error no puede pasar por «no escribió»')
+  const r = lee('../lib/ventaTienda/retomar.js')
+  assert.doesNotMatch(r, /ultimaFoto|ultimoEntrante/, 'esas dos callan los errores')
+  assert.match(r, /escribioDesde\(TIENDA_VENTA, v\.cliente\.celular, v\.creada_en, \['imagen', 'documento'\]\)\) continue/)
+})
