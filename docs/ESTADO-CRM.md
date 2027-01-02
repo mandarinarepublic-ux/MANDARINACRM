@@ -926,6 +926,9 @@ todavía no lo ve**: la compra está apagada (`crm.tienda_ajustes`, clave `venta
 - «No compró» cierra la compra, cancela el pedido y suelta la prenda. Si se corta a la mitad, la lista deja repetirlo.
 - **La hoja del cliente la dibuja una pantalla** (la tablet o esa lista) y la manda el servidor, una sola vez. Con las dos cerradas
   queda pendiente 24 h. A los 3 intentos fallidos se manda a mano desde el pedido.
+- **El Loop confirma la misma compra**: `GET /api/ventas-tienda/pendientes` y `POST …/confirmar`, con clave propia (sha256 en
+  `crm.tienda_claves`, `docs/sql/2027-01-tienda-clave-loop.sql`). Valor exacto y comprobante sin usar; si no, responde que se lo pase
+  a Rodrigo. ⚠️ Esa tabla y la clave **todavía no están creadas** en producción, y el skill `ronda-inbox` aún no lo usa.
 
 ## Inventario de la tienda por número de sticker (1-ene-2027)
 

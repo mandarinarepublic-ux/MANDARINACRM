@@ -75,6 +75,11 @@ const RUTAS_PUBLICAS = [
   //   inbox, sin sesión. Se defiende SOLA: su propia clave (la base guarda solo el
   //   sha256) o la sesión de Rodrigo; cualquier otro recibe 401/403. Solo lee.
   '/api/banco-consulta',
+  // '/api/ventas-tienda/…' — el Loop busca y confirma la compra de la TIENDA (1-ene-2027). Sin sesión.
+  //   Se defienden SOLAS: clave propia (sha256 en crm.tienda_claves) o un ADMIN. Solo confirma si el
+  //   valor es exacto y el comprobante no se usó. El resto de /api/ventas-tienda sigue con candado.
+  '/api/ventas-tienda/confirmar',
+  '/api/ventas-tienda/pendientes',
 ]
 
 function esPublica(pathname) {
