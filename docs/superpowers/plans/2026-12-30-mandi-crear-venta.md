@@ -16,8 +16,8 @@
 
 | Etapa | Qué queda funcionando | Tareas | Qué se prueba con Rodrigo |
 |---|---|---|---|
-| 0. Preparar | Diseño aprobado, conteo de Sucursal, 6 plantillas enviadas a Meta | — | Aprueba textos de plantillas |
-| 1. Base | Nada visible: saldos con envío, stock sin doble venta, permisos, pago único | 1 a 6 | Que Nueva Venta y Despacho sigan igual |
+| 0. Preparar | Diseño aprobado, rollo de stickers, conteo de Sucursal (con la tarea 3C lista), 6 plantillas enviadas a Meta | — | Aprueba textos de plantillas |
+| 1. Base | Saldos con envío, permisos y pago único (nada visible), e inventario por sticker: «Llegó una prenda» en el CRM | 1 a 6, 3B y 3C | Que Nueva Venta y Despacho sigan igual; Jackeline registra una prenda |
 | 2. Primera venta | «Llévatelo hoy» y «Modelos disponibles», con efectivo y transferencia; Loop y aviso a VIP | 7 a 11 | Una venta real en efectivo y una por transferencia |
 | 3. De Una y tarjeta | Las cuatro formas de pago | 12 | Un pago De Una y uno con tarjeta |
 | 4. Carrito abandonado | WhatsApp 1 hora después y retomar la compra | 13 | Un carrito con el celular de Rodrigo |
@@ -49,7 +49,7 @@ el conteo terminado y las plantillas aprobadas. **Para la tarea 14** hace falta 
 
 1. **Doble toque o dos pantallas en «Generar mi pedido»:** un solo pedido y un solo apartado de stock (tarea 5).
 2. **El Loop y Rodrigo confirman a la vez, o Payphone avisa dos veces:** un pago, una factura, un aviso (tarea 5).
-3. **Dos clientes por la última prenda, o Nueva Venta y la tablet a la vez:** gana uno; el otro lee «Ya no queda en esa talla» (tarea 3).
+3. **Dos clientes por la última prenda, o Nueva Venta y la tablet a la vez:** gana uno; el otro lee «Ya no queda en esa talla» (tareas 3 y 3B).
 4. **El cliente escribe mal su celular:** corrige desde la tablet sin crear otro pedido, y al número equivocado no le llega nada más (tarea 8).
 5. **Se cae internet justo al confirmar:** al volver, la tablet recupera esa misma compra (tarea 9).
 
@@ -154,6 +154,38 @@ test('cantidades raras', () => {
 - [ ] **4.** Nueva Venta y Editar mandan `cantidad` (hoy descuentan de a una aunque la línea diga 2). Sin stock, muestran el mensaje; el pedido ya creado no se toca.
 - [ ] **5.** `npm test` y `npm run build` → bien. Commit: «Sucursal: el stock se aparta todo o nada».
 
+### Tarea 3B: Un número de sticker por prenda (base)
+
+Cambio de Rodrigo del 1-ene-2027. Reemplaza el stock por cantidad de la tarea 3, que ya está en producción y queda solo para las prendas sin sticker.
+
+**Files:** Create `docs/sql/2027-01-inventario-sticker.sql`, `docs/sql/pruebas/inventario-sticker.sql`, `lib/sticker.js`, `lib/db/unidades.js`. Modify `docs/sql/pruebas/ventas-tienda.sql`, `lib/db/sucursal.js`, `lib/ventaTienda/confirmar.js`. Test: `tests/sticker.test.js`.
+
+**Interfaces — Produces:**
+- `crm.sucursal_unidades(numero int pk, sucursal_id text fk, estado 'DISPONIBLE'|'APARTADA'|'VENDIDA'|'BAJA', venta_id, pedido_id, item_id, creada_en, creada_por, cambiada_en)` y `crm.sucursal_movimientos` (solo se agrega: número, de, a, quién, pedido, motivo, cuándo). `sucursal.archivado_en`.
+- `crm.registrar_unidades(p_sucursal, p_numeros int[], p_quien) → { ok, repetidos: [{ numero, nombre, talla, estado }] }`.
+- `crm.mover_stock(p_lineas, p_accion, p_usuario, p_ref jsonb default null)`: la línea acepta `numeros: [147]`. Sin `numeros`, una prenda con stickers toma los disponibles más antiguos. Responde `numeros` por línea. Una prenda sin stickers sigue por cantidad.
+- `crm.cambiar_unidad(p_de, p_a, p_quien)` (se entregó otra igual), `crm.corregir_numero(p_de, p_a, p_quien)` (solo disponible) y `crm.baja_unidad(p_numero, p_motivo, p_quien)`.
+- `leerNumero(texto) → int | null`; `verNumero(147) → '0147'`.
+
+- [ ] **1.** Pruebas SQL en el Postgres local, con `rollback`: registrar 3 números → stock 3; uno repetido → no entra ninguno y dice de qué prenda es; vender el 148 → stock 2 y ese número queda con su pedido; pedir el 148 otra vez → `ok:false`; sin número → sale el más antiguo; `BAJA` y `VENDIDA` no se vuelven a registrar; corregir un número vendido → error; prenda sin stickers → igual que hoy.
+- [ ] **2.** `sucursal.stock`, `reservado` y `activo` de una prenda con stickers salen de contar sus números, con un trigger: CATÁLOGO, Nueva Venta y la tablet siguen leyendo las mismas columnas y no pueden discrepar. Escribirles el stock a mano da error.
+- [ ] **3.** Trigger en `pedidos` (pasa a `CANCELADO`) y en `detalle_pedido` (`eliminado`): los números de ese pedido o prenda vuelven a `DISPONIBLE`, con bitácora. Así vale para todas las pantallas.
+- [ ] **4.** `crear_venta_tienda` guarda los números apartados en la compra; `confirmar_venta_tienda` los pasa a `VENDIDA` con `pedido_id` e `item_id`.
+- [ ] **5.** Carrera en el Postgres local: 8 compras a la vez por el mismo número → gana una.
+- [ ] **6.** Migración en producción, pruebas y build. Commit: «Sucursal: un número de sticker por prenda».
+
+### Tarea 3C: «Llegó una prenda», y el número en Nueva Venta, Editar y CATÁLOGO
+
+**Files:** Create `components/catalogo/LlegoPrenda.js`, `app/api/sucursal/unidades/route.js` (GET `?numero=`, POST registrar, PATCH corregir, baja o cambiar). Modify `app/dashboard/catalogo/page.js`, `app/api/sucursal/route.js`, `components/pedido/PasoProductos.js`, `lib/itemSucursal.js`, `app/dashboard/nuevo-pedido/page.js`, `app/dashboard/editar-pedido/[id]/page.js`, `app/dashboard/pedido/[id]/page.js` y la hoja de despacho. Test: `tests/sticker-pantallas.test.js`.
+
+- [ ] **1.** «Llegó una prenda» para celular: foto (cámara), número con teclado numérico, nombre, talla, precio y «Agregar otra igual». La foto se sube una vez. Un número repetido se avisa al salir del campo y otra vez al guardar.
+- [ ] **2.** Mientras guarda no se puede tocar dos veces; si falla, no se pierde lo escrito.
+- [ ] **3.** CATÁLOGO › Sucursal busca por número, nombre, talla o color; la ficha lista sus números con estado y pedido; ahí se suma otra igual, se corrige o se da de baja. La cantidad no se edita a mano en las que tienen sticker.
+- [ ] **4.** Nueva Venta y Editar: el buscador de Sucursal acepta el número y agrega esa prenda exacta. Con número, la línea es de 1 y su cantidad no se cambia. El mismo número no entra dos veces.
+- [ ] **5.** El pedido y su hoja de despacho muestran «Sticker 0147».
+- [ ] **6.** Pasar por la lista blanca: Autoservicio no llega a `/api/sucursal/*`. Solo la responsable de la caja y ADMIN registran, corrigen o dan de baja.
+- [ ] **7.** Commit: «Llegó una prenda: inventario por sticker en el CRM».
+
 ### Tarea 4: Usuario Autoservicio y sus permisos
 
 **Files:** Create `lib/rutasAutoservicio.js`. Modify `middleware.js`, `lib/roles.js`, `app/mandi/page.js`, `app/api/mandi/route.js`, `app/api/auth/login/route.js`. Test: `tests/rutas-autoservicio.test.js`.
@@ -218,7 +250,7 @@ test('solo entra a lo suyo', () => {
 
 **Files:** Create `app/api/mandi/venta/catalogo/route.js` (GET), `cotizar/route.js` (POST), `route.js` (POST crear), `[id]/route.js` (GET estado, PATCH celular o forma), `lib/ventaTienda/entrada.js`. Test: `tests/venta-tienda-entrada.test.js`.
 
-**Interfaces — Produces:** `leerCompra(body) → { lineas, entrega } | { error }`; `leerCliente(body, { factura }) → { cliente } | { errores }`; catálogo `{ hoy: [], modelos: [], ajustes }` con `{ clave, nombre, foto, precio, tallas: [{ talla, hay? }] }`.
+**Interfaces — Produces:** `leerCompra(body) → { lineas, entrega } | { error }`; `leerCliente(body, { factura }) → { cliente } | { errores }`; catálogo `{ hoy: [], modelos: [], ajustes }` con `{ clave, nombre, foto, precio, tallas: [{ talla, hay? }] }`. En `hoy` solo salen prendas con sticker, y `GET catalogo?numero=147` devuelve esa prenda si está disponible. La línea puede traer `numeros`; el servidor revisa que sean de esa prenda.
 
 - [ ] **1.** Pruebas: un `precio` en el cuerpo se ignora; más de 30 líneas → error; cédula o RUC con las reglas de `cedulaEC`/`validarDatos`; celular con `celularEC`; correo obligatorio **solo** con factura; envío exige ciudad y dirección; el catálogo no trae prendas en $0 ni sin stock, ni accesorios, perfumes o billeteras de IND.
 - [ ] **2.** El precio de «Modelos disponibles» se lee de Shopify al cotizar y otra vez al confirmar. Si cambió, 409 con el valor nuevo: «El precio cambió a $X. ¿Seguimos?».
@@ -245,7 +277,7 @@ test('solo entra a lo suyo', () => {
 
 **Interfaces — Produces:** `reducir(estado, accion) → estado`, con `estadoInicial()`. La maqueta aprobada manda en orden, textos y tamaños.
 
-- [ ] **1.** Pruebas del reductor: misma prenda, talla y diseño se junta en una línea; en «Llévatelo hoy» no pasa del stock contando lo que ya está en la compra; `reiniciar` deja todo igual a `estadoInicial()`, sin datos del cliente; cambiar la entrega o las cantidades borra la cotización.
+- [ ] **1.** Pruebas del reductor: misma prenda, talla y diseño se junta en una línea; en «Llévatelo hoy» no pasa del stock contando lo que ya está en la compra, y el mismo número de sticker no entra dos veces; `reiniciar` deja todo igual a `estadoInicial()`, sin datos del cliente; cambiar la entrega o las cantidades borra la cotización.
 - [ ] **2.** Pantallas. Botones de 48 px o más; etiquetas y foco visibles; sin desborde a 500, 800 y 1280 px.
 - [ ] **3.** Reinicio: 3 minutos sin tocar, con aviso 30 segundos antes. No corre mientras se espera la foto del celular. Al reiniciar con celular válido y compra armada, avisa al servidor (carrito, tarea 13).
 - [ ] **4.** El `id` de la compra se guarda en `sessionStorage` antes de confirmar. Si la respuesta no llega, la tablet consulta ese `id` y sigue donde iba. Probar cortando la red.
@@ -259,7 +291,7 @@ test('solo entra a lo suyo', () => {
 **Interfaces — Produces:** `puedeAccion(usuario, accion, venta) → boolean`; `confirmarVenta` recibe siempre `quien` desde la sesión.
 
 - [ ] **1.** Pruebas: la responsable de la caja puede `cobrar` solo si la forma es `EFECTIVO`; no puede confirmar transferencia, De Una ni tarjeta; ADMIN puede todo; Autoservicio, nada; `entregado` solo con la venta `PAGADA`; otro vendedor no entra.
-- [ ] **2.** Lista para celular: turno, primer nombre, celular, prendas, valor, forma, estado y botones. Se refresca cada 10 segundos con la pantalla visible.
+- [ ] **2.** Lista para celular: turno, primer nombre, celular, prendas con su número de sticker, valor, forma, estado y botones. Al entregar puede cambiar el número si dio otra igual (`cambiar_unidad`). Se refresca cada 10 segundos con la pantalla visible.
 - [ ] **3.** `a-efectivo` consulta antes si hay otro pago confirmado o un link pagado. `no-compro` libera el stock, cancela el pedido y pasa a `CARRITO` (o `CERRADA` si el carrito está apagado).
 - [ ] **4.** Hoja: `HojaCliente` se captura en la tablet o en este celular, se sube y sale con `enviarVenta('HOJA')`. Si no hay pantalla abierta, queda pendiente y sale al abrir la lista. Se manda una vez. El celular de Jackeline sube con `subirFoto`; la tablet no puede usar esa ruta (403) y sube por `POST /api/mandi/venta/[id]/hoja`, solo para una venta `PAGADA` de su sesión.
 - [ ] **5.** Aparece en los dos menús. Commit: «Compras de la tienda: lista, efectivo y hoja por WhatsApp».

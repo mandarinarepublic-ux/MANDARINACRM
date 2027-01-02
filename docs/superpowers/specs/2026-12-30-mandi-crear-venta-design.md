@@ -48,7 +48,9 @@ el cliente puede cambiar un precio.
 | Boceto que ofrece la web | La web se mantiene; solo cambia la tablet | ✅ |
 | Usuario | «Autoservicio» | ✅ |
 | Ventas de la tablet | Cuentan en el tablero de Jackeline | ✅ |
-| Conteo de Sucursal | Jackeline, en 3 días laborables | ✅ |
+| Inventario de la tienda | Un número de sticker por cada prenda; Jackeline le pone foto y lo registra | ✅ |
+| Dónde vive | En el CRM, un solo inventario para la tablet, Nueva Venta, Editar y CATÁLOGO | ✅ |
+| Conteo de Sucursal | Jackeline, en 3 días laborables, ya con sticker | ✅ |
 | Desde qué día cuenta | Lunes 4 a miércoles 6 de enero de 2027 | 🟡 |
 | Si se va sin pagar | Se puede retomar como carrito abandonado | ✅ |
 | Cómo funciona ese carrito | Un WhatsApp 1 hora después; ver «Carrito abandonado» | ✅ |
@@ -69,7 +71,8 @@ el cliente puede cambiar un precio.
 2. **Elegir:** *Llévatelo hoy* (Sucursal) · *Modelos disponibles* (catálogo de las webs; debajo dice
    «Elige del catálogo · listo en 3 días laborables») · *Personalizado*.
 3. **Talla y cantidad**, con − y +. Misma prenda, talla y diseño = una línea. En *Llévatelo
-   hoy* el tope es el stock y se explica; en lo demás no hay tope.
+   hoy* el tope es el stock y se explica; en lo demás no hay tope. Con la prenda en la mano, el
+   cliente también puede escribir el **número del sticker** y le sale esa misma.
 4. **Mi compra:** cambiar cantidades o quitar.
 5. **Sus datos:** nombre, cédula o RUC, celular, correo (para la factura, que viene marcada y se puede quitar) y cómo lo recibe. Se avisa: «Te escribiremos por WhatsApp sobre esta compra, también si la dejas a medias». No se muestra nada de lo que ya tengamos guardado.
 6. **Pago:** abono o todo (si hay algo por hacer) y la forma de pago.
@@ -173,9 +176,46 @@ El número nace al tocar el botón de pago; en efectivo, al cobrar. Una clave de
 - **Cliente existente:** como en la tienda web (`decidirClienteWeb`), solo se completan datos
   vacíos; nunca se pisa la ficha. El celular escrito manda para los WhatsApp de esa compra.
 
-**Stock 🔧:** apartar, liberar y entregar van en funciones de la base, todo o nada, con
-cantidad y sin bajar de cero. `ajustarStock` de hoy lee y luego escribe, y mueve de a una:
-Nueva Venta pasa a usar las mismas funciones para no vender dos veces la última.
+**Stock 🔧:** apartar, liberar y vender van en funciones de la base, todo o nada y **por número
+de sticker**. Las usan la tablet, Nueva Venta y Editar, para no vender dos veces la misma prenda.
+
+## Inventario por número de sticker ✅
+
+Rodrigo (1-ene-2027): «le doy un rollo con stickers numerados; llega la prenda, pone foto y asigna
+sticker; Jackeline hace todo», y «debe estar atado al CRM».
+
+**Un número = una prenda.** Tres hoodies iguales llevan tres números. El sticker solo trae el
+número; foto, nombre, talla y precio se le unen al registrarlo. El taller y Erika no intervienen.
+
+**«Llegó una prenda»** (celular de Jackeline, dentro de CATÁLOGO › Sucursal):
+1. Pega el sticker y toma la foto.
+2. Escribe número, nombre, talla y precio. La tienda viene en Mandarina y el color es opcional 🔧.
+3. ¿Hay más iguales? Agrega un número por cada una, con la misma foto y los mismos datos.
+4. Guarda. Si un número ya existe, avisa de qué prenda es y no guarda ninguno.
+
+Si llega otra igual a una que ya está registrada, se abre esa prenda y se le suma el número.
+
+| Estado del número | Cuándo |
+|---|---|
+| Disponible | Recién registrada, o volvió de una venta que no se hizo |
+| Apartada | Está en una compra de la tablet que espera el pago |
+| Vendida | El pedido está pagado, o se vendió desde Nueva Venta o Editar |
+| De baja | Dañada, perdida o devuelta al taller; se escribe el motivo |
+
+- **Nunca se reutiliza** un número vendido o de baja. 🔧 Si Jackeline se equivocó al escribirlo, lo
+  corrige mientras la prenda siga disponible.
+- **Atado al pedido:** el número vendido se ve en el pedido, en su hoja de despacho y en la
+  bitácora. Buscando el número se ve la prenda, su estado y en qué pedido salió.
+- **Al anular** el pedido o quitar esa prenda, el número vuelve solo a disponible 🔧: lo hace la
+  base, sin importar desde qué pantalla se anuló. Hoy el CRM no devuelve el stock al anular.
+- **Cuál número sale 🔧:** si el cliente escribió el número, esa misma. Si eligió por la foto, el
+  sistema aparta el más antiguo. Al entregar, Jackeline ve el número; si entregó otra igual, lo
+  cambia ahí mismo y el inventario queda exacto.
+- **La cantidad ya no se escribe:** sale de contar los números disponibles.
+- **Lo viejo:** las prendas sin sticker siguen funcionando por cantidad en el CRM hasta terminar el
+  conteo, pero la tablet solo muestra las que tienen sticker. Lo que quede sin sticker se
+  **archiva, no se borra**, y solo cuando Rodrigo lo confirme.
+- **Leerlo con la cámara:** un QR junto al número evitaría escribirlo mal. Es una propuesta 🟡; no frena nada.
 
 ## Carrito abandonado ✅
 
@@ -286,18 +326,18 @@ no se pierde: la tablet deja corregir el celular y Jackeline puede reenviar.
 
 - **Base:** tabla `crm.ventas_tienda` (la venta desde que se confirma: compra, precios, forma,
   valor esperado, turno, estado, pedido, avisos), fotos temporales, `pedidos.valor_envio`,
-  y funciones de stock y de confirmar pago.
+  `crm.sucursal_unidades` (una fila por sticker) con su historial, y funciones de stock y de confirmar pago.
 - **Una sola operación de confirmar**, atómica y repetible sin daño: registra el pago, mueve
   el pedido, fija la fecha de entrega y cierra la venta. La usan Loop, Payphone, Jackeline y
   Rodrigo. `/api/pagos` de hoy registra pero **no** libera el pedido, y
   `confirmarTransferencia` está atada a Shopify.
-- **Pantallas:** Mandi modo tienda, lista «Compras de la tienda» para Jackeline (celular),
+- **Pantallas:** «Llegó una prenda» y buscar por número en CATÁLOGO, Mandi modo tienda, lista «Compras de la tienda» para Jackeline (celular),
   página de subir foto y página para retomar.
 - **Fuera del repo:** skill `ronda-inbox` y las 6 plantillas.
 
 ## Orden de entrega
 
-1. Base, confirmación de pago, stock y permisos (nada visible).
+1. Base, confirmación de pago y permisos (nada visible) e inventario por sticker, que Jackeline usa desde el conteo.
 2. Venta de Sucursal y webs con efectivo y transferencia, más Loop y aviso a VIP.
 3. De Una y tarjeta.
 4. Carrito abandonado.
@@ -321,4 +361,5 @@ fotos malas. Sin conteo, la tablet ofrecería prendas que no están.
 
 1. **Bordado de mascota a $30:** ¿vale para las 4 prendas, la foto de una persona cuesta lo mismo y no baja por cantidad? (propuesta: sí a las tres, hasta 15 cm; la 2XL suma $2)
 2. **Precios que faltan:** joggers, niños, hoodie oversize, buzo oversize y hoodies con cierre. Mientras tanto no salen en la tablet.
-3. **Conteo de Sucursal:** ¿Jackeline lo hace del lunes 4 al miércoles 6 de enero? (propuesta: sí)
+3. **Conteo de Sucursal:** ¿Jackeline lo hace del lunes 4 al miércoles 6 de enero? Necesita el rollo de stickers numerados. (propuesta: sí)
+4. **QR en el sticker:** ¿el rollo lleva, además del número, un QR para leerlo con la cámara? (propuesta: sí si cuesta casi lo mismo; sin QR funciona igual)
