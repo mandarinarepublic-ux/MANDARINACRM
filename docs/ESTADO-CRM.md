@@ -910,12 +910,17 @@ La hoja de agradecimiento hacía de foto para el cliente, guía del paquete y li
 
 ## Venta en la tablet de la tienda (ene-2027, en construcción)
 
-Diseño y plan: `docs/superpowers/specs/2026-12-30-mandi-crear-venta-design.md` y `plans/…`. **Nada de esto se ve
-en `/mandi` todavía**: solo está puesta la base.
+Diseño y plan: `docs/superpowers/specs/2026-12-30-mandi-crear-venta-design.md` y `plans/…`. **El público
+todavía no lo ve**: la compra está apagada (`crm.tienda_ajustes`, clave `venta`) y el usuario de la tablet no existe aún.
 
 - Rol **AUTOSERVICIO** (`lib/rutasAutoservicio.js`): lista blanca de rutas; solo se da a un usuario NUEVO.
 - `crm.ventas_tienda`, `crm.tienda_ajustes` y la confirmación única `confirmar_venta_tienda` (dos toques = un pago).
 - `crm.pedidos.tienda_sin_pagar`: esas compras no salen en despacho, tablero, calendario ni etiquetas.
+- `/mandi` elige sola: con rol AUTOSERVICIO abre la compra (`components/mandi/`); el personal ve la pantalla de siempre.
+- Lo que recuerda la tablet está en `lib/ventaTienda/reductor.js`, solo en memoria. ☠️ Datos del cliente nunca en el
+  navegador ni en la dirección: en `sessionStorage` va solo el id de la compra, para seguirla si se corta el internet.
+- A los 3 minutos sin tocar se borra todo. Entre un cliente y otro la tablet toma sola la versión nueva.
+- Los textos de WhatsApp (`lib/ventaTienda/mensajes.js`) son los de la maqueta aprobada; faltan crearlos como plantillas en Meta.
 
 ## Inventario de la tienda por número de sticker (1-ene-2027)
 

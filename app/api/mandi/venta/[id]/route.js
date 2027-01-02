@@ -8,6 +8,7 @@ import { celularEC } from '@/lib/checkoutTienda'
 import { corregirCelular, cambiarForma } from '@/lib/ventaTienda/corregir'
 import { motivoTope } from '@/lib/ventaTienda/topes'
 import { contarVentas } from '@/lib/db/ventasTienda'
+import { puedeCorregir } from '@/lib/ventaTienda/mensajes'
 import { enviarFormaDePago } from '@/lib/ventaTienda/enviar'
 import { waitUntil } from '@vercel/functions'
 
@@ -28,6 +29,7 @@ export const PATCH = rutaTablet('/api/mandi/venta/[id]', async (req, { params, a
     const celular = celularEC(body.celular)
     if (!celular) return json({ error: 'Celular no válido (ej. 0987654321)' }, 400)
     if (celular !== venta.cliente.celular) {
+      if (!puedeCorregir(venta, celular)) return json({ error: 'Ya corregiste el celular varias veces. Pídele ayuda a la persona de la tienda.' }, 429)
       const { porCelular } = await contarVentas(celular)
       const tope = motivoTope({ porCelular, porHora: 0 })
       if (tope) return json({ error: tope }, 429)

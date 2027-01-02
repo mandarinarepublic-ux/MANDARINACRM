@@ -104,3 +104,14 @@ test('el cron tiene su candado y está en vercel.json', () => {
   assert.match(leer('middleware.js'), /'\/api\/cron\/ventas-tienda',/)
   assert.doesNotMatch(leer('lib/ventaTienda/enviar.js') + leer('lib/ventaTienda/mensajes.js'), /593\d{9}|09\d{8}/, 'ningún celular en el código')
 })
+
+test('un «nombre» con enlace o texto armado no sale en el mensaje', async () => {
+  const { mensaje, puedeCorregir } = await import('../lib/ventaTienda/mensajes.js')
+  const v = (nombre) => ({ cliente: { nombre, celular: '0990000000' }, pedido_id: 'MAN-X-1', esperado_c: 100, total_c: 100, forma: 'DEUNA', compra: { lineas: [] } })
+  for (const malo of ['estafa.com/gana premio', 'https://x.y Ana', '*GANASTE* ya', 'a'.repeat(60) + ' b', '3M']) assert.equal(mensaje('DEUNA', v(malo)).parametros[0], 'cliente', malo)
+  assert.equal(mensaje('DEUNA', v('maría-josé Pérez')).parametros[0], 'María-josé')
+  const avisos = { 'cuentas:1': {}, 'deuna:1': {}, 'cuentas:2': {}, vip1: {} }
+  assert.equal(puedeCorregir({ avisos }, '3'), true)
+  assert.equal(puedeCorregir({ avisos: { ...avisos, 'cuentas:3': {} } }, '4'), false)
+  assert.equal(puedeCorregir({ avisos: { ...avisos, 'cuentas:3': {} } }, '2'), true, 'volver a uno que ya usó')
+})

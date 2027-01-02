@@ -4,7 +4,11 @@
 // Mandi responde en pantalla y en voz alta. Solo lectura. El saldo va tapado:
 // la pantalla se le enseña al cliente.
 import { useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { imagenAncho } from '@/lib/imagenes'
+import { ROL_AUTOSERVICIO } from '@/lib/rutasAutoservicio'
+
+const ModoTienda = dynamic(() => import('@/components/mandi/ModoTienda'), { ssr: false })
 
 const TONOS = {
   bien:    'bg-emerald-400 text-emerald-950',
@@ -190,7 +194,7 @@ function Escuchando({ oido, onParar }) {
   )
 }
 
-export default function MandiPage() {
+function MandiPersonal() {
   const [q, setQ] = useState('')
   const [estado, setEstado] = useState('inicio') // inicio | buscando | listo | error
   const [res, setRes] = useState(null)
@@ -206,11 +210,6 @@ export default function MandiPage() {
   useEffect(() => {
     try { setVoz(localStorage.getItem(CLAVE_VOZ) !== 'no') } catch { /* sin almacenamiento */ }
     setHayDictado(Boolean(window.SpeechRecognition || window.webkitSpeechRecognition))
-    // Renueva la sesión al abrir (una vez al día lo decide el servidor): sin esto
-    // vencía a los 30 días de entrar aunque Mandi se usara a diario.
-    fetch('/api/auth/yo', { cache: 'no-store' })
-      .then((r) => { if (r.status === 401) window.location.href = '/?volver=/mandi' })
-      .catch(() => { /* sin internet: lo dirá la búsqueda */ })
     window.speechSynthesis?.getVoices() // en Android la lista llega tarde: se pide desde ya
     return () => { dictado.current?.abort(); window.speechSynthesis?.cancel() }
   }, [])
@@ -338,6 +337,40 @@ export default function MandiPage() {
         )}
         {estado === 'inicio' && <Instalar />}
       </div>
+    </main>
+  )
+}
+
+// La tablet del mostrador entra con su propio usuario y ve la compra; el personal, lo de siempre.
+// Hasta saber quién es no se pinta ninguna: la del personal no se le enseña a un cliente.
+export default function Mandi() {
+  const [yo, setYo] = useState(null) // { rol, build }
+  const [sinRed, setSinRed] = useState(false)
+  useEffect(() => {
+    let vivo = true, t
+    const preguntar = async () => {
+      try {
+        // También renueva la sesión (una vez al día lo decide el servidor): sin esto
+        // vencía a los 30 días de entrar aunque Mandi se usara a diario.
+        const r = await fetch('/api/auth/yo', { cache: 'no-store' })
+        if (r.status === 401) { window.location.href = '/?volver=/mandi'; return }
+        const d = await r.json()
+        if (!r.ok) throw new Error(d.error)
+        if (vivo) setYo({ rol: d.user.rol, build: d.build })
+      } catch {
+        if (!vivo) return
+        setSinRed(true)
+        t = setTimeout(preguntar, 3000)
+      }
+    }
+    preguntar()
+    return () => { vivo = false; clearTimeout(t) }
+  }, [])
+  if (yo) return yo.rol === ROL_AUTOSERVICIO ? <ModoTienda build={yo.build} /> : <MandiPersonal />
+  return (
+    <main className="min-h-screen bg-[#1b1030] text-white grid place-content-center justify-items-center gap-4 p-6 text-center">
+      <img src="/icons/mandi-cuerpo.webp" alt="Mandi" width="480" height="493" className="w-36 h-auto" />
+      <p role="status" className="text-lg">{sinRed ? 'No hay conexión a internet. Sigo intentando…' : ''}</p>
     </main>
   )
 }
