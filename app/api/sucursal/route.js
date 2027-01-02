@@ -6,6 +6,7 @@ import {
   ajustarStock,
 } from '@/lib/db/sucursal'
 import { generateItemId } from '@/lib/db/detalle'
+import { stickersDePedido } from '@/lib/db/unidades'
 import { getPedidoById } from '@/lib/db/pedidos'
 import { rechazoSiPedidoAjeno } from '@/lib/pedidoAjeno'
 import { usuarioDeSesion } from '@/lib/auth'
@@ -38,11 +39,13 @@ export async function GET(req) {
 // ─── POST — agregar producto nuevo ───────────────────────────────────────────
 export async function POST(req) {
   try {
+    // El precio de aquí es el que cobra la tablet de la tienda.
+    const quien = await quienInventaria()
+    if (!quien.ok) return Response.json({ error: quien.error }, { status: quien.status })
     const body = await req.json()
     const {
       nombre, tienda, talla, color,
       stock, precio, foto_url, foto_base64,
-      usuario // quien crea
     } = body
 
     if (!nombre || !tienda || !stock) {
@@ -59,7 +62,7 @@ export async function POST(req) {
     // dual-write: Sheets (append A-N idéntico) + Supabase (insert).
     const id = await createSucursalProducto({
       nombre, tienda, talla, color, stock, precio,
-      foto_url: fotoFinal, usuario,
+      foto_url: fotoFinal, usuario: quien.nombre,
     })
 
     return Response.json({ ok: true, id })
@@ -77,6 +80,9 @@ export async function PATCH(req) {
 
     if (!id) return Response.json({ error: 'Falta id' }, { status: 400 })
 
+    if (accion !== undefined && !['vender', 'despachar', 'cancelar'].includes(accion)) {
+      return Response.json({ error: 'Acción inválida' }, { status: 400 })
+    }
     if (accion === 'vender' || accion === 'despachar' || accion === 'cancelar') {
       // Ajuste de stock (dual-write). Corrige el bug del rowIndex+4: el repo
       // localiza la fila por readSheet+updateRow (misma convención de lectura).
@@ -95,7 +101,7 @@ export async function PATCH(req) {
         if (!quien.ok) return Response.json({ error: quien.error }, { status: quien.status })
         autor = quien.nombre
       }
-      if (numeros && !pedidoId) return Response.json({ error: 'Falta el pedido del sticker' }, { status: 400 })
+      if ((numeros || itemId || linea !== undefined) && !pedidoId) return Response.json({ error: 'Falta el pedido del sticker' }, { status: 400 })
       // El número queda con la prenda en que salió: en Nueva Venta llega su puesto en el pedido.
       const item = itemId || (pedidoId && Number.isInteger(linea) ? generateItemId(pedidoId, linea) : undefined)
       if (pedidoId) {
@@ -104,6 +110,10 @@ export async function PATCH(req) {
         const ajeno = await rechazoSiPedidoAjeno(pedido)
         if (ajeno) return ajeno
         if (item && !pedido.items.some((i) => i.ITEM_ID === item)) return Response.json({ error: 'Esa prenda no es de este pedido' }, { status: 400 })
+        if (numeros && accion !== 'vender') {
+          const suyos = new Set(Object.values(await stickersDePedido(pedido.PEDIDO_ID)).flat())
+          if (!numeros.every((n) => suyos.has(n))) return Response.json({ error: 'Ese sticker no salió en este pedido' }, { status: 409 })
+        }
       }
       await ajustarStock(id, accion, autor, cantidad ?? numeros?.length ?? 1, {
         numeros,
@@ -111,6 +121,8 @@ export async function PATCH(req) {
         itemId: item,
       })
     } else {
+      const quien = await quienInventaria()
+      if (!quien.ok) return Response.json({ error: quien.error }, { status: quien.status })
       // Edición manual. La foto base64 se sube antes; el repo espera foto_url.
       if (campos.foto_base64 && campos.foto_base64.startsWith('data:')) {
         const result = await uploadToCloudinary(campos.foto_base64, `sucursal_${Date.now()}`, 'sucursal')
@@ -124,7 +136,7 @@ export async function PATCH(req) {
         stock:    campos.stock,
         precio:   campos.precio,
         foto_url: campos.foto_url,
-      }, usuario)
+      }, quien.nombre)
     }
 
     return Response.json({ ok: true })
