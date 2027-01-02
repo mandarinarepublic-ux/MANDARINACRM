@@ -4,6 +4,7 @@ import {
 } from '@/lib/db/usuarios'
 import { requireAdmin } from '@/lib/auth'
 import { esRolValido } from '@/lib/roles'
+import { ROL_AUTOSERVICIO } from '@/lib/rutasAutoservicio'
 import { toBool } from '@/lib/db/_backend'
 
 const MIN_PASSWORD = 6
@@ -100,6 +101,11 @@ export async function PATCH(req) {
 
     if (rol !== undefined && !esRolValido(rol)) {
       return Response.json({ error: `Rol inválido: ${rol}` }, { status: 400 })
+    }
+    // El middleware cierra la tablet por el rol de la SESIÓN: una cuenta que ya
+    // estaba abierta seguiría 30 días con su rol viejo, delante del cliente.
+    if (rol === ROL_AUTOSERVICIO && actual.ROL !== ROL_AUTOSERVICIO) {
+      return Response.json({ error: 'El rol AUTOSERVICIO es solo para un usuario nuevo: créalo aparte para la tablet.' }, { status: 400 })
     }
     if (password !== undefined && password !== '' && String(password).length < MIN_PASSWORD) {
       return Response.json({ error: `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres` }, { status: 400 })

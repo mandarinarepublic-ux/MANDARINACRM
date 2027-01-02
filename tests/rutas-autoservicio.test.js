@@ -34,3 +34,9 @@ test('la tablet tiene su propio tope, sin gastar el de la página pública', () 
   assert.equal(decidirLimite({ intentosIp: TOPE_TABLET, fallosNumero: 0 }, TOPE_TABLET), 'bloqueado')
   assert.equal(decidirLimite({ intentosIp: 0, fallosNumero: LIMITE.fallosPorNumero }, TOPE_TABLET), 'bloqueado')
 })
+
+test('el rol se da solo al crear el usuario: una sesión ya abierta lleva el rol viejo', () => {
+  const s = leer('app/api/usuarios/route.js')
+  const patch = s.slice(s.indexOf('export async function PATCH'))
+  assert.match(patch, /rol === ROL_AUTOSERVICIO && actual\.ROL !== ROL_AUTOSERVICIO/)
+})
