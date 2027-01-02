@@ -2,6 +2,9 @@
 import { useState, useEffect, useRef, useCallback, useId } from 'react'
 import { ProductoDetail, ProductoPersonalizado, armarItemShopify } from '@/components/pedido/BuscadorProductos'
 import { filtrarProductos, precioDesde } from '@/lib/filtrarProductos'
+import { useSticker } from '@/lib/useSticker'
+import { textoStickers } from '@/lib/sticker'
+import ResultadoSticker from '@/components/catalogo/ResultadoSticker'
 import { imagenAncho } from '@/lib/imagenes'
 import { puedeVerTienda } from '@/lib/tiendasUsuario'
 
@@ -114,6 +117,9 @@ export default function PasoProductos({
   const esSucursal = vista === 'SUCURSAL'
   const esPersonalizado = vista === 'PERSONALIZADO'
   const formAbierto = !!elegido && elegido.tienda === vista
+  // Un número escrito en Sucursal trae ESA prenda, con su sticker.
+  const sticker = useSticker(query, esSucursal)
+  const elegirSucursal = p => { if (confirmarSucursal) setPorConfirmar(p); else { onAddSucursal(p); ocultarAlAgregar() } }
   const lista = filtrarProductos(productos, query, esSucursal ? p => [p.NOMBRE, p.COLOR, p.TALLA] : p => [p.title])
 
   return (
@@ -140,7 +146,7 @@ export default function PasoProductos({
       <div id={idProductos} className={abierto ? 'space-y-3' : 'hidden'}>
       {!esPersonalizado && !formAbierto && (
         <input className="input" type="search" enterKeyHint="search" autoComplete="off" spellCheck={false}
-          placeholder={esSucursal ? 'Buscar en sucursal: nombre, color o talla…' : 'Buscar producto…'}
+          placeholder={esSucursal ? 'Número de sticker, nombre, color o talla…' : 'Buscar producto…'}
           aria-label="Buscar producto" value={query} onChange={e => setQuery(e.target.value)} />
       )}
 
@@ -152,7 +158,7 @@ export default function PasoProductos({
       {porConfirmar && (
         <div className="card p-3 border-green-500/50 space-y-2" role="group" aria-label="Confirmar prenda de sucursal">
           <div className="text-sm text-white">
-            ¿Agregar <strong>{porConfirmar.NOMBRE}</strong> ({porConfirmar.TALLA}{porConfirmar.COLOR ? ` · ${porConfirmar.COLOR}` : ''}) por ${parseFloat(porConfirmar.PRECIO || 0).toFixed(2)}?
+            ¿Agregar <strong>{porConfirmar.NOMBRE}</strong>{porConfirmar.STICKER ? `, ${textoStickers([porConfirmar.STICKER]).toLowerCase()}` : ''} ({porConfirmar.TALLA}{porConfirmar.COLOR ? ` · ${porConfirmar.COLOR}` : ''}) por ${parseFloat(porConfirmar.PRECIO || 0).toFixed(2)}?
           </div>
           <div className="text-xs text-gray-400">Se suma al pedido y se descuenta 1 del stock de la sucursal.</div>
           <div className="flex gap-2">
@@ -163,7 +169,16 @@ export default function PasoProductos({
         </div>
       )}
 
-      {!esPersonalizado && !formAbierto && (
+      {esSucursal && (
+        <ResultadoSticker sticker={sticker}>
+          {(u, p) => u.estado === 'DISPONIBLE' && (
+            <button type="button" onClick={() => elegirSucursal({ ...p, STICKER: u.numero })}
+              className="min-h-[44px] px-4 rounded-xl text-sm font-semibold text-white bg-green-700 hover:bg-green-600">Agregar esta</button>
+          )}
+        </ResultadoSticker>
+      )}
+
+      {!esPersonalizado && !formAbierto && !(sticker.estado === 'usado' && !lista.length) && (
         cargando ? (
           <div className="flex justify-center py-10" role="status">
             <div className="w-6 h-6 border-2 border-mandarina-500 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
@@ -183,7 +198,7 @@ export default function PasoProductos({
           <div className="max-h-[60vh] overflow-y-auto pr-1">
             <div className="grid gap-3" style={REJILLA}>
               {esSucursal ? lista.map(p => (
-                <Tarjeta key={p.ID} foto={p.FOTO_URL} titulo={p.NOMBRE} onClick={() => { if (confirmarSucursal) setPorConfirmar(p); else { onAddSucursal(p); ocultarAlAgregar() } }}>
+                <Tarjeta key={p.ID} foto={p.FOTO_URL} titulo={p.NOMBRE} onClick={() => elegirSucursal(p)}>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-gray-400">{p.TALLA}{p.COLOR ? ` · ${p.COLOR}` : ''}</span>
                     <span className="font-bold text-green-400">{p.STOCK} uds</span>

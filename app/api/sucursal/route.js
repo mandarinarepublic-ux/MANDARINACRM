@@ -5,6 +5,7 @@ import {
   updateSucursalProducto,
   ajustarStock,
 } from '@/lib/db/sucursal'
+import { generateItemId } from '@/lib/db/detalle'
 
 export const dynamic = 'force-dynamic'
 
@@ -68,7 +69,7 @@ export async function POST(req) {
 export async function PATCH(req) {
   try {
     const body = await req.json()
-    const { id, usuario, accion, cantidad, ...campos } = body
+    const { id, usuario, accion, cantidad, numeros, pedidoId, linea, itemId, ...campos } = body
 
     if (!id) return Response.json({ error: 'Falta id' }, { status: 400 })
 
@@ -78,7 +79,15 @@ export async function PATCH(req) {
       if (cantidad !== undefined && !(Number.isInteger(cantidad) && cantidad > 0)) {
         return Response.json({ error: 'Cantidad inválida' }, { status: 400 })
       }
-      await ajustarStock(id, accion, usuario, cantidad ?? 1)
+      if (numeros !== undefined && !(Array.isArray(numeros) && numeros.length && numeros.every((n) => Number.isInteger(n) && n > 0))) {
+        return Response.json({ error: 'Número de sticker inválido' }, { status: 400 })
+      }
+      await ajustarStock(id, accion, usuario, cantidad ?? numeros?.length ?? 1, {
+        numeros,
+        pedidoId,
+        // El número queda con la prenda en que salió: en Nueva Venta llega su puesto en el pedido.
+        itemId: itemId || (pedidoId && Number.isInteger(linea) ? generateItemId(pedidoId, linea) : undefined),
+      })
     } else {
       // Edición manual. La foto base64 se sube antes; el repo espera foto_url.
       if (campos.foto_base64 && campos.foto_base64.startsWith('data:')) {

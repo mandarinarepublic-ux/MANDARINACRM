@@ -1,4 +1,4 @@
-# ESTADO DEL CRM · al 29-dic-2026
+# ESTADO DEL CRM · al 1-ene-2027
 
 **Qué es esto:** el único documento que dice en qué punto está el CRM **hoy**.
 Los `HANDOFF-*.md` cuentan lo que pasó en una sesión y no se tocan más; este se
@@ -907,3 +907,27 @@ La hoja de agradecimiento hacía de foto para el cliente, guía del paquete y li
 - Color «Pendiente»: avisa en Nueva Venta y antes de WhatsApp, inbox y correo. El envío automático del inbox no sale y dice por qué.
 - Confección: el alto de cada prenda está MEDIDO (`altoItemConf`). Si cambias tamaños en `PdfPedido.js`, vuelve a medir: la hoja tiene alto fijo.
 - Con varias fotos el CRM manda `imagenes` (en orden) y además `imagen` con todas apiladas, para un inbox abierto desde antes.
+
+## Venta en la tablet de la tienda (ene-2027, en construcción)
+
+Diseño y plan: `docs/superpowers/specs/2026-12-30-mandi-crear-venta-design.md` y `plans/…`. **Nada de esto se ve
+en `/mandi` todavía**: solo está puesta la base.
+
+- Rol **AUTOSERVICIO** (`lib/rutasAutoservicio.js`): lista blanca de rutas; solo se da a un usuario NUEVO.
+- `crm.ventas_tienda`, `crm.tienda_ajustes` y la confirmación única `confirmar_venta_tienda` (dos toques = un pago).
+- `crm.pedidos.tienda_sin_pagar`: esas compras no salen en despacho, tablero, calendario ni etiquetas.
+
+## Inventario de la tienda por número de sticker (1-ene-2027)
+
+Cada prenda física = un número en `crm.sucursal_unidades` (`DISPONIBLE`, `APARTADA`, `VENDIDA`, `BAJA`); su historia en
+`crm.sucursal_movimientos`. `crm.sucursal` sigue siendo la prenda (foto, nombre, talla, precio).
+
+- ☠️ Con `con_sticker = true`, **`stock`, `reservado` y `activo` los calcula la base contando los números**: escribirlos no hace nada.
+  Las prendas sin sticker siguen por cantidad hasta terminar el conteo.
+- Registrar: CATÁLOGO › Sucursal › **Llegó una prenda** (solo la responsable de la caja y ADMIN). Corregir, dar de baja o
+  «se entregó otra igual»: en la ficha de la prenda.
+- Vender por número: se escribe en el buscador de Sucursal de Nueva Venta o Editar. Sin número sale la más antigua.
+- **Anular el pedido o quitarle la prenda devuelve el número solo** (triggers en `pedidos` y `detalle_pedido`). Las prendas
+  sin sticker NO vuelven solas, igual que antes.
+- `archivado_en` esconde una prenda vieja sin borrarla. Se usa solo cuando Rodrigo lo confirme.
+- SQL: `docs/sql/2027-01-inventario-sticker.sql`; prueba en `docs/sql/pruebas/`.

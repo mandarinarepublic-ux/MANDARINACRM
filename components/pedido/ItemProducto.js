@@ -4,6 +4,7 @@ import { useState, useId } from 'react'
 import { subirFoto } from '@/lib/subirImagen'
 import ZonaSubida from '@/components/diseno/ZonaSubida'
 import { imagenAncho } from '@/lib/imagenes'
+import { textoStickers } from '@/lib/sticker'
 import { nacePlegado } from '@/lib/itemPlegado'
 import { AREAS, TALLAS_ADULTO, TALLAS_NINO, TALLAS, opcionesConValor, valorFueraDeLista, areaSinFotos } from '@/lib/catalogo-pedido'
 import InputDinero from '@/components/InputDinero'
@@ -71,6 +72,7 @@ export default function ItemProducto({ item, index, onChange, onRemove, onDuplic
           <div className="text-xs text-gray-500">
             {[item.color, item.talla && `Talla ${item.talla}`, cantidadValida && precioValido && `${cantidad} × $${precio}`, item.area].filter(Boolean).join(' · ')}
           </div>
+          {item.sticker && <div className="text-xs text-green-400 font-semibold">🏷️ {textoStickers([item.sticker])}</div>}
           {cantidadValida && precioValido && !faltaTalla && <div className="text-xs text-mandarina-400 font-medium">${subtotal}</div>}
           {/* La talla NO bloquea el envío (hay prendas que legítimamente no
               llevan), pero una copia recién duplicada nace sin ella y es lo
@@ -149,6 +151,7 @@ export default function ItemProducto({ item, index, onChange, onRemove, onDuplic
                 aria-invalid={!cantidadValida || undefined}
                 aria-describedby={!cantidadValida ? idCampo('cantidad-err') : undefined}
                 placeholder="1" value={item.cantidad !== undefined ? item.cantidad : ''}
+                disabled={!!item.sticker} title={item.sticker ? 'Cada sticker es una sola prenda' : undefined}
                 onChange={e => onChange({...item, cantidad: e.target.value})} />
               {!cantidadValida && <p id={idCampo('cantidad-err')} className="text-red-400 text-xs mt-0.5">Mín. 1</p>}
             </div>

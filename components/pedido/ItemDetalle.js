@@ -1,4 +1,5 @@
 'use client'
+import { textoStickers } from '@/lib/sticker'
 import TextoConEnlaces from '@/components/TextoConEnlaces'
 import { useState, useId } from 'react'
 import { SUBESTADO_LABELS, SUBESTADO_COLORS, SUBESTADO_BG } from '@/lib/labels'
@@ -163,7 +164,10 @@ export default function ItemDetalle({ item, readOnly, canChangeSubestado, tienda
   return (
     <div className="p-4">
       <div className="flex justify-between items-start mb-4">
-        <div className="font-medium text-white text-sm">{item.PRODUCTO_NOMBRE}</div>
+        <div>
+          <div className="font-medium text-white text-sm">{item.PRODUCTO_NOMBRE}</div>
+          {item.STICKERS?.length > 0 && <div className="text-xs text-green-400 font-semibold mt-0.5">🏷️ {textoStickers(item.STICKERS)}</div>}
+        </div>
         <div className="text-right flex-shrink-0 ml-3">
           <div className="text-sm text-white">{item.CANTIDAD}x ${parseFloat(item.PRECIO_UNIT||0).toFixed(2)}</div>
           <div className="text-xs font-medium" style={{color:tiendaColor}}>${parseFloat(item.SUBTOTAL||0).toFixed(2)}</div>

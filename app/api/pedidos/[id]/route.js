@@ -14,6 +14,7 @@ import { notificarGuiaDespachada } from '@/lib/telegram'
 import { ESTADOS_QUE_EXIGEN_PAGO, transferenciaSinConfirmar } from '@/lib/transferenciaTienda'
 import { puedeAbrirPedido } from '@/lib/tiendasUsuario'
 import { rechazoSiPedidoAjeno } from '@/lib/pedidoAjeno'
+import { stickersDePedido } from '@/lib/db/unidades'
 import { fijarArchivoDelVendedor } from '@/lib/disenosRuta'
 import { puntoValido, linkGoogleMaps } from '@/lib/ubicacionMapa'
 
@@ -38,6 +39,10 @@ export async function GET(req, { params }) {
         return Response.json({ error: 'Este pedido es de otro vendedor' }, { status: 403 })
       }
     }
+
+    // Qué números de sticker salieron. Si falla, el pedido se ve igual.
+    const stickers = await stickersDePedido(params.id).catch((e) => { console.error('stickers del pedido:', e.message); return {} })
+    for (const i of pedido.items || []) if (stickers[i.ITEM_ID]) i.STICKERS = stickers[i.ITEM_ID]
 
     return Response.json({ pedido })
   } catch (e) {
@@ -218,6 +223,7 @@ export async function PATCH(req, { params }) {
     // ── Nuevo ítem (dual-write; createItem incluye ARCHIVO_DISENO, deuda #2) ───
     // SOLO ADMIN: sumar prendas a un pedido ya confirmado cambia el total y la
     // carga de fábrica. El vendedor arma el pedido completo antes de aprobarlo.
+    let itemAgregado
     if (body.nuevoItem) {
       const auth = await requireAdmin(req)
       if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status })
@@ -244,7 +250,7 @@ export async function PATCH(req, { params }) {
       const fotoMangaD  = await processPhoto(item.fotoMangaD  || '', `${itemIdPreview}_manga_d.jpg`)
       const fotoMangaI  = await processPhoto(item.fotoMangaI  || '', `${itemIdPreview}_manga_i.jpg`)
 
-      const nuevoItemId = await createItem(id, {
+      const nuevoItemId = itemAgregado = await createItem(id, {
         tiendaId: pedido.TIENDA_ID,
         productoNombre: item.productoNombre,
         detalle: item.detalle || '',
@@ -297,7 +303,7 @@ export async function PATCH(req, { params }) {
     return Response.json(
       impresion
         ? { ok: true, fechaImpresion: impresion.fecha, impresoPor: impresion.usuario }
-        : { ok: true }
+        : { ok: true, ...(itemAgregado && { itemId: itemAgregado }) }
     )
   } catch (e) {
     console.error('PATCH pedido error:', e)

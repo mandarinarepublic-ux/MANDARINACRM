@@ -104,6 +104,7 @@ function Lista({ lineas }) {
               <div style={{ fontSize:'12px', lineHeight:'14px', fontWeight:900, marginBottom:'2px' }}>{l.nombre}</div>
               {l.color}
               {l.detalle && <div style={{ lineHeight:'12px', marginTop:'2px' }}>{l.detalle}</div>}
+              {l.sticker && <div style={{ fontWeight:900 }}>{l.sticker}</div>}
               {l.yaSalio && <div style={{ fontWeight:900 }}>YA ENTREGADA EN TIENDA</div>}
             </div>
             <div style={{ flex:'none', minWidth:'40px', maxWidth:'74px', textAlign:'center', fontWeight:900 }}>

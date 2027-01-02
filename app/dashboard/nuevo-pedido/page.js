@@ -18,7 +18,8 @@ import { DIAS_ENTREGA, DIAS_ENTREGA_MIN_ELEGIDA, fechaEntregaPedido, fechaMinima
 import { avisarPedidoCreado } from '@/lib/aviso-padre'
 import { emailPareceValido, limpiarEmail } from '@/lib/email-cliente'
 import { direccionSinCiudad, RETIRO_EN_TIENDA, esRetiroEnTienda } from '@/lib/direccionPedido'
-import { itemDeSucursal, leerCompraSucursal, LLAVE_COMPRA_SUCURSAL, LLAVE_AVISO_STOCK } from '@/lib/itemSucursal'
+import { textoStickers } from '@/lib/sticker'
+import { itemDeSucursal, lineasDeStock, leerCompraSucursal, LLAVE_COMPRA_SUCURSAL, LLAVE_AVISO_STOCK } from '@/lib/itemSucursal'
 import { nuevoUid } from '@/lib/itemPlegado'
 import { resolverPendientes } from '@/lib/productoPendiente'
 import { llaveBorrador, armarBorrador, borradorVigente, hayTrabajo, resumenBorrador, haceCuanto } from '@/lib/borradorPedido'
@@ -327,6 +328,11 @@ function NuevoPedidoContenido() {
   }
 
   function agregarDesdeSucursal(prod) {
+    if (prod.STICKER && items.some(i => i.sticker === prod.STICKER)) {
+      setError(`El ${textoStickers([prod.STICKER]).toLowerCase()} ya está en este pedido.`)
+      return
+    }
+    setError('')
     setSucursalIdVendido(prod.ID)
     setItems(p => [...p, { _uid: nuevoUid(), ...itemDeSucursal(prod) }])
     mostrarAgregado()
@@ -358,7 +364,7 @@ function NuevoPedidoContenido() {
       const copia = {
         ...p[idx],
         _uid: nuevoUid(),
-        talla: '', precioUnit: '', cantidad: 0,
+        talla: '', precioUnit: '', cantidad: 0, sticker: null,
         detalle: String(p[idx].detalle || '').replace(/\s*[-–]\s*talla\s+\S+\s*$/i, ''),
       }
       return [...p.slice(0, idx + 1), copia, ...p.slice(idx + 1)]
@@ -915,17 +921,17 @@ function NuevoPedidoContenido() {
       const repetido = data.repetido === true
 
       // Descontar stock de sucursal si hay items de sucursal
-      const itemsSucursal = repetido ? [] : items.filter(i => i.tipo === 'SUCURSAL' && i.sucursalId)
+      const deSucursal = repetido ? [] : lineasDeStock(items)
       const sinStock = []
-      for (const item of itemsSucursal) {
+      for (const { item, ...linea } of deSucursal) {
         try {
           const r = await fetch('/api/sucursal', {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              id: item.sucursalId,
+              ...linea,
               accion: 'vender',
-              cantidad: parseInt(item.cantidad, 10) || 1,
+              pedidoId: data.pedidoId,
               usuario: user?.nombre || user?.id || 'desconocido',
             }),
           })

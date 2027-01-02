@@ -4,6 +4,11 @@ import { useRouter } from 'next/navigation'
 import { imagenAncho } from '@/lib/imagenes'
 import { useTeclaEscape } from '@/lib/useTeclaEscape'
 import { LLAVE_COMPRA_SUCURSAL } from '@/lib/itemSucursal'
+import { filtrarProductos } from '@/lib/filtrarProductos'
+import { useSticker } from '@/lib/useSticker'
+import LlegoPrenda from '@/components/catalogo/LlegoPrenda'
+import FichaStickers from '@/components/catalogo/FichaStickers'
+import ResultadoSticker from '@/components/catalogo/ResultadoSticker'
 import InputDinero from '@/components/InputDinero'
 
 // Redimensiona y comprime la foto en el navegador ANTES de subirla.
@@ -50,6 +55,16 @@ export default function CatalogoPage() {
   const [guardando, setGuardando] = useState(false)
   const [form, setForm] = useState({ nombre: '', tienda: 'Mandarina', talla: 'U', color: '', stock: '', precio: '', foto_base64: '', foto_preview: '' })
   const fileRef = useRef()
+  const [puedeInventario, setPuedeInventario] = useState(false)
+  const [llego, setLlego] = useState(false)
+  const sticker = useSticker(busqueda, tienda === 'SUCURSAL')
+  const enTienda = filtrarProductos(sucursal.filter(p => parseInt(p.STOCK) > 0), busqueda, p => [p.NOMBRE, p.COLOR, p.TALLA])
+
+  // Quién registra prendas con sticker lo dice el servidor; aquí solo se pinta el botón.
+  useEffect(() => {
+    if (tienda !== 'SUCURSAL') return
+    fetch('/api/sucursal/unidades').then(r => r.json()).then(d => setPuedeInventario(d.puede === true)).catch(() => {})
+  }, [tienda])
 
   useEffect(() => {
     const stored = localStorage.getItem('mp_user')
@@ -123,6 +138,11 @@ export default function CatalogoPage() {
     finally { setLoadingSuc(false) }
   }
 
+  function comprar(p) {
+    sessionStorage.setItem(LLAVE_COMPRA_SUCURSAL, JSON.stringify(p))
+    router.push('/dashboard/nuevo-pedido')
+  }
+
   async function handleFoto(e) {
     const file = e.target.files[0]
     if (!file) return
@@ -164,6 +184,7 @@ export default function CatalogoPage() {
       talla:        p.TALLA || 'U',
       color:        p.COLOR || '',
       stock:        p.STOCK,
+      conSticker:   p.CON_STICKER === true,
       precio:       p.PRECIO,
       foto_base64:  '',
       foto_preview: p.FOTO_URL || '',
@@ -181,7 +202,7 @@ export default function CatalogoPage() {
   }
 
   async function handleGuardarEdicion() {
-    if (!editForm.nombre || !editForm.stock) return alert('Nombre y stock son obligatorios')
+    if (!editForm.nombre || (!editForm.conSticker && !editForm.stock)) return alert('Nombre y stock son obligatorios')
     setEditando(true)
     try {
       const res = await fetch('/api/sucursal', {
@@ -194,7 +215,7 @@ export default function CatalogoPage() {
           tienda:   editForm.tienda,
           talla:    editForm.talla,
           color:    editForm.color,
-          stock:    editForm.stock,
+          ...(editForm.conSticker ? {} : { stock: editForm.stock }),
           precio:   editForm.precio,
           ...(editForm.foto_base64 ? { foto_base64: editForm.foto_base64 } : {}),
         })
@@ -249,6 +270,12 @@ export default function CatalogoPage() {
             </div>
           </div>
 
+          {tienda === 'SUCURSAL' && puedeInventario && (
+            <button onClick={() => setLlego(true)}
+              className="w-full mb-3 text-sm min-h-[48px] rounded-xl bg-green-600 text-white font-semibold hover:bg-green-700 transition-colors">
+              📦 Llegó una prenda
+            </button>
+          )}
           {/* Tabs tienda */}
           <div className="flex gap-2 mb-3">
             {[
@@ -267,11 +294,9 @@ export default function CatalogoPage() {
             ))}
           </div>
 
-          {tienda !== 'SUCURSAL' && (
-            <input className="input" placeholder="Buscar producto…" aria-label="Buscar producto"
-              autoComplete="off" spellCheck={false}
-              value={busqueda} onChange={e => handleBusqueda(e.target.value)} />
-          )}
+          <input className="input" placeholder={tienda === 'SUCURSAL' ? 'Número de sticker, nombre, talla o color…' : 'Buscar producto…'} aria-label="Buscar producto"
+            autoComplete="off" spellCheck={false}
+            value={busqueda} onChange={e => handleBusqueda(e.target.value)} />
         </div>
       </div>
 
@@ -280,6 +305,18 @@ export default function CatalogoPage() {
         <div className="max-w-4xl mx-auto px-4 py-3">
 
           {/* ── Vista Sucursal ── */}
+          {tienda === 'SUCURSAL' && sticker.estado !== 'no' && (
+            <div className="mb-3">
+              <ResultadoSticker sticker={sticker}>
+                {(u, p) => (
+                  <div className="flex gap-2">
+                    {u.estado === 'DISPONIBLE' && <button onClick={() => comprar({ ...p, STICKER: u.numero })} className="min-h-[44px] px-4 rounded-xl text-sm font-bold text-white bg-mandarina-500">Comprar</button>}
+                    <button onClick={() => abrirEditar(p)} className="min-h-[44px] px-3 rounded-xl text-sm text-gray-300 border border-gray-700">Ver ficha</button>
+                  </div>
+                )}
+              </ResultadoSticker>
+            </div>
+          )}
           {tienda === 'SUCURSAL' && (
             loadingSuc ? (
               <div className="flex justify-center py-12" role="status">
@@ -297,7 +334,7 @@ export default function CatalogoPage() {
               </div>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                {sucursal.filter(p => parseInt(p.STOCK) > 0).map(p => (
+                {enTienda.map(p => (
                     // content-visibility: la grilla no se pagina; el navegador se salta
                     // pintar las tarjetas que están fuera de pantalla. No cambia nada visible.
                     <div key={p.ID} className="card overflow-hidden transition-colors hover:border-gray-600"
@@ -327,10 +364,7 @@ export default function CatalogoPage() {
                         )}
                         {/* Acciones */}
                         <button
-                          onClick={() => {
-                            sessionStorage.setItem(LLAVE_COMPRA_SUCURSAL, JSON.stringify(p))
-                            router.push('/dashboard/nuevo-pedido')
-                          }}
+                          onClick={() => comprar(p)}
                           className="w-full mt-2 py-1.5 rounded-lg text-xs font-bold text-white transition-colors"
                           style={{ backgroundColor: p.TIENDA === 'Mandarina' ? '#FF6B00' : '#E91E8C' }}>
                           Comprar
@@ -457,6 +491,8 @@ export default function CatalogoPage() {
         </div>
       </div>
 
+      {llego && <LlegoPrenda onCerrar={() => setLlego(false)} onGuardada={loadSucursal} />}
+
       {/* ── Modal Editar Sucursal ── */}
       {modalEditar && editForm && (
         <div className="fixed inset-0 bg-black/80 z-50 flex items-end md:items-center justify-center p-4"
@@ -534,8 +570,10 @@ export default function CatalogoPage() {
               </div>
 
               {/* Stock y Precio */}
+              {editForm.conSticker && <FichaStickers prendaId={editForm.id} puede={puedeInventario} onCambio={loadSucursal} />}
               <div className="grid grid-cols-2 gap-3">
-                <div>
+                {/* Con sticker no se escribe cuántas hay: se cuentan sus números. */}
+                <div className={editForm.conSticker ? 'hidden' : ''}>
                   <label htmlFor="editar-stock" className="text-xs text-gray-400 mb-1 block">Stock *</label>
                   <input id="editar-stock" inputMode="numeric" className="input" type="number" min="0" value={editForm.stock}
                     onChange={e => setEditForm(f => ({ ...f, stock: e.target.value }))} />

@@ -308,21 +308,25 @@ export default function EditarPedidoPage() {
     try {
       const res = await fetch(`/api/pedidos/${params.id}`, { method:'PATCH', headers:headersAdmin(user), body:JSON.stringify({nuevoItem:item,_usuarioId:user?.id}) })
       if (!res.ok) throw new Error((await res.json().catch(()=>({}))).error || 'No se pudo agregar el producto')
+      const { itemId } = await res.json().catch(()=>({}))
       setShowNuevoProducto(false); setSuccess('Producto agregado'); loadPedido()
-      return true
+      return itemId || true
     } catch(e) { setError(e.message) }
     finally { setSaving(false) }
   }
 
   // Igual que en Nueva Venta: primero la prenda en el pedido, después el stock.
   async function addDeSucursal(prod) {
-    if (saving || !(await addItem(itemDeSucursal(prod)))) return
+    if (saving) return
+    const itemId = await addItem(itemDeSucursal(prod))
+    if (!itemId) return
     try {
       const res = await fetch('/api/sucursal', {
         method:'PATCH', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ id:prod.ID, accion:'vender', cantidad:1, usuario:user?.nombre || user?.id || 'desconocido' }),
+        body: JSON.stringify({ id:prod.ID, accion:'vender', cantidad:1, ...(prod.STICKER ? { numeros:[prod.STICKER] } : {}), pedidoId:params.id, ...(itemId !== true ? { itemId } : {}), usuario:user?.nombre || user?.id || 'desconocido' }),
       })
       if (!res.ok) throw new Error((await res.json().catch(()=>({}))).error || `Error ${res.status}`)
+      loadPedido()
     } catch(e) { setError(`La prenda sí se agregó, pero no se descontó del stock de sucursal (${e.message}). Corrígelo en Catálogo > Sucursal.`) }
   }
 
